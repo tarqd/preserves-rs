@@ -1,0 +1,10 @@
+[package]
+name = "preserves"
+version = "0.1.0"
+authors = ["Tony Garnock-Jones <tonyg@leastfixedpoint.com>"]
+edition = "2018"
+
+[dependencies]
+num = "0.2"
+serde = "1.0"
+serde_bytes = "0.11"
