@@ -53,7 +53,7 @@ impl Ord for Float {
         let mut b = other.0.to_bits();
         if a & 0x80000000 != 0 { a ^= 0x7fffffff; }
         if b & 0x80000000 != 0 { b ^= 0x7fffffff; }
-        a.cmp(&b)
+        (a as i32).cmp(&(b as i32))
     }
 }
 
@@ -95,7 +95,7 @@ impl Ord for Double {
         let mut b = other.0.to_bits();
         if a & 0x8000000000000000 != 0 { a ^= 0x7fffffffffffffff; }
         if b & 0x8000000000000000 != 0 { b ^= 0x7fffffffffffffff; }
-        a.cmp(&b)
+        (a as i64).cmp(&(b as i64))
     }
 }
 
