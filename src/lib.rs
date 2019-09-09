@@ -94,3 +94,81 @@ mod ieee754_section_5_10_total_order_tests {
     #[test] fn case64_c3_5() { assert_eq!(d(-1e32).cmp(&d(-1e32)), Equal) }
     #[test] fn case64_c3_6() { assert_eq!(d(1e33).cmp(&d(1e33)), Equal) }
 }
+
+#[cfg(test)]
+mod value_tests {
+    use crate::value::value::Value;
+    use num::bigint::BigInt;
+
+    #[test] fn boolean_mut() {
+        let mut b = Value::Boolean(true);
+        assert!(b.is_boolean());
+        *(b.as_boolean_mut().unwrap()) = false;
+        assert_eq!(b, Value::Boolean(false));
+    }
+
+    #[test] fn float_mut() {
+        let mut f = Value::from(1.0f32);
+        assert!(f.is_float());
+        *(f.as_float_mut().unwrap()) = 123.45;
+        assert_eq!(f, Value::from(123.45f32));
+        assert_eq!(f.as_float().unwrap(), 123.45f32);
+    }
+
+    #[test] fn double_mut() {
+        let mut f = Value::from(1.0);
+        assert!(f.is_double());
+        *(f.as_double_mut().unwrap()) = 123.45;
+        assert_eq!(f, Value::from(123.45));
+        assert_eq!(f.as_double().unwrap(), 123.45);
+    }
+
+    #[test] fn signedinteger_mut() {
+        let mut i = Value::from(123);
+        assert!(i.is_signedinteger());
+        *(i.as_signedinteger_mut().unwrap()) = BigInt::from(234);
+        assert_eq!(i, Value::from(234));
+
+        use num::traits::cast::ToPrimitive;
+        assert_eq!(i.as_signedinteger().unwrap().to_i64().unwrap(), 234);
+    }
+
+    #[test] fn string_mut() {
+        let mut s = Value::from("hello, world!");
+        assert!(s.is_string());
+        s.as_string_mut().unwrap().replace_range(7..12, "there");
+        assert_eq!(s, Value::from("hello, there!"));
+    }
+
+    #[test] fn bytes_mut() {
+        let mut b = Value::from(&b"hello, world!"[..]);
+        assert!(b.is_bytestring());
+        b.as_bytestring_mut().unwrap().splice(7..12, Vec::from(&b"there"[..]));
+        assert_eq!(b, Value::from(&b"hello, there!"[..]));
+    }
+
+    #[test] fn symbol_mut() {
+        let mut s = Value::symbol("abcd");
+        assert!(s.is_symbol());
+        s.as_symbol_mut().unwrap().replace_range(..2, "AB");
+        assert_eq!(s, Value::symbol("ABcd"));
+    }
+
+    #[test] fn record_mut() {
+        let says = Value::symbol("says").wrap().rc();
+        let mut r = Value::record(&says, vec![Value::from("Tony").wrap(), Value::from("Hello!").wrap()]);
+        r.as_record_mut().unwrap().1[0] = Value::from("Alice").wrap();
+        assert_eq!(r, Value::record(&says, vec![Value::from("Alice").wrap(), Value::from("Hello!").wrap()]));
+    }
+
+    #[test] fn sequence_mut() {
+        let mut s = Value::Sequence(vec![Value::from(1).wrap(),
+                                         Value::from(2).wrap(),
+                                         Value::from(3).wrap()]);
+        let r = Value::Sequence(vec![Value::from(1).wrap(),
+                                     Value::from(99).wrap(),
+                                     Value::from(3).wrap()]);
+        s.as_sequence_mut().unwrap()[1] = Value::from(99).wrap();
+        assert_eq!(r, s);
+    }
+}
