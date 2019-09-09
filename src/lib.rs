@@ -172,3 +172,21 @@ mod value_tests {
         assert_eq!(r, s);
     }
 }
+
+#[cfg(test)]
+mod decoder_tests {
+    use crate::value::codec::Decoder;
+
+    #[test] fn read_123() {
+        let mut d = Decoder::new(&b"abc"[..], None);
+        assert_eq!(d.read().ok(), Some(97));
+        assert_eq!(d.read().ok(), Some(98));
+        assert_eq!(d.read().ok(), Some(99));
+        assert!(d.read().err().unwrap().is_eof())
+    }
+
+    #[test] fn read_samples() {
+        let mut d = Decoder::new(std::fs::File::open("../../tests/samples.bin").unwrap(), None);
+        println!("{:?}", d.next().ok().unwrap());
+    }
+}

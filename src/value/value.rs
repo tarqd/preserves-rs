@@ -21,25 +21,29 @@ pub enum Value {
     Symbol(String),
     Record(Record),
     Sequence(Vec<AValue>),
-    Set(BTreeSet<AValue>),
-    Dictionary(BTreeMap<AValue, AValue>),
+    Set(Set),
+    Dictionary(Dictionary),
 }
 
 /// An possibly-annotated Value, with annotations (themselves
 /// possibly-annotated) in order of appearance.
 #[derive(Clone, Debug)]
-pub struct AValue(Vec<AValue>, Value);
+pub struct AValue(pub Vec<AValue>, pub Value);
 
 /// Single-precision IEEE 754 Value
 #[derive(Clone, Debug)]
-pub struct Float(f32);
+pub struct Float(pub f32);
 
 /// Double-precision IEEE 754 Value
 #[derive(Clone, Debug)]
-pub struct Double(f64);
+pub struct Double(pub f64);
 
 /// A Record `Value`
 pub type Record = (Rc<AValue>, Vec<AValue>);
+
+pub type Set = BTreeSet<AValue>;
+
+pub type Dictionary = BTreeMap<AValue, AValue>;
 
 impl From<f32> for Float {
     fn from(v: f32) -> Self {
@@ -173,6 +177,8 @@ impl From<String> for Value { fn from(v: String) -> Self { Value::String(v) } }
 
 impl From<&[u8]> for Value { fn from(v: &[u8]) -> Self { Value::ByteString(Vec::from(v)) } }
 impl From<Vec<u8>> for Value { fn from(v: Vec<u8>) -> Self { Value::ByteString(v) } }
+
+impl From<Vec<AValue>> for Value { fn from(v: Vec<AValue>) -> Self { Value::Sequence(v) } }
 
 //---------------------------------------------------------------------------
 
@@ -395,7 +401,7 @@ impl Value {
         self.as_set().is_some()
     }
 
-    pub fn as_set(&self) -> Option<&BTreeSet<AValue>> {
+    pub fn as_set(&self) -> Option<&Set> {
         if let Value::Set(ref s) = *self {
             Some(s)
         } else {
@@ -403,7 +409,7 @@ impl Value {
         }
     }
 
-    pub fn as_set_mut(&mut self) -> Option<&mut BTreeSet<AValue>> {
+    pub fn as_set_mut(&mut self) -> Option<&mut Set> {
         if let Value::Set(ref mut s) = *self {
             Some(s)
         } else {
@@ -415,7 +421,7 @@ impl Value {
         self.as_dictionary().is_some()
     }
 
-    pub fn as_dictionary(&self) -> Option<&BTreeMap<AValue, AValue>> {
+    pub fn as_dictionary(&self) -> Option<&Dictionary> {
         if let Value::Dictionary(ref s) = *self {
             Some(s)
         } else {
@@ -423,7 +429,7 @@ impl Value {
         }
     }
 
-    pub fn as_dictionary_mut(&mut self) -> Option<&mut BTreeMap<AValue, AValue>> {
+    pub fn as_dictionary_mut(&mut self) -> Option<&mut Dictionary> {
         if let Value::Dictionary(ref mut s) = *self {
             Some(s)
         } else {
