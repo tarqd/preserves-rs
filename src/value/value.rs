@@ -10,7 +10,7 @@ use std::ops::Index;
 use std::ops::IndexMut;
 
 /// The `Value`s from the specification.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Value {
     Boolean(bool),
     Float(Float),
@@ -27,7 +27,7 @@ pub enum Value {
 
 /// An possibly-annotated Value, with annotations (themselves
 /// possibly-annotated) in order of appearance.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct AValue(pub Vec<AValue>, pub Value);
 
 /// Single-precision IEEE 754 Value
@@ -179,6 +179,58 @@ impl From<&[u8]> for Value { fn from(v: &[u8]) -> Self { Value::ByteString(Vec::
 impl From<Vec<u8>> for Value { fn from(v: Vec<u8>) -> Self { Value::ByteString(v) } }
 
 impl From<Vec<AValue>> for Value { fn from(v: Vec<AValue>) -> Self { Value::Sequence(v) } }
+
+impl std::fmt::Debug for Value {
+    // Not *quite* a formatter for the Preserves text syntax, since it
+    // doesn't escape strings/symbols properly.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Value::Boolean(true) => f.write_str("#true"),
+            Value::Boolean(false) => f.write_str("#false"),
+            Value::Float(Float(v)) => write!(f, "{:?}f", v),
+            Value::Double(Double(v)) => write!(f, "{:?}", v),
+            Value::SignedInteger(v) => write!(f, "{}", v),
+            Value::String(ref v) => write!(f, "{:?}", v), // TODO: proper escaping!
+            Value::ByteString(ref v) => {
+                f.write_str("#hex{")?;
+                for b in v { write!(f, "{:02x}", b)? }
+                f.write_str("}")
+            }
+            Value::Symbol(ref v) => {
+                // TODO: proper escaping!
+                if v.len() == 0 {
+                    f.write_str("||")
+                } else {
+                    write!(f, "{}", v)
+                }
+            }
+            Value::Record((ref l, ref fs)) => {
+                f.write_str("<")?;
+                l.fmt(f)?;
+                for v in fs {
+                    f.write_str(" ")?;
+                    v.fmt(f)?;
+                }
+                f.write_str(">")
+            }
+            Value::Sequence(ref v) => v.fmt(f),
+            Value::Set(ref v) => {
+                f.write_str("#set")?;
+                f.debug_set().entries(v.iter()).finish()
+            }
+            Value::Dictionary (ref v) => f.debug_map().entries(v.iter()).finish()
+        }
+    }
+}
+
+impl std::fmt::Debug for AValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for ann in &self.0 {
+            write!(f, "@{:?} ", ann)?;
+        }
+        self.1.fmt(f)
+    }
+}
 
 //---------------------------------------------------------------------------
 

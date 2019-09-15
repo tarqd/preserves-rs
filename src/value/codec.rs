@@ -37,6 +37,7 @@ pub struct Decoder<R: Read> {
     index: usize,
     buf: Box<Option<Option<u8>>>,
     placeholders: PlaceholderMap,
+    read_annotations: bool,
 }
 
 impl<R: Read> Decoder<R> {
@@ -45,11 +46,16 @@ impl<R: Read> Decoder<R> {
             read,
             index: 0,
             buf: Box::new(None),
-            placeholders: placeholders.unwrap_or(PlaceholderMap::new())
+            placeholders: placeholders.unwrap_or(PlaceholderMap::new()),
+            read_annotations: true,
         }
     }
 
-    fn prime_if_possible(&mut self) -> Result<()> {
+    pub fn set_read_annotations(&mut self, read_annotations: bool) -> () {
+        self.read_annotations = read_annotations
+    }
+
+    fn prime(&mut self) -> Result<()> {
         match *self.buf {
             None => {
                 let bs = &mut [0];
@@ -68,13 +74,13 @@ impl<R: Read> Decoder<R> {
     }
 
     pub fn skip(&mut self) -> Result<()> {
-        self.prime_if_possible()?;
+        self.prime()?;
         *self.buf = None;
         Ok(())
     }
 
     pub fn peek(&mut self) -> Result<u8> {
-        self.prime_if_possible()?;
+        self.prime()?;
         match *self.buf {
             Some(Some(v)) => Ok(v),
             Some(None) => Err(Error::Eof),
@@ -105,7 +111,7 @@ impl<R: Read> Decoder<R> {
     }
 
     pub fn readvalues(&mut self, mut count: usize) -> Result<Vec<AValue>> {
-        let mut pieces: Vec<AValue> = Vec::new();
+        let mut pieces: Vec<AValue> = Vec::with_capacity(count);
         while count > 0 {
             pieces.push(self.next()?);
             count = count - 1;
@@ -113,12 +119,15 @@ impl<R: Read> Decoder<R> {
         Ok(pieces)
     }
 
-    pub fn nextop(&mut self) -> Result<(u8, u8, u8)> {
-        let b = self.read()?;
+    pub fn decodeop(b: u8) -> (u8, u8, u8) {
         let major = b >> 6;
         let minor = (b >> 4) & 3;
         let arg = b & 15;
-        Ok((major, minor, arg))
+        (major, minor, arg)
+    }
+
+    pub fn nextop(&mut self) -> Result<(u8, u8, u8)> {
+        Ok(Self::decodeop(self.read()?))
     }
 
     pub fn varint(&mut self) -> Result<usize> {
@@ -225,10 +234,19 @@ impl<R: Read> Decoder<R> {
                 Ok(Value::from(f64::from_bits(u64::from_be_bytes(bs.try_into().unwrap()))).wrap())
             }
             (0, 0, 5) => {
-                let a = self.next()?;
-                let mut v = self.next()?;
-                v.annotations_mut().push(a);
-                Ok(v)
+                if self.read_annotations {
+                    let mut annotations = vec![self.next()?];
+                    while Self::decodeop(self.peek()?) == (0, 0, 5) {
+                        self.skip()?;
+                        annotations.push(self.next()?);
+                    }
+                    let mut v = self.next()?;
+                    v.annotations_mut().extend(annotations);
+                    Ok(v)
+                } else {
+                    self.next()?;
+                    self.next()
+                }
             }
             (0, 0, _) => Err(Error::Syntax("Invalid format A encoding")),
             (0, 1, arg) => {

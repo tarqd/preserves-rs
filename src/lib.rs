@@ -176,6 +176,7 @@ mod value_tests {
 #[cfg(test)]
 mod decoder_tests {
     use crate::value::codec::Decoder;
+    use crate::value::value::Value;
 
     #[test] fn read_123() {
         let mut d = Decoder::new(&b"abc"[..], None);
@@ -185,8 +186,24 @@ mod decoder_tests {
         assert!(d.read().err().unwrap().is_eof())
     }
 
+    #[test] fn skip_annotations_noskip() {
+        let mut d = Decoder::new(&b"\x0521"[..], None);
+        let v = d.next().ok().unwrap();
+        assert_eq!(v.annotations().len(), 1);
+        assert_eq!(v.annotations()[0], Value::from(2).wrap());
+        assert_eq!(v.value(), &Value::from(1));
+    }
+
+    #[test] fn skip_annotations_skip() {
+        let mut d = Decoder::new(&b"\x0521"[..], None);
+        d.set_read_annotations(false);
+        let v = d.next().ok().unwrap();
+        assert_eq!(v.annotations().len(), 0);
+        assert_eq!(v.value(), &Value::from(1));
+    }
+
     #[test] fn read_samples() {
         let mut d = Decoder::new(std::fs::File::open("../../tests/samples.bin").unwrap(), None);
-        println!("{:?}", d.next().ok().unwrap());
+        println!("{:#?}", d.next().ok().unwrap());
     }
 }
