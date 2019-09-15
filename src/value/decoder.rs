@@ -1,7 +1,9 @@
 use std::io::Read;
 use std::convert::TryInto;
+use std::convert::TryFrom;
 use crate::value::value::{Value, AValue, Set, Dictionary};
 use num::bigint::BigInt;
+use crate::value::constants::{Op, InvalidOp, AtomMinor, CompoundMinor};
 
 pub type Result<V> = std::result::Result<V, Error>;
 
@@ -24,29 +26,35 @@ impl From<std::str::Utf8Error> for Error {
     }
 }
 
+impl From<InvalidOp> for Error {
+    fn from(_v: InvalidOp) -> Self {
+        Error::Syntax("Invalid lead byte major value")
+    }
+}
+
 impl Error {
     pub fn is_io(&self) -> bool { if let Error::Io(_) = *self { true } else { false } }
     pub fn is_syntax(&self) -> bool { if let Error::Syntax(_) = *self { true } else { false } }
     pub fn is_eof(&self) -> bool { if let Error::Eof = *self { true } else { false } }
 }
 
-pub type PlaceholderMap = std::collections::BTreeMap<usize, Value>;
+pub type DecodePlaceholderMap = std::collections::BTreeMap<usize, Value>;
 
 pub struct Decoder<R: Read> {
     read: R,
     index: usize,
     buf: Box<Option<Option<u8>>>,
-    placeholders: PlaceholderMap,
+    placeholders: DecodePlaceholderMap,
     read_annotations: bool,
 }
 
 impl<R: Read> Decoder<R> {
-    pub fn new(read: R, placeholders: Option<PlaceholderMap>) -> Self {
+    pub fn new(read: R, placeholders: Option<DecodePlaceholderMap>) -> Self {
         Decoder{
             read,
             index: 0,
             buf: Box::new(None),
-            placeholders: placeholders.unwrap_or(PlaceholderMap::new()),
+            placeholders: placeholders.unwrap_or(DecodePlaceholderMap::new()),
             read_annotations: true,
         }
     }
@@ -119,15 +127,12 @@ impl<R: Read> Decoder<R> {
         Ok(pieces)
     }
 
-    pub fn decodeop(b: u8) -> (u8, u8, u8) {
-        let major = b >> 6;
-        let minor = (b >> 4) & 3;
-        let arg = b & 15;
-        (major, minor, arg)
+    pub fn decodeop(b: u8) -> Result<(Op, u8)> {
+        Ok((Op::try_from(b >> 4)?, b & 15))
     }
 
-    pub fn nextop(&mut self) -> Result<(u8, u8, u8)> {
-        Ok(Self::decodeop(self.read()?))
+    pub fn nextop(&mut self) -> Result<(Op, u8)> {
+        Self::decodeop(self.read()?)
     }
 
     pub fn varint(&mut self) -> Result<usize> {
@@ -160,34 +165,33 @@ impl<R: Read> Decoder<R> {
         BigInt::from_signed_bytes_be(bs)
     }
 
-    pub fn decodebinary(minor: u8, bs: Vec<u8>) -> Result<AValue> {
+    pub fn decodebinary(minor: AtomMinor, bs: Vec<u8>) -> Result<AValue> {
         Ok(match minor {
-            0 => Value::from(Self::decodeint(&bs)).wrap(),
-            1 => Value::from(std::str::from_utf8(&bs)?).wrap(),
-            2 => Value::from(bs).wrap(),
-            3 => Value::symbol(std::str::from_utf8(&bs)?).wrap(),
-            _ => panic!()
+            AtomMinor::SignedInteger => Value::from(Self::decodeint(&bs)).wrap(),
+            AtomMinor::String => Value::from(std::str::from_utf8(&bs)?).wrap(),
+            AtomMinor::ByteString => Value::from(bs).wrap(),
+            AtomMinor::Symbol => Value::symbol(std::str::from_utf8(&bs)?).wrap(),
         })
     }
 
-    pub fn decodecompound(minor: u8, mut pieces: Vec<AValue>) -> Result<AValue> {
+    pub fn decodecompound(minor: CompoundMinor, mut pieces: Vec<AValue>) -> Result<AValue> {
         match minor {
-            0 =>
+            CompoundMinor::Record =>
                 if pieces.len() == 0 {
                     Err(Error::Syntax("Too few elements in encoded record"))
                 } else {
                     let label = pieces.remove(0).rc();
                     Ok(Value::record(&label, pieces).wrap())
                 },
-            1 => Ok(Value::from(pieces).wrap()),
-            2 => {
+            CompoundMinor::Sequence => Ok(Value::from(pieces).wrap()),
+            CompoundMinor::Set => {
                 let mut s = Set::new();
                 while let Some(v) = pieces.pop() {
                     s.insert(v);
                 }
                 Ok(Value::Set(s).wrap())
             }
-            3 =>
+            CompoundMinor::Dictionary =>
                 if pieces.len() % 2 != 0 {
                     Err(Error::Syntax("Missing dictionary value"))
                 } else {
@@ -198,11 +202,10 @@ impl<R: Read> Decoder<R> {
                     }
                     Ok(Value::Dictionary(d).wrap())
                 },
-            _ => panic!()
         }
     }
 
-    pub fn binarystream(&mut self, minor: u8) -> Result<AValue> {
+    pub fn binarystream(&mut self, minor: AtomMinor) -> Result<AValue> {
         let mut bs: Vec<u8> = Vec::new();
         while !self.peekend()? {
             match self.next()?.1.as_bytestring() {
@@ -213,7 +216,7 @@ impl<R: Read> Decoder<R> {
         Self::decodebinary(minor, bs)
     }
 
-    pub fn valuestream(&mut self, minor: u8) -> Result<AValue> {
+    pub fn valuestream(&mut self, minor: CompoundMinor) -> Result<AValue> {
         let mut pieces: Vec<AValue> = Vec::new();
         while !self.peekend()? {
             pieces.push(self.next()?);
@@ -223,20 +226,20 @@ impl<R: Read> Decoder<R> {
 
     pub fn next(&mut self) -> Result<AValue> {
         match self.nextop()? {
-            (0, 0, 0) => Ok(Value::from(false).wrap()),
-            (0, 0, 1) => Ok(Value::from(true).wrap()),
-            (0, 0, 2) => {
+            (Op::Misc(0), 0) => Ok(Value::from(false).wrap()),
+            (Op::Misc(0), 1) => Ok(Value::from(true).wrap()),
+            (Op::Misc(0), 2) => {
                 let bs: &[u8] = &self.readbytes(4)?;
                 Ok(Value::from(f32::from_bits(u32::from_be_bytes(bs.try_into().unwrap()))).wrap())
             }
-            (0, 0, 3) => {
+            (Op::Misc(0), 3) => {
                 let bs: &[u8] = &self.readbytes(8)?;
                 Ok(Value::from(f64::from_bits(u64::from_be_bytes(bs.try_into().unwrap()))).wrap())
             }
-            (0, 0, 5) => {
+            (Op::Misc(0), 5) => {
                 if self.read_annotations {
                     let mut annotations = vec![self.next()?];
-                    while Self::decodeop(self.peek()?) == (0, 0, 5) {
+                    while Self::decodeop(self.peek()?).ok() == Some((Op::Misc(0), 5)) {
                         self.skip()?;
                         annotations.push(self.next()?);
                     }
@@ -248,38 +251,34 @@ impl<R: Read> Decoder<R> {
                     self.next()
                 }
             }
-            (0, 0, _) => Err(Error::Syntax("Invalid format A encoding")),
-            (0, 1, arg) => {
+            (Op::Misc(0), _) => Err(Error::Syntax("Invalid format A encoding")),
+            (Op::Misc(1), arg) => {
                 let n = self.wirelength(arg)?;
                 match self.placeholders.get(&n) {
                     Some(v) => Ok(v.clone().wrap()),
                     None => Err(Error::Syntax("Invalid Preserves placeholder")),
                 }
             }
-            (0, 2, arg) => {
-                let t = arg >> 2;
-                let n = arg & 3;
-                match t {
-                    1 => self.binarystream(n),
-                    2 => self.valuestream(n),
+            (Op::Misc(2), arg) => {
+                match Op::try_from(arg)? {
+                    Op::Atom(minor) => self.binarystream(minor),
+                    Op::Compound(minor) => self.valuestream(minor),
                     _ => Err(Error::Syntax("Invalid format C start byte")),
                 }
             }
-            (0, 3, arg) => {
+            (Op::Misc(3), arg) => {
                 let n = if arg > 12 { i32::from(arg) - 16 } else { i32::from(arg) };
                 Ok(Value::from(n).wrap())
             }
-            (0, _, _) => panic!(),
-            (1, minor, arg) => {
-                let n = self.wirelength(arg)?;
-                Self::decodebinary(minor, self.readbytes(n)?)
+            (Op::Misc(_), _) => panic!(),
+            (Op::Atom(minor), arg) => {
+                let count = self.wirelength(arg)?;
+                Self::decodebinary(minor, self.readbytes(count)?)
             }
-            (2, minor, arg) => {
-                let n = self.wirelength(arg)?;
-                Self::decodecompound(minor, self.readvalues(n)?)
+            (Op::Compound(minor), arg) => {
+                let count = self.wirelength(arg)?;
+                Self::decodecompound(minor, self.readvalues(count)?)
             }
-            (3, _, _) => Err(Error::Syntax("Invalid lead byte (major 3)")),
-            (_, _, _) => panic!(),
         }
     }
 }

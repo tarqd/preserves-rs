@@ -175,7 +175,8 @@ mod value_tests {
 
 #[cfg(test)]
 mod decoder_tests {
-    use crate::value::codec::Decoder;
+    use crate::value::decoder::Decoder;
+    use crate::value::encoder::Encoder;
     use crate::value::value::Value;
 
     #[test] fn read_123() {
@@ -204,6 +205,11 @@ mod decoder_tests {
 
     #[test] fn read_samples() {
         let mut d = Decoder::new(std::fs::File::open("../../tests/samples.bin").unwrap(), None);
-        println!("{:#?}", d.next().ok().unwrap());
+        let v = d.next().ok().unwrap();
+        println!("{:#?}", v);
+        // let mut buf = Vec::new();
+        // let mut e = Encoder::new(&mut buf, None);
+        // e.write(&v).ok().unwrap();
+        // println!("{:?}", Value::from(buf))
     }
 }

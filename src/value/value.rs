@@ -185,8 +185,8 @@ impl std::fmt::Debug for Value {
     // doesn't escape strings/symbols properly.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Value::Boolean(true) => f.write_str("#true"),
             Value::Boolean(false) => f.write_str("#false"),
+            Value::Boolean(true) => f.write_str("#true"),
             Value::Float(Float(v)) => write!(f, "{:?}f", v),
             Value::Double(Double(v)) => write!(f, "{:?}", v),
             Value::SignedInteger(v) => write!(f, "{}", v),
