@@ -4,7 +4,7 @@ pub mod value;
 mod ieee754_section_5_10_total_order_tests {
     use std::cmp::Ordering::{Less, Equal, Greater};
 
-    use crate::value::value::Value;
+    use crate::value::Value;
     // fn v<T>(val: T) -> Value where Value: std::convert::From<T> { Value::from(val) }
     fn f(val: f32) -> Value { Value::from(val) }
     fn d(val: f64) -> Value { Value::from(val) }
@@ -97,7 +97,7 @@ mod ieee754_section_5_10_total_order_tests {
 
 #[cfg(test)]
 mod value_tests {
-    use crate::value::value::Value;
+    use crate::value::Value;
     use num::bigint::BigInt;
 
     #[test] fn boolean_mut() {
@@ -175,9 +175,8 @@ mod value_tests {
 
 #[cfg(test)]
 mod decoder_tests {
-    use crate::value::decoder::Decoder;
-    use crate::value::encoder::Encoder;
-    use crate::value::value::Value;
+    use crate::value::Decoder;
+    use crate::value::Value;
 
     #[test] fn read_123() {
         let mut d = Decoder::new(&b"abc"[..], None);
@@ -189,7 +188,7 @@ mod decoder_tests {
 
     #[test] fn skip_annotations_noskip() {
         let mut d = Decoder::new(&b"\x0521"[..], None);
-        let v = d.next().ok().unwrap();
+        let v = d.next().unwrap();
         assert_eq!(v.annotations().len(), 1);
         assert_eq!(v.annotations()[0], Value::from(2).wrap());
         assert_eq!(v.value(), &Value::from(1));
@@ -198,18 +197,75 @@ mod decoder_tests {
     #[test] fn skip_annotations_skip() {
         let mut d = Decoder::new(&b"\x0521"[..], None);
         d.set_read_annotations(false);
-        let v = d.next().ok().unwrap();
+        let v = d.next().unwrap();
         assert_eq!(v.annotations().len(), 0);
         assert_eq!(v.value(), &Value::from(1));
     }
+}
 
-    #[test] fn read_samples() {
+#[cfg(test)]
+mod samples_tests {
+    use crate::value::Decoder;
+    use crate::value::{Value, AValue};
+    use crate::value::DecodePlaceholderMap;
+    use crate::value::to_value;
+    use crate::value::from_value;
+    use std::collections::BTreeMap;
+
+    #[derive(Debug, serde::Serialize, serde::Deserialize)]
+    struct ExpectedPlaceholderMapping(DecodePlaceholderMap);
+
+    #[derive(Debug, serde::Serialize, serde::Deserialize)]
+    struct TestCases {
+        decode_placeholders: ExpectedPlaceholderMapping,
+        tests: BTreeMap<// #[serde(with = "crate::symbol")] <--- HERE
+                        String, TestCase>
+    }
+
+    #[derive(Debug, serde::Serialize, serde::Deserialize)]
+    enum TestCase {
+        Test(#[serde(with = "serde_bytes")] Vec<u8>, AValue),
+        NondeterministicTest(#[serde(with = "serde_bytes")] Vec<u8>, AValue),
+        StreamingTest(#[serde(with = "serde_bytes")] Vec<u8>, AValue),
+        ParseError(String),
+        ParseShort(String),
+        DecodeError(#[serde(with = "serde_bytes")] Vec<u8>),
+        DecodeShort(#[serde(with = "serde_bytes")] Vec<u8>),
+    }
+
+    #[test] fn run() {
         let mut d = Decoder::new(std::fs::File::open("../../tests/samples.bin").unwrap(), None);
-        let v = d.next().ok().unwrap();
-        println!("{:#?}", v);
+        let v = d.next().unwrap();
+        // println!("{:#?}", v);
+
+        let tests: TestCases = from_value(&v).unwrap();
+        println!("{:#?}", tests);
+
         // let mut buf = Vec::new();
         // let mut e = Encoder::new(&mut buf, None);
-        // e.write(&v).ok().unwrap();
+        // e.write(&v).unwrap();
         // println!("{:?}", Value::from(buf))
+    }
+
+    #[test] fn simple_to_value() {
+        #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+        struct SimpleValue<'a>(String,
+                               &'a str,
+                               #[serde(with = "serde_bytes")] &'a [u8],
+                               #[serde(with = "serde_bytes")] Vec<u8>,
+                               i16,
+                               AValue);
+        let v = SimpleValue("hello".to_string(),
+                            "world",
+                            &b"slice"[..],
+                            b"vec".to_vec(),
+                            12345,
+                            Value::from("hi").wrap());
+        println!("{:#?}", v);
+        let w = to_value(&v).unwrap();
+        println!("{:#?}", w);
+        let x = from_value(&w).unwrap();
+        println!("{:#?}", &x);
+        assert_eq!(v, x);
     }
 }

@@ -78,9 +78,13 @@ impl<'a, W: Write> Encoder<'a, W> {
             self.write_header(Op::Misc(0), 5)?;
             self.write(ann)?;
         }
-        match self.placeholders.get(&v.value()) {
+        self.write_value(v.value())
+    }
+
+    pub fn write_value(&mut self, v: &Value) -> Result {
+        match self.placeholders.get(v) {
             Some(&n) => self.write_header(Op::Misc(1), n),
-            None => match v.value() {
+            None => match v {
                 Value::Boolean(false) => self.write_op(Op::Misc(0), 0),
                 Value::Boolean(true) => self.write_op(Op::Misc(0), 1),
                 Value::Float(Float(f)) => {

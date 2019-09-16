@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use std::collections::BTreeMap;
 use std::ops::Index;
 use std::ops::IndexMut;
+use num::traits::cast::ToPrimitive;
 
 /// The `Value`s from the specification.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -179,6 +180,8 @@ impl From<&[u8]> for Value { fn from(v: &[u8]) -> Self { Value::ByteString(Vec::
 impl From<Vec<u8>> for Value { fn from(v: Vec<u8>) -> Self { Value::ByteString(v) } }
 
 impl From<Vec<AValue>> for Value { fn from(v: Vec<AValue>) -> Self { Value::Sequence(v) } }
+impl From<Set> for Value { fn from(v: Set) -> Self { Value::Set(v) } }
+impl From<Dictionary> for Value { fn from(v: Dictionary) -> Self { Value::Dictionary(v) } }
 
 impl std::fmt::Debug for Value {
     // Not *quite* a formatter for the Preserves text syntax, since it
@@ -341,6 +344,15 @@ impl Value {
         }
     }
 
+    pub fn as_u8(&self) -> Option<u8> { self.as_signedinteger().and_then(|i| i.to_u8()) }
+    pub fn as_i8(&self) -> Option<i8> { self.as_signedinteger().and_then(|i| i.to_i8()) }
+    pub fn as_u16(&self) -> Option<u16> { self.as_signedinteger().and_then(|i| i.to_u16()) }
+    pub fn as_i16(&self) -> Option<i16> { self.as_signedinteger().and_then(|i| i.to_i16()) }
+    pub fn as_u32(&self) -> Option<u32> { self.as_signedinteger().and_then(|i| i.to_u32()) }
+    pub fn as_i32(&self) -> Option<i32> { self.as_signedinteger().and_then(|i| i.to_i32()) }
+    pub fn as_u64(&self) -> Option<u64> { self.as_signedinteger().and_then(|i| i.to_u64()) }
+    pub fn as_i64(&self) -> Option<i64> { self.as_signedinteger().and_then(|i| i.to_i64()) }
+
     pub fn is_string(&self) -> bool {
         self.as_string().is_some()
     }
@@ -429,6 +441,28 @@ impl Value {
         }
     }
 
+    pub fn simple_record(label: &str, fields: Vec<AValue>) -> Value {
+        Value::record(&Rc::new(Value::symbol(label).wrap()), fields)
+    }
+
+    pub fn is_simple_record(&self, label: &str, arity: Option<usize>) -> bool {
+        self.as_simple_record(label, arity).is_some()
+    }
+
+    pub fn as_simple_record(&self, label: &str, arity: Option<usize>) -> Option<&Vec<AValue>> {
+        self.as_record().and_then(|(lp,fs)| {
+            match *lp.value() {
+                Value::Symbol(ref s) if s == label =>
+                    match arity {
+                        Some(expected) if fs.len() == expected => Some(fs),
+                        Some(_other) => None,
+                        None => Some(fs)
+                    }
+                _ => None
+            }
+        })
+    }
+
     pub fn is_sequence(&self) -> bool {
         self.as_sequence().is_some()
     }
@@ -509,5 +543,69 @@ impl Index<&AValue> for Value {
 
     fn index(&self, i: &AValue) -> &Self::Output {
         &self.as_dictionary().unwrap()[i]
+    }
+}
+
+//---------------------------------------------------------------------------
+// This part is a terrible hack
+
+pub static MAGIC: &str = "$____Preserves_Value";
+
+#[derive(serde::Serialize)]
+#[serde(rename = "$____Preserves_Value")]
+struct ValueWrapper(#[serde(with = "serde_bytes")] Vec<u8>);
+
+struct ValueWrapperVisitor;
+
+impl<'de> serde::de::Visitor<'de> for ValueWrapperVisitor {
+    type Value = ValueWrapper;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(formatter, "an encoded value wrapper")
+    }
+
+    fn visit_bytes<E>(self, v: &[u8]) -> Result<Self::Value, E> where E: serde::de::Error {
+        Ok(ValueWrapper(Vec::from(v)))
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for ValueWrapper {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
+        deserializer.deserialize_newtype_struct(MAGIC, ValueWrapperVisitor)
+    }
+}
+
+impl serde::Serialize for Value {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
+        let mut buf: Vec<u8> = Vec::new();
+        crate::value::Encoder::new(&mut buf, None).write_value(self)
+            .or(Err(serde::ser::Error::custom("Internal error")))?;
+        ValueWrapper(buf).serialize(serializer)
+    }
+}
+
+impl serde::Serialize for AValue {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
+        let mut buf: Vec<u8> = Vec::new();
+        crate::value::Encoder::new(&mut buf, None).write(self)
+            .or(Err(serde::ser::Error::custom("Internal error")))?;
+        ValueWrapper(buf).serialize(serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Value {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
+        let ValueWrapper(buf) = ValueWrapper::deserialize(deserializer)?;
+        let v = crate::value::Decoder::new(&buf[..], None).next()
+            .or(Err(serde::de::Error::custom("Internal error")))?;
+        Ok(v.value().clone())
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for AValue {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
+        let ValueWrapper(buf) = ValueWrapper::deserialize(deserializer)?;
+        crate::value::Decoder::new(&buf[..], None).next()
+            .or(Err(serde::de::Error::custom("Internal error")))
     }
 }

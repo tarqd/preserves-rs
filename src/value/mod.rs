@@ -1,4 +1,20 @@
-pub mod value;
+pub mod constants;
+pub mod de;
 pub mod decoder;
 pub mod encoder;
-pub mod constants;
+pub mod error;
+pub mod ser;
+pub mod value;
+
+pub use de::Deserializer;
+pub use de::from_value;
+pub use decoder::DecodePlaceholderMap;
+pub use decoder::Decoder;
+pub use encoder::EncodePlaceholderMap;
+pub use encoder::Encoder;
+pub use ser::Serializer;
+pub use ser::to_value;
+pub use value::AValue;
+pub use value::Dictionary;
+pub use value::Set;
+pub use value::Value;
