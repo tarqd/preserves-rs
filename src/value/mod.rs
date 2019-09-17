@@ -18,3 +18,10 @@ pub use value::AValue;
 pub use value::Dictionary;
 pub use value::Set;
 pub use value::Value;
+
+pub fn invert_map<A, B>(m: &std::collections::BTreeMap<A, B>) -> std::collections::BTreeMap<B, A>
+    where A: Clone, B: Clone + Ord
+{
+    use std::iter::FromIterator;
+    std::collections::BTreeMap::from_iter(m.iter().map(|(a, b)| (b.clone(), a.clone())))
+}
