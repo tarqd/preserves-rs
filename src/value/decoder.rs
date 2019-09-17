@@ -40,21 +40,21 @@ impl Error {
 
 pub type DecodePlaceholderMap = std::collections::BTreeMap<usize, Value>;
 
-pub struct Decoder<R: Read> {
+pub struct Decoder<'a, R: Read> {
     read: R,
     index: usize,
     buf: Box<Option<Option<u8>>>,
-    placeholders: DecodePlaceholderMap,
+    placeholders: Option<&'a DecodePlaceholderMap>,
     read_annotations: bool,
 }
 
-impl<R: Read> Decoder<R> {
-    pub fn new(read: R, placeholders: Option<DecodePlaceholderMap>) -> Self {
+impl<'a, R: Read> Decoder<'a, R> {
+    pub fn new(read: R, placeholders: Option<&'a DecodePlaceholderMap>) -> Self {
         Decoder{
             read,
             index: 0,
             buf: Box::new(None),
-            placeholders: placeholders.unwrap_or(DecodePlaceholderMap::new()),
+            placeholders,
             read_annotations: true,
         }
     }
@@ -254,7 +254,7 @@ impl<R: Read> Decoder<R> {
             (Op::Misc(0), _) => Err(Error::Syntax("Invalid format A encoding")),
             (Op::Misc(1), arg) => {
                 let n = self.wirelength(arg)?;
-                match self.placeholders.get(&n) {
+                match self.placeholders.and_then(|m| m.get(&n)) {
                     Some(v) => Ok(v.clone().wrap()),
                     None => Err(Error::Syntax("Invalid Preserves placeholder")),
                 }

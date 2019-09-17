@@ -207,12 +207,11 @@ mod decoder_tests {
 #[cfg(test)]
 mod samples_tests {
     use crate::symbol::Symbol;
-    use crate::value::Decoder;
+    use crate::value::{Codec, Decoder, codec};
     use crate::value::{Value, AValue};
     use crate::value::DecodePlaceholderMap;
     use crate::value::to_value;
     use crate::value::from_value;
-    use crate::value::invert_map;
     use std::collections::BTreeMap;
 
     #[derive(Debug, serde::Serialize, serde::Deserialize)]
@@ -235,20 +234,58 @@ mod samples_tests {
         DecodeShort(#[serde(with = "serde_bytes")] Vec<u8>),
     }
 
-    #[test] fn run() {
+    #[test] fn run() -> codec::Result<()> {
         let mut d = Decoder::new(std::fs::File::open("../../tests/samples.bin").unwrap(), None);
         let tests: TestCases = from_value(&d.next().unwrap()).unwrap();
-        let decode_placeholders = tests.decode_placeholders.0;
-        let encode_placeholders = invert_map(&decode_placeholders);
-
         // println!("{:#?}", tests);
-        println!("{:#?}", decode_placeholders);
-        println!("{:#?}", encode_placeholders);
+
+        let codec = Codec::new(tests.decode_placeholders.0);
+        for (Symbol(ref name), ref case) in tests.tests {
+            println!("{:?} ==> {:?}", name, case);
+            match case {
+                TestCase::Test(ref bin, ref val) => {
+                    assert_eq!(&codec.decode(&codec.encode_bytes(val)?[..])?, val);
+                    assert_eq!(&codec.decode(&bin[..])?, val);
+                    assert_eq!(&codec.encode_bytes(val)?, bin);
+                }
+                TestCase::NondeterministicTest(ref bin, ref val) => {
+                    // The test cases in samples.txt are carefully
+                    // written so that while strictly
+                    // "nondeterministic", the order of keys in
+                    // dictionaries follows Preserves order.
+                    assert_eq!(&codec.decode(&codec.encode_bytes(val)?[..])?, val);
+                    assert_eq!(&codec.decode(&bin[..])?, val);
+                    assert_eq!(&codec.encode_bytes(val)?, bin);
+                }
+                TestCase::StreamingTest(ref bin, ref val) => {
+                    assert_eq!(&codec.decode(&codec.encode_bytes(val)?[..])?, val);
+                    assert_eq!(&codec.decode(&bin[..])?, val);
+                }
+                TestCase::ParseError(_) => (),
+                TestCase::ParseShort(_) => (),
+                TestCase::DecodeError(ref bin) => {
+                    match codec.decode(&bin[..]) {
+                        Ok(_) => panic!("Unexpected success"),
+                        Err(codec::Error::Syntax(_)) => (),
+                        Err(e) => panic!("Unexpected error {:?}", e),
+                    }
+                }
+                TestCase::DecodeShort(ref bin) => {
+                    match codec.decode(&bin[..]) {
+                        Ok(_) => panic!("Unexpected success"),
+                        Err(codec::Error::Eof) => (),
+                        Err(e) => panic!("Unexpected error {:?}", e),
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     #[test] fn simple_to_value() {
         #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
         struct SimpleValue<'a>(String,
+                               #[serde(with = "crate::symbol")] String,
                                Symbol,
                                &'a str,
                                #[serde(with = "serde_bytes")] &'a [u8],
@@ -256,7 +293,8 @@ mod samples_tests {
                                i16,
                                AValue);
         let v = SimpleValue("hello".to_string(),
-                            Symbol("sym".to_string()),
+                            "sym1".to_string(),
+                            Symbol("sym2".to_string()),
                             "world",
                             &b"slice"[..],
                             b"vec".to_vec(),

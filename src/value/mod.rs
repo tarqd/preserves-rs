@@ -1,3 +1,4 @@
+pub mod codec;
 pub mod constants;
 pub mod de;
 pub mod decoder;
@@ -6,6 +7,7 @@ pub mod error;
 pub mod ser;
 pub mod value;
 
+pub use codec::Codec;
 pub use de::Deserializer;
 pub use de::from_value;
 pub use decoder::DecodePlaceholderMap;

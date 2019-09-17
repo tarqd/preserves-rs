@@ -9,17 +9,14 @@ pub type Result = std::result::Result<(), Error>;
 
 pub type EncodePlaceholderMap = std::collections::BTreeMap<Value, usize>;
 
-pub struct Encoder<'a, W: Write> {
+pub struct Encoder<'a, 'b, W: Write> {
     write: &'a mut W,
-    placeholders: EncodePlaceholderMap,
+    placeholders: Option<&'b EncodePlaceholderMap>,
 }
 
-impl<'a, W: Write> Encoder<'a, W> {
-    pub fn new(write: &'a mut W, placeholders: Option<EncodePlaceholderMap>) -> Self {
-        Encoder{
-            write,
-            placeholders: placeholders.unwrap_or(EncodePlaceholderMap::new()),
-        }
+impl<'a, 'b, W: Write> Encoder<'a, 'b, W> {
+    pub fn new(write: &'a mut W, placeholders: Option<&'b EncodePlaceholderMap>) -> Self {
+        Encoder{ write, placeholders }
     }
 
     pub fn _write(&mut self, v: u8) -> Result {
@@ -82,7 +79,7 @@ impl<'a, W: Write> Encoder<'a, W> {
     }
 
     pub fn write_value(&mut self, v: &Value) -> Result {
-        match self.placeholders.get(v) {
+        match self.placeholders.and_then(|m| m.get(v)) {
             Some(&n) => self.write_header(Op::Misc(1), n),
             None => match v {
                 Value::Boolean(false) => self.write_op(Op::Misc(0), 0),
