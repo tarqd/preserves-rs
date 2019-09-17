@@ -1,4 +1,5 @@
 pub mod value;
+pub mod symbol;
 
 #[cfg(test)]
 mod ieee754_section_5_10_total_order_tests {
@@ -205,6 +206,7 @@ mod decoder_tests {
 
 #[cfg(test)]
 mod samples_tests {
+    use crate::symbol::Symbol;
     use crate::value::Decoder;
     use crate::value::{Value, AValue};
     use crate::value::DecodePlaceholderMap;
@@ -218,8 +220,7 @@ mod samples_tests {
     #[derive(Debug, serde::Serialize, serde::Deserialize)]
     struct TestCases {
         decode_placeholders: ExpectedPlaceholderMapping,
-        tests: BTreeMap<// #[serde(with = "crate::symbol")] <--- HERE
-                        String, TestCase>
+        tests: BTreeMap<Symbol, TestCase>
     }
 
     #[derive(Debug, serde::Serialize, serde::Deserialize)]
@@ -250,12 +251,14 @@ mod samples_tests {
     #[test] fn simple_to_value() {
         #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
         struct SimpleValue<'a>(String,
+                               Symbol,
                                &'a str,
                                #[serde(with = "serde_bytes")] &'a [u8],
                                #[serde(with = "serde_bytes")] Vec<u8>,
                                i16,
                                AValue);
         let v = SimpleValue("hello".to_string(),
+                            Symbol("sym".to_string()),
                             "world",
                             &b"slice"[..],
                             b"vec".to_vec(),

@@ -1,11 +1,32 @@
 use num::bigint::BigInt;
+use crate::value::AValue;
 
 #[derive(Debug)]
 pub enum Error {
     Message(String),
-    Syntax,
     InvalidUnicodeScalar(u32),
     NumberTooLarge(BigInt),
+    CannotDeserializeAny,
+    Expected(ExpectedKind, AValue),
+    InternalMagicError,
+}
+
+#[derive(Debug)]
+pub enum ExpectedKind {
+    Boolean,
+    Float,
+    Double,
+
+    SignedInteger,
+    String,
+    ByteString,
+    Symbol,
+
+    Record,
+    SimpleRecord(&'static str, Option<usize>),
+    Option,
+    Sequence,
+    Dictionary,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
