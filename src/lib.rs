@@ -156,10 +156,10 @@ mod value_tests {
     }
 
     #[test] fn record_mut() {
-        let says = Value::symbol("says").wrap().rc();
-        let mut r = Value::record(&says, vec![Value::from("Tony").wrap(), Value::from("Hello!").wrap()]);
+        let says = Value::symbol("says").wrap();
+        let mut r = Value::record(says.clone(), vec![Value::from("Tony").wrap(), Value::from("Hello!").wrap()]);
         r.as_record_mut().unwrap().1[0] = Value::from("Alice").wrap();
-        assert_eq!(r, Value::record(&says, vec![Value::from("Alice").wrap(), Value::from("Hello!").wrap()]));
+        assert_eq!(r, Value::record(says, vec![Value::from("Alice").wrap(), Value::from("Hello!").wrap()]));
     }
 
     #[test] fn sequence_mut() {

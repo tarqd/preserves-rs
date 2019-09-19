@@ -1,7 +1,6 @@
 use std::hash::{Hash,Hasher};
 use std::cmp::{Ordering};
 use num::bigint::BigInt;
-use std::rc::Rc;
 use std::vec::Vec;
 use std::string::String;
 use std::collections::BTreeSet;
@@ -40,7 +39,7 @@ pub struct Float(pub f32);
 pub struct Double(pub f64);
 
 /// A Record `Value`
-pub type Record = (Rc<AValue>, Vec<AValue>);
+pub type Record = (Box<AValue>, Vec<AValue>);
 
 pub type Set = BTreeSet<AValue>;
 
@@ -238,10 +237,6 @@ impl std::fmt::Debug for AValue {
 //---------------------------------------------------------------------------
 
 impl AValue {
-    pub fn rc(self) -> Rc<Self> {
-        Rc::new(self)
-    }
-
     pub fn annotations(&self) -> &Vec<AValue> {
         &self.0
     }
@@ -417,8 +412,8 @@ impl Value {
         }
     }
 
-    pub fn record(label: &Rc<AValue>, fields: Vec<AValue>) -> Value {
-        Value::Record((Rc::clone(label), fields))
+    pub fn record(label: AValue, fields: Vec<AValue>) -> Value {
+        Value::Record((Box::new(label), fields))
     }
 
     pub fn is_record(&self) -> bool {
@@ -442,7 +437,7 @@ impl Value {
     }
 
     pub fn simple_record(label: &str, fields: Vec<AValue>) -> Value {
-        Value::record(&Rc::new(Value::symbol(label).wrap()), fields)
+        Value::record(Value::symbol(label).wrap(), fields)
     }
 
     pub fn is_simple_record(&self, label: &str, arity: Option<usize>) -> bool {

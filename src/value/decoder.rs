@@ -180,8 +180,8 @@ impl<'a, R: Read> Decoder<'a, R> {
                 if pieces.len() == 0 {
                     Err(Error::Syntax("Too few elements in encoded record"))
                 } else {
-                    let label = pieces.remove(0).rc();
-                    Ok(Value::record(&label, pieces).wrap())
+                    let label = pieces.remove(0);
+                    Ok(Value::record(label, pieces).wrap())
                 },
             CompoundMinor::Sequence => Ok(Value::from(pieces).wrap()),
             CompoundMinor::Set => {
