@@ -2,9 +2,9 @@ use std::io::Write;
 use crate::value::value::{Value, AValue, Float, Double};
 use num::bigint::BigInt;
 use num::cast::ToPrimitive;
-use std::io::Error;
 use crate::value::constants::{Op, AtomMinor, CompoundMinor};
 
+pub type Error = std::io::Error;
 pub type Result = std::result::Result<(), Error>;
 
 pub type EncodePlaceholderMap = std::collections::BTreeMap<Value, usize>;
