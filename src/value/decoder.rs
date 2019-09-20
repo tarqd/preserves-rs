@@ -1,4 +1,4 @@
-use std::io::Read;
+use std::io::{Read, ErrorKind};
 use std::convert::TryInto;
 use std::convert::TryFrom;
 use crate::value::value::{Value, AValue, Set, Dictionary};
@@ -12,6 +12,16 @@ pub enum Error {
     Io(std::io::Error),
     Syntax(&'static str),
     Eof,
+}
+
+impl From<Error> for std::io::Error {
+    fn from(v: Error) -> Self {
+        match v {
+            Error::Io(e) => e,
+            Error::Syntax(msg) => Self::new(ErrorKind::InvalidData, msg),
+            Error::Eof => Self::new(ErrorKind::UnexpectedEof, "Unexpected EOF"),
+        }
+    }
 }
 
 impl From<std::io::Error> for Error {
