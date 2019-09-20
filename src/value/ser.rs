@@ -115,8 +115,8 @@ impl serde::Serializer for Serializer {
     {
         if name == crate::value::value::MAGIC {
             let v = to_value(value)?;
-            let buf: &[u8] = v.value().as_bytestring().ok_or(Error::InternalMagicError)?;
-            crate::value::Decoder::new(buf, None).next().or(Err(Error::InternalMagicError))
+            let mut buf: &[u8] = v.value().as_bytestring().ok_or(Error::InternalMagicError)?;
+            crate::value::Decoder::new(&mut buf, None).next().or(Err(Error::InternalMagicError))
         } else {
             // TODO: This is apparently discouraged, and we should apparently just serialize `value`?
             Ok(Value::simple_record(name, vec![to_value(value)?]).wrap())

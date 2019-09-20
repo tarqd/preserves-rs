@@ -21,7 +21,7 @@ impl Codec {
         Codec { decode_placeholders: None, encode_placeholders: None }
     }
 
-    pub fn decoder<'a, R: Read>(&'a self, read: R) -> Decoder<'a, R> {
+    pub fn decoder<'a, 'r, R: Read>(&'a self, read: &'r mut R) -> Decoder<'r, 'a, R> {
         Decoder::new(read, self.decode_placeholders.as_ref())
     }
 
@@ -29,7 +29,7 @@ impl Codec {
         Encoder::new(write, self.encode_placeholders.as_ref())
     }
 
-    pub fn decode<R: Read>(&self, read: R) -> Result<AValue> {
+    pub fn decode<'r, R: Read>(&self, read: &'r mut R) -> Result<AValue> {
         self.decoder(read).next()
     }
 

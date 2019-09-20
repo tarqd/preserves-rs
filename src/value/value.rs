@@ -591,7 +591,7 @@ impl serde::Serialize for AValue {
 impl<'de> serde::Deserialize<'de> for Value {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
         let ValueWrapper(buf) = ValueWrapper::deserialize(deserializer)?;
-        let v = crate::value::Decoder::new(&buf[..], None).next()
+        let v = crate::value::Decoder::new(&mut &buf[..], None).next()
             .or(Err(serde::de::Error::custom("Internal error")))?;
         Ok(v.value().clone())
     }
@@ -600,7 +600,7 @@ impl<'de> serde::Deserialize<'de> for Value {
 impl<'de> serde::Deserialize<'de> for AValue {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
         let ValueWrapper(buf) = ValueWrapper::deserialize(deserializer)?;
-        crate::value::Decoder::new(&buf[..], None).next()
+        crate::value::Decoder::new(&mut &buf[..], None).next()
             .or(Err(serde::de::Error::custom("Internal error")))
     }
 }

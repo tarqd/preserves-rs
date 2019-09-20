@@ -180,7 +180,8 @@ mod decoder_tests {
     use crate::value::Value;
 
     #[test] fn read_123() {
-        let mut d = Decoder::new(&b"abc"[..], None);
+        let mut buf = &b"abc"[..];
+        let mut d = Decoder::new(&mut buf, None);
         assert_eq!(d.read().ok(), Some(97));
         assert_eq!(d.read().ok(), Some(98));
         assert_eq!(d.read().ok(), Some(99));
@@ -188,7 +189,8 @@ mod decoder_tests {
     }
 
     #[test] fn skip_annotations_noskip() {
-        let mut d = Decoder::new(&b"\x0521"[..], None);
+        let mut buf = &b"\x0521"[..];
+        let mut d = Decoder::new(&mut buf, None);
         let v = d.next().unwrap();
         assert_eq!(v.annotations().len(), 1);
         assert_eq!(v.annotations()[0], Value::from(2).wrap());
@@ -196,7 +198,8 @@ mod decoder_tests {
     }
 
     #[test] fn skip_annotations_skip() {
-        let mut d = Decoder::new(&b"\x0521"[..], None);
+        let mut buf = &b"\x0521"[..];
+        let mut d = Decoder::new(&mut buf, None);
         d.set_read_annotations(false);
         let v = d.next().unwrap();
         assert_eq!(v.annotations().len(), 0);
@@ -235,7 +238,8 @@ mod samples_tests {
     }
 
     #[test] fn run() -> codec::Result<()> {
-        let mut d = Decoder::new(std::fs::File::open("../../tests/samples.bin").unwrap(), None);
+        let mut fh = std::fs::File::open("../../tests/samples.bin").unwrap();
+        let mut d = Decoder::new(&mut fh, None);
         let tests: TestCases = from_value(&d.next().unwrap()).unwrap();
         // println!("{:#?}", tests);
 
@@ -244,8 +248,8 @@ mod samples_tests {
             println!("{:?} ==> {:?}", name, case);
             match case {
                 TestCase::Test(ref bin, ref val) => {
-                    assert_eq!(&codec.decode(&codec.encode_bytes(val)?[..])?, val);
-                    assert_eq!(&codec.decode(&bin[..])?, val);
+                    assert_eq!(&codec.decode(&mut &codec.encode_bytes(val)?[..])?, val);
+                    assert_eq!(&codec.decode(&mut &bin[..])?, val);
                     assert_eq!(&codec.encode_bytes(val)?, bin);
                 }
                 TestCase::NondeterministicTest(ref bin, ref val) => {
@@ -253,25 +257,25 @@ mod samples_tests {
                     // written so that while strictly
                     // "nondeterministic", the order of keys in
                     // dictionaries follows Preserves order.
-                    assert_eq!(&codec.decode(&codec.encode_bytes(val)?[..])?, val);
-                    assert_eq!(&codec.decode(&bin[..])?, val);
+                    assert_eq!(&codec.decode(&mut &codec.encode_bytes(val)?[..])?, val);
+                    assert_eq!(&codec.decode(&mut &bin[..])?, val);
                     assert_eq!(&codec.encode_bytes(val)?, bin);
                 }
                 TestCase::StreamingTest(ref bin, ref val) => {
-                    assert_eq!(&codec.decode(&codec.encode_bytes(val)?[..])?, val);
-                    assert_eq!(&codec.decode(&bin[..])?, val);
+                    assert_eq!(&codec.decode(&mut &codec.encode_bytes(val)?[..])?, val);
+                    assert_eq!(&codec.decode(&mut &bin[..])?, val);
                 }
                 TestCase::ParseError(_) => (),
                 TestCase::ParseShort(_) => (),
                 TestCase::DecodeError(ref bin) => {
-                    match codec.decode(&bin[..]) {
+                    match codec.decode(&mut &bin[..]) {
                         Ok(_) => panic!("Unexpected success"),
                         Err(codec::Error::Syntax(_)) => (),
                         Err(e) => panic!("Unexpected error {:?}", e),
                     }
                 }
                 TestCase::DecodeShort(ref bin) => {
-                    match codec.decode(&bin[..]) {
+                    match codec.decode(&mut &bin[..]) {
                         Ok(_) => panic!("Unexpected success"),
                         Err(codec::Error::Eof) => (),
                         Err(e) => panic!("Unexpected error {:?}", e),

@@ -40,16 +40,20 @@ impl Error {
 
 pub type DecodePlaceholderMap = std::collections::BTreeMap<usize, Value>;
 
-pub struct Decoder<'a, R: Read> {
-    read: R,
+pub struct Decoder<'a, 'b, R: Read> {
+    read: &'a mut R,
     index: usize,
     buf: Box<Option<Option<u8>>>,
-    placeholders: Option<&'a DecodePlaceholderMap>,
+    placeholders: Option<&'b DecodePlaceholderMap>,
     read_annotations: bool,
 }
 
-impl<'a, R: Read> Decoder<'a, R> {
-    pub fn new(read: R, placeholders: Option<&'a DecodePlaceholderMap>) -> Self {
+fn decodeint(bs: &[u8]) -> BigInt {
+    BigInt::from_signed_bytes_be(bs)
+}
+
+impl<'a, 'b, R: Read> Decoder<'a, 'b, R> {
+    pub fn new(read: &'a mut R, placeholders: Option<&'b DecodePlaceholderMap>) -> Self {
         Decoder{
             read,
             index: 0,
@@ -161,13 +165,9 @@ impl<'a, R: Read> Decoder<'a, R> {
         }
     }
 
-    pub fn decodeint(bs: &[u8]) -> BigInt {
-        BigInt::from_signed_bytes_be(bs)
-    }
-
     pub fn decodebinary(minor: AtomMinor, bs: Vec<u8>) -> Result<AValue> {
         Ok(match minor {
-            AtomMinor::SignedInteger => Value::from(Self::decodeint(&bs)).wrap(),
+            AtomMinor::SignedInteger => Value::from(decodeint(&bs)).wrap(),
             AtomMinor::String => Value::from(std::str::from_utf8(&bs)?).wrap(),
             AtomMinor::ByteString => Value::from(bs).wrap(),
             AtomMinor::Symbol => Value::symbol(std::str::from_utf8(&bs)?).wrap(),
