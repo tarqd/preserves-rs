@@ -20,7 +20,7 @@ pub trait NestedValue: Sized + Debug + Clone + Eq + Hash + Ord {
     fn boxwrap(self) -> Self::BoxType;
     fn boxunwrap(b: &Self::BoxType) -> &Self;
 
-    fn annotations(&self) -> &Vec<Self>;
+    fn annotations(&self) -> &[Self];
     fn value(&self) -> &Value<Self>;
     fn value_owned(self) -> Value<Self>;
 
@@ -648,7 +648,7 @@ impl NestedValue for PlainValue {
         &**b
     }
 
-    fn annotations(&self) -> &Vec<Self> {
+    fn annotations(&self) -> &[Self] {
         &(self.0).0
     }
 
@@ -705,7 +705,7 @@ impl NestedValue for RcValue {
         b
     }
 
-    fn annotations(&self) -> &Vec<Self> {
+    fn annotations(&self) -> &[Self] {
         &(self.0).0
     }
 
@@ -768,7 +768,7 @@ impl NestedValue for ArcValue {
         b
     }
 
-    fn annotations(&self) -> &Vec<Self> {
+    fn annotations(&self) -> &[Self] {
         &(self.0).0
     }
 
