@@ -629,6 +629,16 @@ impl<N: NestedValue> Ord for AnnotatedValue<N> {
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PlainValue(AnnotatedValue<PlainValue>);
 
+impl PlainValue {
+    pub fn annotations_mut(&mut self) -> &mut Vec<Self> {
+        &mut (self.0).0
+    }
+
+    pub fn value_mut(&mut self) -> &mut Value<Self> {
+        &mut (self.0).1
+    }
+}
+
 impl NestedValue for PlainValue {
     type BoxType = Box<Self>;
 
