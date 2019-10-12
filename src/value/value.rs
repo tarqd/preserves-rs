@@ -4,15 +4,15 @@ use std::fmt::Debug;
 use num::bigint::BigInt;
 use std::vec::Vec;
 use std::string::String;
-use std::collections::BTreeSet as Set;
-use std::collections::BTreeMap as Map;
-use std::ops::Deref;
 use std::ops::Index;
 use std::ops::IndexMut;
 use num::traits::cast::ToPrimitive;
 
+pub use std::collections::BTreeSet as Set;
+pub use std::collections::BTreeMap as Map;
+
 pub trait NestedValue: Sized + Debug + Clone + Eq + Hash + Ord {
-    type BoxType: Sized + Debug + Clone + Eq + Hash + Ord + Deref<Target=Self>;
+    type BoxType: Sized + Debug + Clone + Eq + Hash + Ord;
 
     fn wrap(v: Value<Self>) -> Self;
     fn wrap_ann(anns: Vec<Self>, v: Value<Self>) -> Self;
@@ -21,10 +21,7 @@ pub trait NestedValue: Sized + Debug + Clone + Eq + Hash + Ord {
     fn boxunwrap(b: &Self::BoxType) -> &Self;
 
     fn annotations(&self) -> &Vec<Self>;
-    fn annotations_mut(&mut self) -> &mut Vec<Self>;
-
     fn value(&self) -> &Value<Self>;
-    fn value_mut(&mut self) -> &mut Value<Self>;
     fn value_owned(self) -> Value<Self>;
 
     fn debug_fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -54,51 +51,6 @@ pub enum Value<N> where N: NestedValue {
     Sequence(Vec<N>),
     Set(Set<N>),
     Dictionary(Map<N, N>),
-}
-
-/// An possibly-annotated Value, with annotations (themselves
-/// possibly-annotated) in order of appearance.
-#[derive(Clone)]
-pub struct AValue(pub Vec<AValue>, pub Value<AValue>);
-
-impl NestedValue for AValue {
-    type BoxType = Box<Self>;
-
-    fn wrap(v: Value<Self>) -> Self {
-        Self::wrap_ann(Vec::new(), v)
-    }
-
-    fn wrap_ann(anns: Vec<Self>, v: Value<Self>) -> Self {
-        AValue(anns, v)
-    }
-
-    fn boxwrap(self) -> Self::BoxType {
-        Box::new(self)
-    }
-
-    fn boxunwrap(b: &Self::BoxType) -> &Self {
-        &**b
-    }
-
-    fn annotations(&self) -> &Vec<Self> {
-        &self.0
-    }
-
-    fn annotations_mut(&mut self) -> &mut Vec<Self> {
-        &mut self.0
-    }
-
-    fn value(&self) -> &Value<Self> {
-        &self.1
-    }
-
-    fn value_mut(&mut self) -> &mut Value<Self> {
-        &mut self.1
-    }
-
-    fn value_owned(self) -> Value<Self> {
-        self.1
-    }
 }
 
 /// Single-precision IEEE 754 Value
@@ -195,38 +147,6 @@ impl PartialOrd for Double {
 }
 
 impl Eq for Double {}
-
-impl PartialEq for AValue {
-    fn eq(&self, other: &Self) -> bool {
-        self.value().eq(other.value())
-    }
-}
-
-impl Eq for AValue {}
-
-impl Hash for AValue {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.1.hash(state);
-    }
-}
-
-impl PartialOrd for AValue {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for AValue {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.value().cmp(&other.value())
-    }
-}
-
-impl Debug for AValue {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.debug_fmt(f)
-    }
-}
 
 impl<N: NestedValue> From<bool> for Value<N> { fn from(v: bool) -> Self { Value::Boolean(v) } }
 
@@ -492,7 +412,7 @@ impl<N: NestedValue> Value<N> {
 
     pub fn as_simple_record(&self, label: &str, arity: Option<usize>) -> Option<&Vec<N>> {
         self.as_record().and_then(|(lp,fs)| {
-            match *lp.value() {
+            match N::boxunwrap(lp).value() {
                 Value::Symbol(ref s) if s == label =>
                     match arity {
                         Some(expected) if fs.len() == expected => Some(fs),
@@ -643,15 +563,6 @@ impl<N: NestedValue> serde::Serialize for Value<N> {
     }
 }
 
-impl serde::Serialize for AValue {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
-        let mut buf: Vec<u8> = Vec::new();
-        crate::value::Encoder::new(&mut buf, None).write(self)
-            .or(Err(serde::ser::Error::custom("Internal error")))?;
-        ValueWrapper(buf).serialize(serializer)
-    }
-}
-
 impl<'de, N: NestedValue> serde::Deserialize<'de> for Value<N> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
         let ValueWrapper(buf) = ValueWrapper::deserialize(deserializer)?;
@@ -661,10 +572,235 @@ impl<'de, N: NestedValue> serde::Deserialize<'de> for Value<N> {
     }
 }
 
-impl<'de> serde::Deserialize<'de> for AValue {
+pub fn serialize_nested_value<'de, S, N>(v: &N, serializer: S) ->
+    Result<S::Ok, S::Error> where S: serde::Serializer, N: NestedValue
+{
+    use serde::Serialize;
+    let mut buf: Vec<u8> = Vec::new();
+    crate::value::Encoder::new(&mut buf, None).write(v)
+        .or(Err(serde::ser::Error::custom("Internal error")))?;
+    ValueWrapper(buf).serialize(serializer)
+}
+
+pub fn deserialize_nested_value<'de, D, N>(deserializer: D) ->
+    Result<N, D::Error> where D: serde::Deserializer<'de>, N: NestedValue
+{
+    use serde::Deserialize;
+    let ValueWrapper(buf) = ValueWrapper::deserialize(deserializer)?;
+    crate::value::Decoder::new(&mut &buf[..], None).next()
+        .or(Err(serde::de::Error::custom("Internal error")))
+}
+
+//---------------------------------------------------------------------------
+
+/// An possibly-annotated Value, with annotations (themselves
+/// possibly-annotated) in order of appearance.
+#[derive(Clone)]
+pub struct AnnotatedValue<N: NestedValue>(pub Vec<N>, pub Value<N>);
+
+impl<N: NestedValue> PartialEq for AnnotatedValue<N> {
+    fn eq(&self, other: &Self) -> bool {
+        self.1.eq(&other.1)
+    }
+}
+
+impl<N: NestedValue> Eq for AnnotatedValue<N> {}
+
+impl<N: NestedValue> Hash for AnnotatedValue<N> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.1.hash(state);
+    }
+}
+
+impl<N: NestedValue> PartialOrd for AnnotatedValue<N> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl<N: NestedValue> Ord for AnnotatedValue<N> {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.1.cmp(&other.1)
+    }
+}
+
+//---------------------------------------------------------------------------
+
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct PlainValue(AnnotatedValue<PlainValue>);
+
+impl NestedValue for PlainValue {
+    type BoxType = Box<Self>;
+
+    fn wrap(v: Value<Self>) -> Self {
+        Self::wrap_ann(Vec::new(), v)
+    }
+
+    fn wrap_ann(anns: Vec<Self>, v: Value<Self>) -> Self {
+        PlainValue(AnnotatedValue(anns, v))
+    }
+
+    fn boxwrap(self) -> Self::BoxType {
+        Box::new(self)
+    }
+
+    fn boxunwrap(b: &Self::BoxType) -> &Self {
+        &**b
+    }
+
+    fn annotations(&self) -> &Vec<Self> {
+        &(self.0).0
+    }
+
+    fn value(&self) -> &Value<Self> {
+        &(self.0).1
+    }
+
+    fn value_owned(self) -> Value<Self> {
+        (self.0).1
+    }
+}
+
+impl Debug for PlainValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.debug_fmt(f)
+    }
+}
+
+impl serde::Serialize for PlainValue {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
+        serialize_nested_value(self, serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for PlainValue {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
-        let ValueWrapper(buf) = ValueWrapper::deserialize(deserializer)?;
-        crate::value::Decoder::new(&mut &buf[..], None).next()
-            .or(Err(serde::de::Error::custom("Internal error")))
+        deserialize_nested_value(deserializer)
+    }
+}
+
+//---------------------------------------------------------------------------
+
+use std::rc::Rc;
+
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct RcValue(Rc<AnnotatedValue<RcValue>>);
+
+impl NestedValue for RcValue {
+    type BoxType = Self;
+
+    fn wrap(v: Value<Self>) -> Self {
+        Self::wrap_ann(Vec::new(), v)
+    }
+
+    fn wrap_ann(anns: Vec<Self>, v: Value<Self>) -> Self {
+        RcValue(Rc::new(AnnotatedValue(anns, v)))
+    }
+
+    fn boxwrap(self) -> Self::BoxType {
+        self
+    }
+
+    fn boxunwrap(b: &Self::BoxType) -> &Self {
+        b
+    }
+
+    fn annotations(&self) -> &Vec<Self> {
+        &(self.0).0
+    }
+
+    fn value(&self) -> &Value<Self> {
+        &(self.0).1
+    }
+
+    fn value_owned(self) -> Value<Self> {
+        Rc::try_unwrap(self.0).unwrap_or_else(|_| panic!("value_owned on RcValue with refcount greater than one")).1
+    }
+}
+
+impl Hash for RcValue {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        (self.0).1.hash(state)
+    }
+}
+
+impl Debug for RcValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.debug_fmt(f)
+    }
+}
+
+impl serde::Serialize for RcValue {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
+        serialize_nested_value(self, serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for RcValue {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
+        deserialize_nested_value(deserializer)
+    }
+}
+
+//---------------------------------------------------------------------------
+
+use std::sync::Arc;
+
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ArcValue(Arc<AnnotatedValue<ArcValue>>);
+
+impl NestedValue for ArcValue {
+    type BoxType = Self;
+
+    fn wrap(v: Value<Self>) -> Self {
+        Self::wrap_ann(Vec::new(), v)
+    }
+
+    fn wrap_ann(anns: Vec<Self>, v: Value<Self>) -> Self {
+        ArcValue(Arc::new(AnnotatedValue(anns, v)))
+    }
+
+    fn boxwrap(self) -> Self::BoxType {
+        self
+    }
+
+    fn boxunwrap(b: &Self::BoxType) -> &Self {
+        b
+    }
+
+    fn annotations(&self) -> &Vec<Self> {
+        &(self.0).0
+    }
+
+    fn value(&self) -> &Value<Self> {
+        &(self.0).1
+    }
+
+    fn value_owned(self) -> Value<Self> {
+        Arc::try_unwrap(self.0).unwrap_or_else(|_| panic!("value_owned on ArcValue with refcount greater than one")).1
+    }
+}
+
+impl Hash for ArcValue {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        (self.0).1.hash(state)
+    }
+}
+
+impl Debug for ArcValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.debug_fmt(f)
+    }
+}
+
+impl serde::Serialize for ArcValue {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
+        serialize_nested_value(self, serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for ArcValue {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
+        deserialize_nested_value(deserializer)
     }
 }

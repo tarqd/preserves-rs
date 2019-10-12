@@ -1,5 +1,5 @@
 use std::io::Write;
-use crate::value::value::{Value, NestedValue, Float, Double};
+use crate::value::value::{Value, NestedValue, Float, Double, Map};
 use num::bigint::BigInt;
 use num::cast::ToPrimitive;
 use crate::value::constants::{Op, AtomMinor, CompoundMinor};
@@ -7,7 +7,7 @@ use crate::value::constants::{Op, AtomMinor, CompoundMinor};
 pub type Error = std::io::Error;
 pub type Result = std::result::Result<(), Error>;
 
-pub type EncodePlaceholderMap<N> = std::collections::BTreeMap<Value<N>, usize>;
+pub type EncodePlaceholderMap<N> = Map<Value<N>, usize>;
 
 pub struct Encoder<'a, 'b, W: Write, N: NestedValue> {
     write: &'a mut W,
@@ -98,7 +98,7 @@ impl<'a, 'b, W: Write, N: NestedValue> Encoder<'a, 'b, W, N> {
                 Value::Symbol(ref s) => self.write_atom(AtomMinor::Symbol, s.as_bytes()),
                 Value::Record((ref l, ref fs)) => {
                     self.write_header(Op::Compound(CompoundMinor::Record), fs.len() + 1)?;
-                    self.write(l)?;
+                    self.write(N::boxunwrap(l))?;
                     Ok(for f in fs { self.write(f)?; })
                 }
                 Value::Sequence(ref vs) => {

@@ -1,5 +1,5 @@
 use num::bigint::BigInt;
-use crate::value::AValue;
+use crate::value::PlainValue;
 
 #[derive(Debug)]
 pub enum Error {
@@ -7,7 +7,7 @@ pub enum Error {
     InvalidUnicodeScalar(u32),
     NumberTooLarge(BigInt),
     CannotDeserializeAny,
-    Expected(ExpectedKind, AValue),
+    Expected(ExpectedKind, PlainValue),
     InternalMagicError,
 }
 

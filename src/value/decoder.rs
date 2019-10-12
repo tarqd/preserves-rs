@@ -1,9 +1,7 @@
 use std::io::{Read, ErrorKind};
-use std::collections::BTreeSet as Set;
-use std::collections::BTreeMap as Map;
 use std::convert::TryInto;
 use std::convert::TryFrom;
-use crate::value::{Value, NestedValue};
+use crate::value::{Value, NestedValue, Set, Map};
 use num::bigint::BigInt;
 use crate::value::constants::{Op, InvalidOp, AtomMinor, CompoundMinor};
 
@@ -50,7 +48,7 @@ impl Error {
     pub fn is_eof(&self) -> bool { if let Error::Eof = *self { true } else { false } }
 }
 
-pub type DecodePlaceholderMap<N> = std::collections::BTreeMap<usize, Value<N>>;
+pub type DecodePlaceholderMap<N> = Map<usize, Value<N>>;
 
 pub struct Decoder<'a, 'b, R: Read, N: NestedValue> {
     read: &'a mut R,
@@ -255,9 +253,9 @@ impl<'a, 'b, R: Read, N: NestedValue> Decoder<'a, 'b, R, N> {
                         self.skip()?;
                         annotations.push(self.next()?);
                     }
-                    let mut v = self.next()?;
-                    v.annotations_mut().extend(annotations);
-                    Ok(v)
+                    let v = self.next()?;
+                    assert!(v.annotations().len() == 0);
+                    Ok(N::wrap_ann(annotations, v.value_owned()))
                 } else {
                     self.next()?;
                     self.next()

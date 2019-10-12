@@ -1,4 +1,4 @@
-use crate::value::{Value, NestedValue};
+use crate::value::{Value, NestedValue, Map};
 use crate::value::value::{Float, Double};
 use crate::value::error::{Error, Result, ExpectedKind};
 use num::traits::cast::ToPrimitive;
@@ -6,7 +6,6 @@ use serde::Deserialize;
 use serde::de::{Visitor, SeqAccess, MapAccess, EnumAccess, VariantAccess, DeserializeSeed};
 use std::convert::TryFrom;
 use std::iter::Iterator;
-use std::collections::BTreeMap as Map;
 
 pub struct Deserializer<'de, N: NestedValue> {
     input: &'de N,
@@ -342,7 +341,7 @@ impl<'a, 'de, N: NestedValue> EnumAccess<'de> for &'a mut Deserializer<'de, N> {
     {
         let (lp, _) = self.check(|v| v.as_record(), ExpectedKind::Record)?;
         let v = self.input;
-        self.input = lp;
+        self.input = N::boxunwrap(lp);
         let variant = seed.deserialize(&mut *self)?;
         self.input = v;
         Ok((variant, self))

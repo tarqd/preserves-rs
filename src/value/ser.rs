@@ -1,33 +1,36 @@
-use crate::value::{Value, AValue, NestedValue, Dictionary};
+use crate::value::{Value, NestedValue, Map};
 use serde::Serialize;
 use crate::value::error::{Error, Result};
+use std::marker::PhantomData;
 
-pub struct Serializer;
-
-pub struct SerializeDictionary {
-    next_key: Option<AValue>,
-    items: Dictionary,
+pub struct Serializer<N: NestedValue> {
+    phantom: PhantomData<N>
 }
 
-pub struct SerializeRecord {
+pub struct SerializeDictionary<N: NestedValue> {
+    next_key: Option<N>,
+    items: Map<N,N>,
+}
+
+pub struct SerializeRecord<N: NestedValue> {
     name: &'static str,
-    vec: Vec<AValue>,
+    vec: Vec<N>,
 }
 
-pub struct SerializeSequence {
-    vec: Vec<AValue>,
+pub struct SerializeSequence<N: NestedValue> {
+    vec: Vec<N>,
 }
 
-impl serde::Serializer for Serializer {
-    type Ok = AValue;
+impl<N: NestedValue> serde::Serializer for Serializer<N> {
+    type Ok = N;
     type Error = Error;
-    type SerializeSeq = SerializeSequence;
-    type SerializeTuple = SerializeRecord;
-    type SerializeTupleStruct = SerializeRecord;
-    type SerializeTupleVariant = SerializeRecord;
-    type SerializeMap = SerializeDictionary;
-    type SerializeStruct = SerializeRecord;
-    type SerializeStructVariant = SerializeRecord;
+    type SerializeSeq = SerializeSequence<N>;
+    type SerializeTuple = SerializeRecord<N>;
+    type SerializeTupleStruct = SerializeRecord<N>;
+    type SerializeTupleVariant = SerializeRecord<N>;
+    type SerializeMap = SerializeDictionary<N>;
+    type SerializeStruct = SerializeRecord<N>;
+    type SerializeStructVariant = SerializeRecord<N>;
 
     fn serialize_bool(self, v: bool) -> Result<Self::Ok> {
         Ok(Value::from(v).wrap())
@@ -114,7 +117,7 @@ impl serde::Serializer for Serializer {
         Result<Self::Ok> where T: Serialize
     {
         if name == crate::value::value::MAGIC {
-            let v = to_value(value)?;
+            let v: crate::value::PlainValue = to_value(value)?;
             let mut buf: &[u8] = v.value().as_bytestring().ok_or(Error::InternalMagicError)?;
             crate::value::Decoder::new(&mut buf, None).next().or(Err(Error::InternalMagicError))
         } else {
@@ -159,7 +162,7 @@ impl serde::Serializer for Serializer {
     }
 
     fn serialize_map(self, _count: Option<usize>) -> Result<Self::SerializeMap> {
-        Ok(SerializeDictionary{ next_key: None, items: Dictionary::new() })
+        Ok(SerializeDictionary{ next_key: None, items: Map::new() })
     }
 
     fn serialize_struct(self, name: &'static str, count: usize) -> Result<Self::SerializeStruct> {
@@ -177,8 +180,8 @@ impl serde::Serializer for Serializer {
     }
 }
 
-impl serde::ser::SerializeMap for SerializeDictionary {
-    type Ok = AValue;
+impl<N: NestedValue> serde::ser::SerializeMap for SerializeDictionary<N> {
+    type Ok = N;
     type Error = Error;
 
     fn serialize_key<T: ?Sized>(&mut self, key: &T) -> Result<()> where T: Serialize {
@@ -197,19 +200,19 @@ impl serde::ser::SerializeMap for SerializeDictionary {
     }
 }
 
-impl SerializeRecord {
-    fn push(&mut self, value: AValue) -> Result<()> {
+impl<N: NestedValue> SerializeRecord<N> {
+    fn push(&mut self, value: N) -> Result<()> {
         self.vec.push(value);
         Ok(())
     }
 
-    fn finish(self) -> Result<AValue> {
+    fn finish(self) -> Result<N> {
         Ok(Value::simple_record(self.name, self.vec).wrap())
     }
 }
 
-impl serde::ser::SerializeStruct for SerializeRecord {
-    type Ok = AValue;
+impl<N: NestedValue> serde::ser::SerializeStruct for SerializeRecord<N> {
+    type Ok = N;
     type Error = Error;
 
     fn serialize_field<T: ?Sized>(&mut self, _name: &'static str, value: &T) -> Result<()>
@@ -223,8 +226,8 @@ impl serde::ser::SerializeStruct for SerializeRecord {
     }
 }
 
-impl serde::ser::SerializeStructVariant for SerializeRecord {
-    type Ok = AValue;
+impl<N: NestedValue> serde::ser::SerializeStructVariant for SerializeRecord<N> {
+    type Ok = N;
     type Error = Error;
 
     fn serialize_field<T: ?Sized>(&mut self, _name: &'static str, value: &T) -> Result<()>
@@ -238,8 +241,8 @@ impl serde::ser::SerializeStructVariant for SerializeRecord {
     }
 }
 
-impl serde::ser::SerializeTuple for SerializeRecord {
-    type Ok = AValue;
+impl<N: NestedValue> serde::ser::SerializeTuple for SerializeRecord<N> {
+    type Ok = N;
     type Error = Error;
 
     fn serialize_element<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
@@ -251,8 +254,8 @@ impl serde::ser::SerializeTuple for SerializeRecord {
     }
 }
 
-impl serde::ser::SerializeTupleStruct for SerializeRecord {
-    type Ok = AValue;
+impl<N: NestedValue> serde::ser::SerializeTupleStruct for SerializeRecord<N> {
+    type Ok = N;
     type Error = Error;
 
     fn serialize_field<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
@@ -264,8 +267,8 @@ impl serde::ser::SerializeTupleStruct for SerializeRecord {
     }
 }
 
-impl serde::ser::SerializeTupleVariant for SerializeRecord {
-    type Ok = AValue;
+impl<N: NestedValue> serde::ser::SerializeTupleVariant for SerializeRecord<N> {
+    type Ok = N;
     type Error = Error;
 
     fn serialize_field<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
@@ -277,8 +280,8 @@ impl serde::ser::SerializeTupleVariant for SerializeRecord {
     }
 }
 
-impl serde::ser::SerializeSeq for SerializeSequence {
-    type Ok = AValue;
+impl<N: NestedValue> serde::ser::SerializeSeq for SerializeSequence<N> {
+    type Ok = N;
     type Error = Error;
 
     fn serialize_element<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
@@ -291,6 +294,6 @@ impl serde::ser::SerializeSeq for SerializeSequence {
     }
 }
 
-pub fn to_value<T>(value: T) -> Result<AValue> where T: Serialize {
-    value.serialize(Serializer)
+pub fn to_value<T, N>(value: T) -> Result<N> where T: Serialize, N: NestedValue {
+    value.serialize(Serializer{ phantom: PhantomData })
 }
