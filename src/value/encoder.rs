@@ -1,5 +1,5 @@
 use std::io::Write;
-use crate::value::value::{Value, AValue, Float, Double};
+use crate::value::value::{Value, NestedValue, Float, Double};
 use num::bigint::BigInt;
 use num::cast::ToPrimitive;
 use crate::value::constants::{Op, AtomMinor, CompoundMinor};
@@ -7,15 +7,15 @@ use crate::value::constants::{Op, AtomMinor, CompoundMinor};
 pub type Error = std::io::Error;
 pub type Result = std::result::Result<(), Error>;
 
-pub type EncodePlaceholderMap = std::collections::BTreeMap<Value, usize>;
+pub type EncodePlaceholderMap<N> = std::collections::BTreeMap<Value<N>, usize>;
 
-pub struct Encoder<'a, 'b, W: Write> {
+pub struct Encoder<'a, 'b, W: Write, N: NestedValue> {
     write: &'a mut W,
-    placeholders: Option<&'b EncodePlaceholderMap>,
+    placeholders: Option<&'b EncodePlaceholderMap<N>>,
 }
 
-impl<'a, 'b, W: Write> Encoder<'a, 'b, W> {
-    pub fn new(write: &'a mut W, placeholders: Option<&'b EncodePlaceholderMap>) -> Self {
+impl<'a, 'b, W: Write, N: NestedValue> Encoder<'a, 'b, W, N> {
+    pub fn new(write: &'a mut W, placeholders: Option<&'b EncodePlaceholderMap<N>>) -> Self {
         Encoder{ write, placeholders }
     }
 
@@ -70,7 +70,7 @@ impl<'a, 'b, W: Write> Encoder<'a, 'b, W> {
         self.write_all(bs)
     }
 
-    pub fn write(&mut self, v: &AValue) -> Result {
+    pub fn write(&mut self, v: &N) -> Result {
         for ann in v.annotations() {
             self.write_header(Op::Misc(0), 5)?;
             self.write(ann)?;
@@ -78,7 +78,7 @@ impl<'a, 'b, W: Write> Encoder<'a, 'b, W> {
         self.write_value(v.value())
     }
 
-    pub fn write_value(&mut self, v: &Value) -> Result {
+    pub fn write_value(&mut self, v: &Value<N>) -> Result {
         match self.placeholders.and_then(|m| m.get(v)) {
             Some(&n) => self.write_header(Op::Misc(1), n),
             None => match v {

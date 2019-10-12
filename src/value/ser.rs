@@ -1,4 +1,4 @@
-use crate::value::{Value, AValue, Dictionary};
+use crate::value::{Value, AValue, NestedValue, Dictionary};
 use serde::Serialize;
 use crate::value::error::{Error, Result};
 

@@ -5,10 +5,9 @@ pub mod symbol;
 mod ieee754_section_5_10_total_order_tests {
     use std::cmp::Ordering::{Less, Equal, Greater};
 
-    use crate::value::Value;
-    // fn v<T>(val: T) -> Value where Value: std::convert::From<T> { Value::from(val) }
-    fn f(val: f32) -> Value { Value::from(val) }
-    fn d(val: f64) -> Value { Value::from(val) }
+    use crate::value::{Value, AValue};
+    fn f(val: f32) -> Value<AValue> { Value::from(val) }
+    fn d(val: f64) -> Value<AValue> { Value::from(val) }
 
     // TODO: Test cases with a few different signalling and non-signalling NaNs
 
@@ -98,78 +97,80 @@ mod ieee754_section_5_10_total_order_tests {
 
 #[cfg(test)]
 mod value_tests {
-    use crate::value::Value;
+    use crate::value::{Value, AValue};
     use num::bigint::BigInt;
 
+    type VV = Value<AValue>;
+
     #[test] fn boolean_mut() {
-        let mut b = Value::Boolean(true);
+        let mut b = VV::Boolean(true);
         assert!(b.is_boolean());
         *(b.as_boolean_mut().unwrap()) = false;
-        assert_eq!(b, Value::Boolean(false));
+        assert_eq!(b, VV::Boolean(false));
     }
 
     #[test] fn float_mut() {
-        let mut f = Value::from(1.0f32);
+        let mut f = VV::from(1.0f32);
         assert!(f.is_float());
         *(f.as_float_mut().unwrap()) = 123.45;
-        assert_eq!(f, Value::from(123.45f32));
+        assert_eq!(f, VV::from(123.45f32));
         assert_eq!(f.as_float().unwrap(), 123.45f32);
     }
 
     #[test] fn double_mut() {
-        let mut f = Value::from(1.0);
+        let mut f = VV::from(1.0);
         assert!(f.is_double());
         *(f.as_double_mut().unwrap()) = 123.45;
-        assert_eq!(f, Value::from(123.45));
+        assert_eq!(f, VV::from(123.45));
         assert_eq!(f.as_double().unwrap(), 123.45);
     }
 
     #[test] fn signedinteger_mut() {
-        let mut i = Value::from(123);
+        let mut i = VV::from(123);
         assert!(i.is_signedinteger());
         *(i.as_signedinteger_mut().unwrap()) = BigInt::from(234);
-        assert_eq!(i, Value::from(234));
+        assert_eq!(i, VV::from(234));
 
         use num::traits::cast::ToPrimitive;
         assert_eq!(i.as_signedinteger().unwrap().to_i64().unwrap(), 234);
     }
 
     #[test] fn string_mut() {
-        let mut s = Value::from("hello, world!");
+        let mut s = VV::from("hello, world!");
         assert!(s.is_string());
         s.as_string_mut().unwrap().replace_range(7..12, "there");
-        assert_eq!(s, Value::from("hello, there!"));
+        assert_eq!(s, VV::from("hello, there!"));
     }
 
     #[test] fn bytes_mut() {
-        let mut b = Value::from(&b"hello, world!"[..]);
+        let mut b = VV::from(&b"hello, world!"[..]);
         assert!(b.is_bytestring());
         b.as_bytestring_mut().unwrap().splice(7..12, Vec::from(&b"there"[..]));
-        assert_eq!(b, Value::from(&b"hello, there!"[..]));
+        assert_eq!(b, VV::from(&b"hello, there!"[..]));
     }
 
     #[test] fn symbol_mut() {
-        let mut s = Value::symbol("abcd");
+        let mut s = VV::symbol("abcd");
         assert!(s.is_symbol());
         s.as_symbol_mut().unwrap().replace_range(..2, "AB");
-        assert_eq!(s, Value::symbol("ABcd"));
+        assert_eq!(s, VV::symbol("ABcd"));
     }
 
     #[test] fn record_mut() {
-        let says = Value::symbol("says").wrap();
-        let mut r = Value::record(says.clone(), vec![Value::from("Tony").wrap(), Value::from("Hello!").wrap()]);
-        r.as_record_mut().unwrap().1[0] = Value::from("Alice").wrap();
-        assert_eq!(r, Value::record(says, vec![Value::from("Alice").wrap(), Value::from("Hello!").wrap()]));
+        let says = VV::symbol("says").wrap();
+        let mut r = VV::record(says.clone(), vec![VV::from("Tony").wrap(), VV::from("Hello!").wrap()]);
+        r.as_record_mut().unwrap().1[0] = VV::from("Alice").wrap();
+        assert_eq!(r, VV::record(says, vec![VV::from("Alice").wrap(), VV::from("Hello!").wrap()]));
     }
 
     #[test] fn sequence_mut() {
-        let mut s = Value::Sequence(vec![Value::from(1).wrap(),
-                                         Value::from(2).wrap(),
-                                         Value::from(3).wrap()]);
-        let r = Value::Sequence(vec![Value::from(1).wrap(),
-                                     Value::from(99).wrap(),
-                                     Value::from(3).wrap()]);
-        s.as_sequence_mut().unwrap()[1] = Value::from(99).wrap();
+        let mut s = VV::Sequence(vec![VV::from(1).wrap(),
+                                      VV::from(2).wrap(),
+                                      VV::from(3).wrap()]);
+        let r = VV::Sequence(vec![VV::from(1).wrap(),
+                                  VV::from(99).wrap(),
+                                  VV::from(3).wrap()]);
+        s.as_sequence_mut().unwrap()[1] = VV::from(99).wrap();
         assert_eq!(r, s);
     }
 }
@@ -177,11 +178,11 @@ mod value_tests {
 #[cfg(test)]
 mod decoder_tests {
     use crate::value::Decoder;
-    use crate::value::Value;
+    use crate::value::{Value, AValue, NestedValue};
 
     #[test] fn read_123() {
         let mut buf = &b"abc"[..];
-        let mut d = Decoder::new(&mut buf, None);
+        let mut d = Decoder::<_, AValue>::new(&mut buf, None);
         assert_eq!(d.read().ok(), Some(97));
         assert_eq!(d.read().ok(), Some(98));
         assert_eq!(d.read().ok(), Some(99));
@@ -190,7 +191,7 @@ mod decoder_tests {
 
     #[test] fn skip_annotations_noskip() {
         let mut buf = &b"\x0521"[..];
-        let mut d = Decoder::new(&mut buf, None);
+        let mut d = Decoder::<_, AValue>::new(&mut buf, None);
         let v = d.next().unwrap();
         assert_eq!(v.annotations().len(), 1);
         assert_eq!(v.annotations()[0], Value::from(2).wrap());
@@ -199,7 +200,7 @@ mod decoder_tests {
 
     #[test] fn skip_annotations_skip() {
         let mut buf = &b"\x0521"[..];
-        let mut d = Decoder::new(&mut buf, None);
+        let mut d = Decoder::<_, AValue>::new(&mut buf, None);
         d.set_read_annotations(false);
         let v = d.next().unwrap();
         assert_eq!(v.annotations().len(), 0);
@@ -218,7 +219,7 @@ mod samples_tests {
     use std::collections::BTreeMap;
 
     #[derive(Debug, serde::Serialize, serde::Deserialize)]
-    struct ExpectedPlaceholderMapping(DecodePlaceholderMap);
+    struct ExpectedPlaceholderMapping(DecodePlaceholderMap<AValue>);
 
     #[derive(Debug, serde::Serialize, serde::Deserialize)]
     struct TestCases {
@@ -239,7 +240,7 @@ mod samples_tests {
 
     #[test] fn run() -> codec::Result<()> {
         let mut fh = std::fs::File::open("../../tests/samples.bin").unwrap();
-        let mut d = Decoder::new(&mut fh, None);
+        let mut d = Decoder::<_, AValue>::new(&mut fh, None);
         let tests: TestCases = from_value(&d.next().unwrap()).unwrap();
         // println!("{:#?}", tests);
 

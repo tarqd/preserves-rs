@@ -1,4 +1,4 @@
-use crate::value::{Value, AValue, Dictionary};
+use crate::value::{Value, NestedValue};
 use crate::value::value::{Float, Double};
 use crate::value::error::{Error, Result, ExpectedKind};
 use num::traits::cast::ToPrimitive;
@@ -6,30 +6,31 @@ use serde::Deserialize;
 use serde::de::{Visitor, SeqAccess, MapAccess, EnumAccess, VariantAccess, DeserializeSeed};
 use std::convert::TryFrom;
 use std::iter::Iterator;
+use std::collections::BTreeMap as Map;
 
-pub struct Deserializer<'de> {
-    input: &'de AValue,
+pub struct Deserializer<'de, N: NestedValue> {
+    input: &'de N,
 }
 
-pub fn from_value<'a, T>(v: &'a AValue) -> Result<T> where T: Deserialize<'a> {
+pub fn from_value<'a, T, N: NestedValue>(v: &'a N) -> Result<T> where T: Deserialize<'a> {
     let mut de = Deserializer::from_value(v);
     let t = T::deserialize(&mut de)?;
     Ok(t)
 }
 
-impl<'de> Deserializer<'de> {
-    pub fn from_value(v: &'de AValue) -> Self {
+impl<'de, N: NestedValue> Deserializer<'de, N> {
+    pub fn from_value(v: &'de N) -> Self {
         Deserializer{ input: v }
     }
 
     fn check<'a, T, F>(&'a mut self, f: F, k: ExpectedKind) -> Result<T>
-    where F: FnOnce(&'de Value) -> Option<T>
+    where F: FnOnce(&'de Value<N>) -> Option<T>
     {
-        f(self.input.value()).ok_or_else(|| Error::Expected(k, self.input.clone()))
+        f(self.input.value()).ok_or_else(|| Error::Expected(k, self.input.copy_via()))
     }
 }
 
-impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer<'de> {
+impl<'de, 'a, N: NestedValue> serde::de::Deserializer<'de> for &'a mut Deserializer<'de, N> {
     type Error = Error;
 
     fn deserialize_any<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
@@ -138,7 +139,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer<'de> {
         let fs = self.check(|v| v.as_simple_record("UnicodeScalar", Some(1)),
                             ExpectedKind::SimpleRecord("UnicodeScalar", Some(1)))?;
         let c = fs[0].value().as_u32()
-            .ok_or_else(|| Error::Expected(ExpectedKind::SignedInteger, self.input.clone()))?;
+            .ok_or_else(|| Error::Expected(ExpectedKind::SignedInteger, self.input.copy_via()))?;
         visitor.visit_char(char::try_from(c).or(Err(Error::InvalidUnicodeScalar(c)))?)
     }
 
@@ -171,7 +172,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer<'de> {
                     self.input = &fs[0];
                     visitor.visit_some(self)
                 }
-                None => Err(Error::Expected(ExpectedKind::Option, self.input.clone()))
+                None => Err(Error::Expected(ExpectedKind::Option, self.input.copy_via()))
             }
         }
     }
@@ -181,7 +182,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer<'de> {
         if self.input.value().is_simple_record("tuple", Some(0)) {
             visitor.visit_unit()
         } else {
-            Err(Error::Expected(ExpectedKind::SimpleRecord("tuple", Some(0)), self.input.clone()))
+            Err(Error::Expected(ExpectedKind::SimpleRecord("tuple", Some(0)), self.input.copy_via()))
         }
     }
 
@@ -191,7 +192,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer<'de> {
         if self.input.value().is_simple_record(name, Some(0)) {
             visitor.visit_unit()
         } else {
-            Err(Error::Expected(ExpectedKind::SimpleRecord(name, Some(0)), self.input.clone()))
+            Err(Error::Expected(ExpectedKind::SimpleRecord(name, Some(0)), self.input.copy_via()))
         }
     }
 
@@ -267,19 +268,19 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer<'de> {
     }
 }
 
-pub struct VecSeq<'a, 'de: 'a> {
+pub struct VecSeq<'a, 'de: 'a, N: NestedValue> {
     index: usize,
-    vec: &'de Vec<AValue>,
-    de: &'a mut Deserializer<'de>,
+    vec: &'de Vec<N>,
+    de: &'a mut Deserializer<'de, N>,
 }
 
-impl<'de, 'a> VecSeq<'a, 'de> {
-    fn new(de: &'a mut Deserializer<'de>, vec: &'de Vec<AValue>) -> Self {
+impl<'de, 'a, N: NestedValue> VecSeq<'a, 'de, N> {
+    fn new(de: &'a mut Deserializer<'de, N>, vec: &'de Vec<N>) -> Self {
         VecSeq{ index: 0, vec, de }
     }
 }
 
-impl<'de, 'a> SeqAccess<'de> for VecSeq<'a, 'de> {
+impl<'de, 'a, N: NestedValue> SeqAccess<'de> for VecSeq<'a, 'de, N> {
     type Error = Error;
 
     fn next_element_seed<T>(&mut self, seed: T)
@@ -296,19 +297,19 @@ impl<'de, 'a> SeqAccess<'de> for VecSeq<'a, 'de> {
     }
 }
 
-pub struct DictMap<'a, 'de: 'a> {
-    pending: Option<&'de AValue>,
-    iter: Box<dyn Iterator<Item = (&'de AValue, &'de AValue)> + 'a>,
-    de: &'a mut Deserializer<'de>,
+pub struct DictMap<'a, 'de: 'a, N: NestedValue> {
+    pending: Option<&'de N>,
+    iter: Box<dyn Iterator<Item = (&'de N, &'de N)> + 'a>,
+    de: &'a mut Deserializer<'de, N>,
 }
 
-impl<'de, 'a> DictMap<'a, 'de> {
-    fn new(de: &'a mut Deserializer<'de>, d: &'de Dictionary) -> Self {
+impl<'de, 'a, N: NestedValue> DictMap<'a, 'de, N> {
+    fn new(de: &'a mut Deserializer<'de, N>, d: &'de Map<N, N>) -> Self {
         DictMap{ pending: None, iter: Box::new(d.into_iter()), de }
     }
 }
 
-impl<'de, 'a> MapAccess<'de> for DictMap<'a, 'de> {
+impl<'de, 'a, N: NestedValue> MapAccess<'de> for DictMap<'a, 'de, N> {
     type Error = Error;
 
     fn next_key_seed<K>(&mut self, seed: K)
@@ -332,7 +333,7 @@ impl<'de, 'a> MapAccess<'de> for DictMap<'a, 'de> {
     }
 }
 
-impl<'a, 'de> EnumAccess<'de> for &'a mut Deserializer<'de> {
+impl<'a, 'de, N: NestedValue> EnumAccess<'de> for &'a mut Deserializer<'de, N> {
     type Error = Error;
     type Variant = Self;
 
@@ -348,7 +349,7 @@ impl<'a, 'de> EnumAccess<'de> for &'a mut Deserializer<'de> {
     }
 }
 
-impl<'a, 'de> VariantAccess<'de> for &'a mut Deserializer<'de> {
+impl<'a, 'de, N: NestedValue> VariantAccess<'de> for &'a mut Deserializer<'de, N> {
     type Error = Error;
 
     fn unit_variant(self) -> Result<()> {

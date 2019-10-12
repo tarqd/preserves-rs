@@ -1,17 +1,48 @@
 use std::hash::{Hash,Hasher};
 use std::cmp::{Ordering};
+use std::fmt::Debug;
 use num::bigint::BigInt;
 use std::vec::Vec;
 use std::string::String;
-use std::collections::BTreeSet;
-use std::collections::BTreeMap;
+use std::collections::BTreeSet as Set;
+use std::collections::BTreeMap as Map;
+use std::ops::Deref;
 use std::ops::Index;
 use std::ops::IndexMut;
 use num::traits::cast::ToPrimitive;
 
+pub trait NestedValue: Sized + Debug + Clone + Eq + Hash + Ord {
+    type BoxType: Sized + Debug + Clone + Eq + Hash + Ord + Deref<Target=Self>;
+
+    fn wrap(v: Value<Self>) -> Self;
+    fn wrap_ann(anns: Vec<Self>, v: Value<Self>) -> Self;
+
+    fn boxwrap(self) -> Self::BoxType;
+    fn boxunwrap(b: &Self::BoxType) -> &Self;
+
+    fn annotations(&self) -> &Vec<Self>;
+    fn annotations_mut(&mut self) -> &mut Vec<Self>;
+
+    fn value(&self) -> &Value<Self>;
+    fn value_mut(&mut self) -> &mut Value<Self>;
+    fn value_owned(self) -> Value<Self>;
+
+    fn debug_fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for ann in self.annotations() {
+            write!(f, "@{:?} ", ann)?;
+        }
+        self.value().fmt(f)
+    }
+
+    fn copy_via<M: NestedValue>(&self) -> M {
+        M::wrap_ann(self.annotations().iter().map(|a| a.copy_via()).collect(),
+                    self.value().copy_via())
+    }
+}
+
 /// The `Value`s from the specification.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Value {
+pub enum Value<N> where N: NestedValue {
     Boolean(bool),
     Float(Float),
     Double(Double),
@@ -19,16 +50,56 @@ pub enum Value {
     String(String),
     ByteString(Vec<u8>),
     Symbol(String),
-    Record(Record),
-    Sequence(Vec<AValue>),
-    Set(Set),
-    Dictionary(Dictionary),
+    Record(Record<N>),
+    Sequence(Vec<N>),
+    Set(Set<N>),
+    Dictionary(Map<N, N>),
 }
 
 /// An possibly-annotated Value, with annotations (themselves
 /// possibly-annotated) in order of appearance.
 #[derive(Clone)]
-pub struct AValue(pub Vec<AValue>, pub Value);
+pub struct AValue(pub Vec<AValue>, pub Value<AValue>);
+
+impl NestedValue for AValue {
+    type BoxType = Box<Self>;
+
+    fn wrap(v: Value<Self>) -> Self {
+        Self::wrap_ann(Vec::new(), v)
+    }
+
+    fn wrap_ann(anns: Vec<Self>, v: Value<Self>) -> Self {
+        AValue(anns, v)
+    }
+
+    fn boxwrap(self) -> Self::BoxType {
+        Box::new(self)
+    }
+
+    fn boxunwrap(b: &Self::BoxType) -> &Self {
+        &**b
+    }
+
+    fn annotations(&self) -> &Vec<Self> {
+        &self.0
+    }
+
+    fn annotations_mut(&mut self) -> &mut Vec<Self> {
+        &mut self.0
+    }
+
+    fn value(&self) -> &Value<Self> {
+        &self.1
+    }
+
+    fn value_mut(&mut self) -> &mut Value<Self> {
+        &mut self.1
+    }
+
+    fn value_owned(self) -> Value<Self> {
+        self.1
+    }
+}
 
 /// Single-precision IEEE 754 Value
 #[derive(Clone, Debug)]
@@ -39,11 +110,7 @@ pub struct Float(pub f32);
 pub struct Double(pub f64);
 
 /// A Record `Value`
-pub type Record = (Box<AValue>, Vec<AValue>);
-
-pub type Set = BTreeSet<AValue>;
-
-pub type Dictionary = BTreeMap<AValue, AValue>;
+pub type Record<N> = (<N as NestedValue>::BoxType, Vec<N>);
 
 impl From<f32> for Float {
     fn from(v: f32) -> Self {
@@ -131,7 +198,7 @@ impl Eq for Double {}
 
 impl PartialEq for AValue {
     fn eq(&self, other: &Self) -> bool {
-        self.1.eq(&other.1)
+        self.value().eq(other.value())
     }
 }
 
@@ -151,38 +218,44 @@ impl PartialOrd for AValue {
 
 impl Ord for AValue {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.1.cmp(&other.1)
+        self.value().cmp(&other.value())
     }
 }
 
-impl From<bool> for Value { fn from(v: bool) -> Self { Value::Boolean(v) } }
+impl Debug for AValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.debug_fmt(f)
+    }
+}
 
-impl From<f32> for Value { fn from(v: f32) -> Self { Value::Float(Float::from(v)) } }
-impl From<f64> for Value { fn from(v: f64) -> Self { Value::Double(Double::from(v)) } }
+impl<N: NestedValue> From<bool> for Value<N> { fn from(v: bool) -> Self { Value::Boolean(v) } }
 
-impl From<u8> for Value { fn from(v: u8) -> Self { Value::SignedInteger(BigInt::from(v)) } }
-impl From<i8> for Value { fn from(v: i8) -> Self { Value::SignedInteger(BigInt::from(v)) } }
-impl From<u16> for Value { fn from(v: u16) -> Self { Value::SignedInteger(BigInt::from(v)) } }
-impl From<i16> for Value { fn from(v: i16) -> Self { Value::SignedInteger(BigInt::from(v)) } }
-impl From<u32> for Value { fn from(v: u32) -> Self { Value::SignedInteger(BigInt::from(v)) } }
-impl From<i32> for Value { fn from(v: i32) -> Self { Value::SignedInteger(BigInt::from(v)) } }
-impl From<u64> for Value { fn from(v: u64) -> Self { Value::SignedInteger(BigInt::from(v)) } }
-impl From<i64> for Value { fn from(v: i64) -> Self { Value::SignedInteger(BigInt::from(v)) } }
-impl From<u128> for Value { fn from(v: u128) -> Self { Value::SignedInteger(BigInt::from(v)) } }
-impl From<i128> for Value { fn from(v: i128) -> Self { Value::SignedInteger(BigInt::from(v)) } }
-impl From<BigInt> for Value { fn from(v: BigInt) -> Self { Value::SignedInteger(v) } }
+impl<N: NestedValue> From<f32> for Value<N> { fn from(v: f32) -> Self { Value::Float(Float::from(v)) } }
+impl<N: NestedValue> From<f64> for Value<N> { fn from(v: f64) -> Self { Value::Double(Double::from(v)) } }
 
-impl From<&str> for Value { fn from(v: &str) -> Self { Value::String(String::from(v)) } }
-impl From<String> for Value { fn from(v: String) -> Self { Value::String(v) } }
+impl<N: NestedValue> From<u8> for Value<N> { fn from(v: u8) -> Self { Value::SignedInteger(BigInt::from(v)) } }
+impl<N: NestedValue> From<i8> for Value<N> { fn from(v: i8) -> Self { Value::SignedInteger(BigInt::from(v)) } }
+impl<N: NestedValue> From<u16> for Value<N> { fn from(v: u16) -> Self { Value::SignedInteger(BigInt::from(v)) } }
+impl<N: NestedValue> From<i16> for Value<N> { fn from(v: i16) -> Self { Value::SignedInteger(BigInt::from(v)) } }
+impl<N: NestedValue> From<u32> for Value<N> { fn from(v: u32) -> Self { Value::SignedInteger(BigInt::from(v)) } }
+impl<N: NestedValue> From<i32> for Value<N> { fn from(v: i32) -> Self { Value::SignedInteger(BigInt::from(v)) } }
+impl<N: NestedValue> From<u64> for Value<N> { fn from(v: u64) -> Self { Value::SignedInteger(BigInt::from(v)) } }
+impl<N: NestedValue> From<i64> for Value<N> { fn from(v: i64) -> Self { Value::SignedInteger(BigInt::from(v)) } }
+impl<N: NestedValue> From<u128> for Value<N> { fn from(v: u128) -> Self { Value::SignedInteger(BigInt::from(v)) } }
+impl<N: NestedValue> From<i128> for Value<N> { fn from(v: i128) -> Self { Value::SignedInteger(BigInt::from(v)) } }
+impl<N: NestedValue> From<BigInt> for Value<N> { fn from(v: BigInt) -> Self { Value::SignedInteger(v) } }
 
-impl From<&[u8]> for Value { fn from(v: &[u8]) -> Self { Value::ByteString(Vec::from(v)) } }
-impl From<Vec<u8>> for Value { fn from(v: Vec<u8>) -> Self { Value::ByteString(v) } }
+impl<N: NestedValue> From<&str> for Value<N> { fn from(v: &str) -> Self { Value::String(String::from(v)) } }
+impl<N: NestedValue> From<String> for Value<N> { fn from(v: String) -> Self { Value::String(v) } }
 
-impl From<Vec<AValue>> for Value { fn from(v: Vec<AValue>) -> Self { Value::Sequence(v) } }
-impl From<Set> for Value { fn from(v: Set) -> Self { Value::Set(v) } }
-impl From<Dictionary> for Value { fn from(v: Dictionary) -> Self { Value::Dictionary(v) } }
+impl<N: NestedValue> From<&[u8]> for Value<N> { fn from(v: &[u8]) -> Self { Value::ByteString(Vec::from(v)) } }
+impl<N: NestedValue> From<Vec<u8>> for Value<N> { fn from(v: Vec<u8>) -> Self { Value::ByteString(v) } }
 
-impl std::fmt::Debug for Value {
+impl<N: NestedValue> From<Vec<N>> for Value<N> { fn from(v: Vec<N>) -> Self { Value::Sequence(v) } }
+impl<N: NestedValue> From<Set<N>> for Value<N> { fn from(v: Set<N>) -> Self { Value::Set(v) } }
+impl<N: NestedValue> From<Map<N, N>> for Value<N> { fn from(v: Map<N, N>) -> Self { Value::Dictionary(v) } }
+
+impl<N: NestedValue> Debug for Value<N> {
     // Not *quite* a formatter for the Preserves text syntax, since it
     // doesn't escape strings/symbols properly.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -220,43 +293,16 @@ impl std::fmt::Debug for Value {
                 f.write_str("#set")?;
                 f.debug_set().entries(v.iter()).finish()
             }
-            Value::Dictionary (ref v) => f.debug_map().entries(v.iter()).finish()
+            Value::Dictionary(ref v) => f.debug_map().entries(v.iter()).finish()
         }
-    }
-}
-
-impl std::fmt::Debug for AValue {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        for ann in &self.0 {
-            write!(f, "@{:?} ", ann)?;
-        }
-        self.1.fmt(f)
     }
 }
 
 //---------------------------------------------------------------------------
 
-impl AValue {
-    pub fn annotations(&self) -> &Vec<AValue> {
-        &self.0
-    }
-
-    pub fn annotations_mut(&mut self) -> &mut Vec<AValue> {
-        &mut self.0
-    }
-
-    pub fn value(&self) -> &Value {
-        &self.1
-    }
-
-    pub fn value_mut(&mut self) -> &mut Value {
-        &mut self.1
-    }
-}
-
-impl Value {
-    pub fn wrap(self) -> AValue {
-        AValue(Vec::new(), self)
+impl<N: NestedValue> Value<N> {
+    pub fn wrap(self) -> N {
+        N::wrap(self)
     }
 
     pub fn is_boolean(&self) -> bool {
@@ -388,7 +434,7 @@ impl Value {
         }
     }
 
-    pub fn symbol(s: &str) -> Value {
+    pub fn symbol(s: &str) -> Value<N> {
         Value::Symbol(s.to_string())
     }
 
@@ -412,15 +458,15 @@ impl Value {
         }
     }
 
-    pub fn record(label: AValue, fields: Vec<AValue>) -> Value {
-        Value::Record((Box::new(label), fields))
+    pub fn record(label: N, fields: Vec<N>) -> Value<N> {
+        Value::Record((label.boxwrap(), fields))
     }
 
     pub fn is_record(&self) -> bool {
         self.as_record().is_some()
     }
 
-    pub fn as_record(&self) -> Option<&Record> {
+    pub fn as_record(&self) -> Option<&Record<N>> {
         if let Value::Record(ref r) = *self {
             Some(r)
         } else {
@@ -428,7 +474,7 @@ impl Value {
         }
     }
 
-    pub fn as_record_mut(&mut self) -> Option<&mut Record> {
+    pub fn as_record_mut(&mut self) -> Option<&mut Record<N>> {
         if let Value::Record(ref mut r) = *self {
             Some(r)
         } else {
@@ -436,7 +482,7 @@ impl Value {
         }
     }
 
-    pub fn simple_record(label: &str, fields: Vec<AValue>) -> Value {
+    pub fn simple_record(label: &str, fields: Vec<N>) -> Value<N> {
         Value::record(Value::symbol(label).wrap(), fields)
     }
 
@@ -444,7 +490,7 @@ impl Value {
         self.as_simple_record(label, arity).is_some()
     }
 
-    pub fn as_simple_record(&self, label: &str, arity: Option<usize>) -> Option<&Vec<AValue>> {
+    pub fn as_simple_record(&self, label: &str, arity: Option<usize>) -> Option<&Vec<N>> {
         self.as_record().and_then(|(lp,fs)| {
             match *lp.value() {
                 Value::Symbol(ref s) if s == label =>
@@ -462,7 +508,7 @@ impl Value {
         self.as_sequence().is_some()
     }
 
-    pub fn as_sequence(&self) -> Option<&Vec<AValue>> {
+    pub fn as_sequence(&self) -> Option<&Vec<N>> {
         if let Value::Sequence(ref s) = *self {
             Some(s)
         } else {
@@ -470,7 +516,7 @@ impl Value {
         }
     }
 
-    pub fn as_sequence_mut(&mut self) -> Option<&mut Vec<AValue>> {
+    pub fn as_sequence_mut(&mut self) -> Option<&mut Vec<N>> {
         if let Value::Sequence(ref mut s) = *self {
             Some(s)
         } else {
@@ -482,7 +528,7 @@ impl Value {
         self.as_set().is_some()
     }
 
-    pub fn as_set(&self) -> Option<&Set> {
+    pub fn as_set(&self) -> Option<&Set<N>> {
         if let Value::Set(ref s) = *self {
             Some(s)
         } else {
@@ -490,7 +536,7 @@ impl Value {
         }
     }
 
-    pub fn as_set_mut(&mut self) -> Option<&mut Set> {
+    pub fn as_set_mut(&mut self) -> Option<&mut Set<N>> {
         if let Value::Set(ref mut s) = *self {
             Some(s)
         } else {
@@ -502,7 +548,7 @@ impl Value {
         self.as_dictionary().is_some()
     }
 
-    pub fn as_dictionary(&self) -> Option<&Dictionary> {
+    pub fn as_dictionary(&self) -> Option<&Map<N, N>> {
         if let Value::Dictionary(ref s) = *self {
             Some(s)
         } else {
@@ -510,34 +556,52 @@ impl Value {
         }
     }
 
-    pub fn as_dictionary_mut(&mut self) -> Option<&mut Dictionary> {
+    pub fn as_dictionary_mut(&mut self) -> Option<&mut Map<N, N>> {
         if let Value::Dictionary(ref mut s) = *self {
             Some(s)
         } else {
             None
         }
     }
+
+    pub fn copy_via<M: NestedValue>(&self) -> Value<M> {
+        match self {
+            Value::Boolean(b) => Value::Boolean(*b),
+            Value::Float(f) => Value::Float(f.clone()),
+            Value::Double(d) => Value::Double(d.clone()),
+            Value::SignedInteger(i) => Value::SignedInteger(i.clone()),
+            Value::String(ref s) => Value::String(s.clone()),
+            Value::ByteString(ref v) => Value::ByteString(v.clone()),
+            Value::Symbol(ref v) => Value::String(v.clone()),
+            Value::Record((ref l, ref fs)) =>
+                Value::Record((N::boxunwrap(l).copy_via::<M>().boxwrap(), fs.iter().map(|a| a.copy_via()).collect())),
+            Value::Sequence(ref v) => Value::Sequence(v.iter().map(|a| a.copy_via()).collect()),
+            Value::Set(ref v) => Value::Set(v.iter().map(|a| a.copy_via()).collect()),
+            Value::Dictionary(ref v) =>
+                Value::Dictionary(v.iter().map(|(a,b)| (a.copy_via(), b.copy_via())).collect()),
+        }
+    }
 }
 
-impl Index<usize> for Value {
-    type Output = AValue;
+impl<N: NestedValue> Index<usize> for Value<N> {
+    type Output = N;
 
     fn index(&self, i: usize) -> &Self::Output {
         &self.as_sequence().unwrap()[i]
     }
 }
 
-impl IndexMut<usize> for Value {
+impl<N: NestedValue> IndexMut<usize> for Value<N> {
     fn index_mut(&mut self, i: usize) -> &mut Self::Output {
         &mut self.as_sequence_mut().unwrap()[i]
     }
 }
 
-impl Index<&AValue> for Value {
-    type Output = AValue;
+impl<N: NestedValue> Index<&N> for Value<N> {
+    type Output = N;
 
-    fn index(&self, i: &AValue) -> &Self::Output {
-        &self.as_dictionary().unwrap()[i]
+    fn index(&self, i: &N) -> &Self::Output {
+        &(*self.as_dictionary().unwrap())[i]
     }
 }
 
@@ -570,7 +634,7 @@ impl<'de> serde::Deserialize<'de> for ValueWrapper {
     }
 }
 
-impl serde::Serialize for Value {
+impl<N: NestedValue> serde::Serialize for Value<N> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
         let mut buf: Vec<u8> = Vec::new();
         crate::value::Encoder::new(&mut buf, None).write_value(self)
@@ -588,12 +652,12 @@ impl serde::Serialize for AValue {
     }
 }
 
-impl<'de> serde::Deserialize<'de> for Value {
+impl<'de, N: NestedValue> serde::Deserialize<'de> for Value<N> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
         let ValueWrapper(buf) = ValueWrapper::deserialize(deserializer)?;
-        let v = crate::value::Decoder::new(&mut &buf[..], None).next()
+        let v: N = crate::value::Decoder::new(&mut &buf[..], None).next()
             .or(Err(serde::de::Error::custom("Internal error")))?;
-        Ok(v.value().clone())
+        Ok(v.value_owned())
     }
 }
 

@@ -1,7 +1,9 @@
 use std::io::{Read, ErrorKind};
+use std::collections::BTreeSet as Set;
+use std::collections::BTreeMap as Map;
 use std::convert::TryInto;
 use std::convert::TryFrom;
-use crate::value::value::{Value, AValue, Set, Dictionary};
+use crate::value::{Value, NestedValue};
 use num::bigint::BigInt;
 use crate::value::constants::{Op, InvalidOp, AtomMinor, CompoundMinor};
 
@@ -48,13 +50,13 @@ impl Error {
     pub fn is_eof(&self) -> bool { if let Error::Eof = *self { true } else { false } }
 }
 
-pub type DecodePlaceholderMap = std::collections::BTreeMap<usize, Value>;
+pub type DecodePlaceholderMap<N> = std::collections::BTreeMap<usize, Value<N>>;
 
-pub struct Decoder<'a, 'b, R: Read> {
+pub struct Decoder<'a, 'b, R: Read, N: NestedValue> {
     read: &'a mut R,
     index: usize,
     buf: Box<Option<Option<u8>>>,
-    placeholders: Option<&'b DecodePlaceholderMap>,
+    placeholders: Option<&'b DecodePlaceholderMap<N>>,
     read_annotations: bool,
 }
 
@@ -62,8 +64,8 @@ fn decodeint(bs: &[u8]) -> BigInt {
     BigInt::from_signed_bytes_be(bs)
 }
 
-impl<'a, 'b, R: Read> Decoder<'a, 'b, R> {
-    pub fn new(read: &'a mut R, placeholders: Option<&'b DecodePlaceholderMap>) -> Self {
+impl<'a, 'b, R: Read, N: NestedValue> Decoder<'a, 'b, R, N> {
+    pub fn new(read: &'a mut R, placeholders: Option<&'b DecodePlaceholderMap<N>>) -> Self {
         Decoder{
             read,
             index: 0,
@@ -132,8 +134,8 @@ impl<'a, 'b, R: Read> Decoder<'a, 'b, R> {
         }
     }
 
-    pub fn readvalues(&mut self, mut count: usize) -> Result<Vec<AValue>> {
-        let mut pieces: Vec<AValue> = Vec::with_capacity(count);
+    pub fn readvalues(&mut self, mut count: usize) -> Result<Vec<N>> {
+        let mut pieces: Vec<N> = Vec::with_capacity(count);
         while count > 0 {
             pieces.push(self.next()?);
             count = count - 1;
@@ -175,7 +177,7 @@ impl<'a, 'b, R: Read> Decoder<'a, 'b, R> {
         }
     }
 
-    pub fn decodebinary(minor: AtomMinor, bs: Vec<u8>) -> Result<AValue> {
+    pub fn decodebinary(minor: AtomMinor, bs: Vec<u8>) -> Result<N> {
         Ok(match minor {
             AtomMinor::SignedInteger => Value::from(decodeint(&bs)).wrap(),
             AtomMinor::String => Value::from(std::str::from_utf8(&bs)?).wrap(),
@@ -184,7 +186,7 @@ impl<'a, 'b, R: Read> Decoder<'a, 'b, R> {
         })
     }
 
-    pub fn decodecompound(minor: CompoundMinor, mut pieces: Vec<AValue>) -> Result<AValue> {
+    pub fn decodecompound(minor: CompoundMinor, mut pieces: Vec<N>) -> Result<N> {
         match minor {
             CompoundMinor::Record =>
                 if pieces.len() == 0 {
@@ -193,7 +195,7 @@ impl<'a, 'b, R: Read> Decoder<'a, 'b, R> {
                     let label = pieces.remove(0);
                     Ok(Value::record(label, pieces).wrap())
                 },
-            CompoundMinor::Sequence => Ok(Value::from(pieces).wrap()),
+            CompoundMinor::Sequence => Ok(Value::Sequence(pieces).wrap()),
             CompoundMinor::Set => {
                 let mut s = Set::new();
                 while let Some(v) = pieces.pop() {
@@ -205,7 +207,7 @@ impl<'a, 'b, R: Read> Decoder<'a, 'b, R> {
                 if pieces.len() % 2 != 0 {
                     Err(Error::Syntax("Missing dictionary value"))
                 } else {
-                    let mut d = Dictionary::new();
+                    let mut d = Map::new();
                     while let Some(v) = pieces.pop() {
                         let k = pieces.pop().unwrap();
                         d.insert(k, v);
@@ -215,10 +217,10 @@ impl<'a, 'b, R: Read> Decoder<'a, 'b, R> {
         }
     }
 
-    pub fn binarystream(&mut self, minor: AtomMinor) -> Result<AValue> {
+    pub fn binarystream(&mut self, minor: AtomMinor) -> Result<N> {
         let mut bs: Vec<u8> = Vec::new();
         while !self.peekend()? {
-            match self.next()?.1.as_bytestring() {
+            match self.next()?.value().as_bytestring() {
                 Some(chunk) => bs.extend_from_slice(chunk),
                 None => return Err(Error::Syntax("Unexpected non-binary chunk")),
             }
@@ -226,15 +228,15 @@ impl<'a, 'b, R: Read> Decoder<'a, 'b, R> {
         Self::decodebinary(minor, bs)
     }
 
-    pub fn valuestream(&mut self, minor: CompoundMinor) -> Result<AValue> {
-        let mut pieces: Vec<AValue> = Vec::new();
+    pub fn valuestream(&mut self, minor: CompoundMinor) -> Result<N> {
+        let mut pieces: Vec<N> = Vec::new();
         while !self.peekend()? {
             pieces.push(self.next()?);
         }
         Self::decodecompound(minor, pieces)
     }
 
-    pub fn next(&mut self) -> Result<AValue> {
+    pub fn next(&mut self) -> Result<N> {
         match self.nextop()? {
             (Op::Misc(0), 0) => Ok(Value::from(false).wrap()),
             (Op::Misc(0), 1) => Ok(Value::from(true).wrap()),
