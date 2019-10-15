@@ -211,7 +211,7 @@ mod decoder_tests {
 #[cfg(test)]
 mod samples_tests {
     use crate::symbol::Symbol;
-    use crate::value::{Codec, Decoder, codec};
+    use crate::value::{Codec, Decoder, decoder::Error};
     use crate::value::{Value, PlainValue, Map};
     use crate::value::DecodePlaceholderMap;
     use crate::value::to_value;
@@ -237,7 +237,7 @@ mod samples_tests {
         DecodeShort(#[serde(with = "serde_bytes")] Vec<u8>),
     }
 
-    #[test] fn run() -> codec::Result<()> {
+    #[test] fn run() -> std::io::Result<()> {
         let mut fh = std::fs::File::open("../../tests/samples.bin").unwrap();
         let mut d = Decoder::<_, PlainValue>::new(&mut fh, None);
         let tests: TestCases = from_value(&d.next().unwrap()).unwrap();
@@ -270,14 +270,14 @@ mod samples_tests {
                 TestCase::DecodeError(ref bin) => {
                     match codec.decode(&mut &bin[..]) {
                         Ok(_) => panic!("Unexpected success"),
-                        Err(codec::Error::Syntax(_)) => (),
+                        Err(Error::Syntax(_)) => (),
                         Err(e) => panic!("Unexpected error {:?}", e),
                     }
                 }
                 TestCase::DecodeShort(ref bin) => {
                     match codec.decode(&mut &bin[..]) {
                         Ok(_) => panic!("Unexpected success"),
-                        Err(codec::Error::Eof) => (),
+                        Err(Error::Eof) => (),
                         Err(e) => panic!("Unexpected error {:?}", e),
                     }
                 }
