@@ -693,7 +693,7 @@ impl<'de> serde::Deserialize<'de> for PlainValue {
 
 use std::rc::Rc;
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RcValue(Rc<AnnotatedValue<RcValue>>);
 
 impl NestedValue for RcValue {
@@ -728,12 +728,6 @@ impl NestedValue for RcValue {
     }
 }
 
-impl Hash for RcValue {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        (self.0).1.hash(state)
-    }
-}
-
 impl Debug for RcValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.debug_fmt(f)
@@ -756,7 +750,7 @@ impl<'de> serde::Deserialize<'de> for RcValue {
 
 use std::sync::Arc;
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ArcValue(Arc<AnnotatedValue<ArcValue>>);
 
 impl NestedValue for ArcValue {
@@ -788,12 +782,6 @@ impl NestedValue for ArcValue {
 
     fn value_owned(self) -> Value<Self> {
         Arc::try_unwrap(self.0).unwrap_or_else(|_| panic!("value_owned on ArcValue with refcount greater than one")).1
-    }
-}
-
-impl Hash for ArcValue {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        (self.0).1.hash(state)
     }
 }
 
