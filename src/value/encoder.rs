@@ -99,19 +99,23 @@ impl<'a, 'b, W: Write, N: NestedValue> Encoder<'a, 'b, W, N> {
                 Value::Record((ref l, ref fs)) => {
                     self.write_header(Op::Compound(CompoundMinor::Record), fs.len() + 1)?;
                     self.write(N::boxunwrap(l))?;
-                    Ok(for f in fs { self.write(f)?; })
+                    for f in fs { self.write(f)?; }
+                    Ok(())
                 }
                 Value::Sequence(ref vs) => {
                     self.write_header(Op::Compound(CompoundMinor::Sequence), vs.len())?;
-                    Ok(for v in vs { self.write(v)?; })
+                    for v in vs { self.write(v)?; }
+                    Ok(())
                 }
                 Value::Set(ref vs) => {
                     self.write_header(Op::Compound(CompoundMinor::Set), vs.len())?;
-                    Ok(for v in vs { self.write(v)?; })
+                    for v in vs { self.write(v)?; }
+                    Ok(())
                 }
                 Value::Dictionary(ref vs) => {
                     self.write_header(Op::Compound(CompoundMinor::Dictionary), vs.len() << 1)?;
-                    Ok(for (k, v) in vs { self.write(k)?; self.write(v)?; })
+                    for (k, v) in vs { self.write(k)?; self.write(v)?; }
+                    Ok(())
                 }
             }
         }

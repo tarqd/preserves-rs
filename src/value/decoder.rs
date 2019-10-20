@@ -50,10 +50,17 @@ impl Error {
 
 pub type DecodePlaceholderMap<N> = Map<usize, Value<N>>;
 
+#[derive(PartialEq, Eq)]
+enum PeekState {
+    Empty,
+    Eof,
+    Full(u8),
+}
+
 pub struct Decoder<'a, 'b, R: Read, N: NestedValue> {
     read: &'a mut R,
     index: usize,
-    buf: Box<Option<Option<u8>>>,
+    buf: Box<PeekState>,
     placeholders: Option<&'b DecodePlaceholderMap<N>>,
     read_annotations: bool,
 }
@@ -67,46 +74,47 @@ impl<'a, 'b, R: Read, N: NestedValue> Decoder<'a, 'b, R, N> {
         Decoder{
             read,
             index: 0,
-            buf: Box::new(None),
+            buf: Box::new(PeekState::Empty),
             placeholders,
             read_annotations: true,
         }
     }
 
-    pub fn set_read_annotations(&mut self, read_annotations: bool) -> () {
+    pub fn set_read_annotations(&mut self, read_annotations: bool) {
         self.read_annotations = read_annotations
     }
 
     fn prime(&mut self) -> Result<()> {
         match *self.buf {
-            None => {
+            PeekState::Empty => {
                 let bs = &mut [0];
-                *self.buf = Some(match self.read.read(bs)? {
-                    0 => None,
+                *self.buf = match self.read.read(bs)? {
+                    0 => PeekState::Eof,
                     1 => {
-                        self.index = self.index + 1;
-                        Some(bs[0])
+                        self.index += 1;
+                        PeekState::Full(bs[0])
                     },
                     _ => panic!("buffer overrun")
-                })
+                }
             }
-            Some(_) => ()
+            PeekState::Eof => (),
+            PeekState::Full(_) => (),
         }
         Ok(())
     }
 
     pub fn skip(&mut self) -> Result<()> {
         self.prime()?;
-        *self.buf = None;
+        *self.buf = PeekState::Empty;
         Ok(())
     }
 
     pub fn peek(&mut self) -> Result<u8> {
         self.prime()?;
         match *self.buf {
-            Some(Some(v)) => Ok(v),
-            Some(None) => Err(Error::Eof),
-            None => unreachable!()
+            PeekState::Full(v) => Ok(v),
+            PeekState::Eof => Err(Error::Eof),
+            PeekState::Empty => unreachable!()
         }
     }
 
@@ -117,7 +125,7 @@ impl<'a, 'b, R: Read, N: NestedValue> Decoder<'a, 'b, R, N> {
     }
 
     pub fn readbytes(&mut self, n: usize) -> Result<Vec<u8>> {
-        if (*self.buf).is_some() {
+        if *self.buf != PeekState::Empty {
             unreachable!();
         }
         let mut bs = vec![0; n];
@@ -139,7 +147,7 @@ impl<'a, 'b, R: Read, N: NestedValue> Decoder<'a, 'b, R, N> {
         let mut pieces: Vec<N> = Vec::with_capacity(count);
         while count > 0 {
             pieces.push(self.next()?);
-            count = count - 1;
+            count -= 1;
         }
         Ok(pieces)
     }
@@ -190,7 +198,7 @@ impl<'a, 'b, R: Read, N: NestedValue> Decoder<'a, 'b, R, N> {
     pub fn decodecompound(minor: CompoundMinor, mut pieces: Vec<N>) -> Result<N> {
         match minor {
             CompoundMinor::Record =>
-                if pieces.len() == 0 {
+                if pieces.is_empty() {
                     Err(Error::Syntax("Too few elements in encoded record"))
                 } else {
                     let label = pieces.remove(0);
@@ -257,7 +265,7 @@ impl<'a, 'b, R: Read, N: NestedValue> Decoder<'a, 'b, R, N> {
                         annotations.push(self.next()?);
                     }
                     let v = self.next()?;
-                    assert!(v.annotations().len() == 0);
+                    assert!(v.annotations().is_empty());
                     Ok(N::wrap_ann(annotations, v.value_owned()))
                 } else {
                     self.next()?;

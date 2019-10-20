@@ -54,10 +54,7 @@ impl<'de, 'a, N: NestedValue> serde::de::Deserializer<'de> for &'a mut Deseriali
                     self.deserialize_unit(visitor)
                 } else if v.is_simple_record("UnicodeScalar", Some(1)) {
                     self.deserialize_char(visitor)
-                } else
-                    if v.is_simple_record("None", Some(0)) ||
-                    v.is_simple_record("Some", Some(1))
-                {
+                } else if v.is_simple_record("None", Some(0)) || v.is_simple_record("Some", Some(1)) {
                     self.deserialize_option(visitor)
                 } else if v.is_simple_record("tuple", None) {
                     visitor.visit_seq(VecSeq::new(self, v.as_simple_record("tuple", None).unwrap()))
@@ -78,49 +75,49 @@ impl<'de, 'a, N: NestedValue> serde::de::Deserializer<'de> for &'a mut Deseriali
     fn deserialize_i8<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
         let i = self.check(|v| v.as_signedinteger(), ExpectedKind::SignedInteger)?;
-        visitor.visit_i8(i.to_i8().ok_or(Error::NumberTooLarge(i.clone()))?)
+        visitor.visit_i8(i.to_i8().ok_or_else(|| Error::NumberTooLarge(i.clone()))?)
     }
 
     fn deserialize_i16<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
         let i = self.check(|v| v.as_signedinteger(), ExpectedKind::SignedInteger)?;
-        visitor.visit_i16(i.to_i16().ok_or(Error::NumberTooLarge(i.clone()))?)
+        visitor.visit_i16(i.to_i16().ok_or_else(|| Error::NumberTooLarge(i.clone()))?)
     }
 
     fn deserialize_i32<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
         let i = self.check(|v| v.as_signedinteger(), ExpectedKind::SignedInteger)?;
-        visitor.visit_i32(i.to_i32().ok_or(Error::NumberTooLarge(i.clone()))?)
+        visitor.visit_i32(i.to_i32().ok_or_else(|| Error::NumberTooLarge(i.clone()))?)
     }
 
     fn deserialize_i64<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
         let i = self.check(|v| v.as_signedinteger(), ExpectedKind::SignedInteger)?;
-        visitor.visit_i64(i.to_i64().ok_or(Error::NumberTooLarge(i.clone()))?)
+        visitor.visit_i64(i.to_i64().ok_or_else(|| Error::NumberTooLarge(i.clone()))?)
     }
 
     fn deserialize_u8<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
         let i = self.check(|v| v.as_signedinteger(), ExpectedKind::SignedInteger)?;
-        visitor.visit_u8(i.to_u8().ok_or(Error::NumberTooLarge(i.clone()))?)
+        visitor.visit_u8(i.to_u8().ok_or_else(|| Error::NumberTooLarge(i.clone()))?)
     }
 
     fn deserialize_u16<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
         let i = self.check(|v| v.as_signedinteger(), ExpectedKind::SignedInteger)?;
-        visitor.visit_u16(i.to_u16().ok_or(Error::NumberTooLarge(i.clone()))?)
+        visitor.visit_u16(i.to_u16().ok_or_else(|| Error::NumberTooLarge(i.clone()))?)
     }
 
     fn deserialize_u32<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
         let i = self.check(|v| v.as_signedinteger(), ExpectedKind::SignedInteger)?;
-        visitor.visit_u32(i.to_u32().ok_or(Error::NumberTooLarge(i.clone()))?)
+        visitor.visit_u32(i.to_u32().ok_or_else(|| Error::NumberTooLarge(i.clone()))?)
     }
 
     fn deserialize_u64<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
         let i = self.check(|v| v.as_signedinteger(), ExpectedKind::SignedInteger)?;
-        visitor.visit_u64(i.to_u64().ok_or(Error::NumberTooLarge(i.clone()))?)
+        visitor.visit_u64(i.to_u64().ok_or_else(|| Error::NumberTooLarge(i.clone()))?)
     }
 
     fn deserialize_f32<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
@@ -269,12 +266,12 @@ impl<'de, 'a, N: NestedValue> serde::de::Deserializer<'de> for &'a mut Deseriali
 
 pub struct VecSeq<'a, 'de: 'a, N: NestedValue> {
     index: usize,
-    vec: &'de Vec<N>,
+    vec: &'de [N],
     de: &'a mut Deserializer<'de, N>,
 }
 
 impl<'de, 'a, N: NestedValue> VecSeq<'a, 'de, N> {
-    fn new(de: &'a mut Deserializer<'de, N>, vec: &'de Vec<N>) -> Self {
+    fn new(de: &'a mut Deserializer<'de, N>, vec: &'de [N]) -> Self {
         VecSeq{ index: 0, vec, de }
     }
 }
@@ -290,7 +287,7 @@ impl<'de, 'a, N: NestedValue> SeqAccess<'de> for VecSeq<'a, 'de, N> {
         }
 
         self.de.input = &self.vec[self.index];
-        self.index = self.index + 1;
+        self.index += 1;
         let value = seed.deserialize(&mut *self.de)?;
         Ok(Some(value))
     }
@@ -304,7 +301,7 @@ pub struct DictMap<'a, 'de: 'a, N: NestedValue> {
 
 impl<'de, 'a, N: NestedValue> DictMap<'a, 'de, N> {
     fn new(de: &'a mut Deserializer<'de, N>, d: &'de Map<N, N>) -> Self {
-        DictMap{ pending: None, iter: Box::new(d.into_iter()), de }
+        DictMap{ pending: None, iter: Box::new(d.iter()), de }
     }
 }
 

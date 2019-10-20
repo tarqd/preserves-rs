@@ -12,7 +12,7 @@ impl serde::Serialize for Symbol {
 impl<'de> serde::Deserialize<'de> for Symbol {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
         let v = PlainValue::deserialize(deserializer)?;
-        let s = v.value().as_symbol().ok_or(serde::de::Error::custom("Expected symbol"))?;
+        let s = v.value().as_symbol().ok_or_else(|| serde::de::Error::custom("Expected symbol"))?;
         Ok(Symbol(s.clone()))
     }
 }

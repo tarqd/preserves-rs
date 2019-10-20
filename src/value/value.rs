@@ -92,8 +92,8 @@ impl Ord for Float {
     fn cmp(&self, other: &Self) -> Ordering {
         let mut a: u32 = self.0.to_bits();
         let mut b: u32 = other.0.to_bits();
-        if a & 0x80000000 != 0 { a ^= 0x7fffffff; }
-        if b & 0x80000000 != 0 { b ^= 0x7fffffff; }
+        if a & 0x8000_0000 != 0 { a ^= 0x7fff_ffff; }
+        if b & 0x8000_0000 != 0 { b ^= 0x7fff_ffff; }
         (a as i32).cmp(&(b as i32))
     }
 }
@@ -126,7 +126,7 @@ impl Hash for Double {
 
 impl PartialEq for Double {
     fn eq(&self, other: &Self) -> bool {
-        return self.0.to_bits() == other.0.to_bits();
+        self.0.to_bits() == other.0.to_bits()
     }
 }
 
@@ -134,8 +134,8 @@ impl Ord for Double {
     fn cmp(&self, other: &Self) -> Ordering {
         let mut a: u64 = self.0.to_bits();
         let mut b: u64 = other.0.to_bits();
-        if a & 0x8000000000000000 != 0 { a ^= 0x7fffffffffffffff; }
-        if b & 0x8000000000000000 != 0 { b ^= 0x7fffffffffffffff; }
+        if a & 0x8000_0000_0000_0000 != 0 { a ^= 0x7fff_ffff_ffff_ffff; }
+        if b & 0x8000_0000_0000_0000 != 0 { b ^= 0x7fff_ffff_ffff_ffff; }
         (a as i64).cmp(&(b as i64))
     }
 }
@@ -153,14 +153,14 @@ impl<N: NestedValue> From<bool> for Value<N> { fn from(v: bool) -> Self { Value:
 impl<N: NestedValue> From<f32> for Value<N> { fn from(v: f32) -> Self { Value::Float(Float::from(v)) } }
 impl<N: NestedValue> From<f64> for Value<N> { fn from(v: f64) -> Self { Value::Double(Double::from(v)) } }
 
-impl<N: NestedValue> From<u8> for Value<N> { fn from(v: u8) -> Self { Value::from(v as i128) } }
-impl<N: NestedValue> From<i8> for Value<N> { fn from(v: i8) -> Self { Value::from(v as i128) } }
-impl<N: NestedValue> From<u16> for Value<N> { fn from(v: u16) -> Self { Value::from(v as i128) } }
-impl<N: NestedValue> From<i16> for Value<N> { fn from(v: i16) -> Self { Value::from(v as i128) } }
-impl<N: NestedValue> From<u32> for Value<N> { fn from(v: u32) -> Self { Value::from(v as i128) } }
-impl<N: NestedValue> From<i32> for Value<N> { fn from(v: i32) -> Self { Value::from(v as i128) } }
-impl<N: NestedValue> From<u64> for Value<N> { fn from(v: u64) -> Self { Value::from(v as i128) } }
-impl<N: NestedValue> From<i64> for Value<N> { fn from(v: i64) -> Self { Value::from(v as i128) } }
+impl<N: NestedValue> From<u8> for Value<N> { fn from(v: u8) -> Self { Value::from(i128::from(v)) } }
+impl<N: NestedValue> From<i8> for Value<N> { fn from(v: i8) -> Self { Value::from(i128::from(v)) } }
+impl<N: NestedValue> From<u16> for Value<N> { fn from(v: u16) -> Self { Value::from(i128::from(v)) } }
+impl<N: NestedValue> From<i16> for Value<N> { fn from(v: i16) -> Self { Value::from(i128::from(v)) } }
+impl<N: NestedValue> From<u32> for Value<N> { fn from(v: u32) -> Self { Value::from(i128::from(v)) } }
+impl<N: NestedValue> From<i32> for Value<N> { fn from(v: i32) -> Self { Value::from(i128::from(v)) } }
+impl<N: NestedValue> From<u64> for Value<N> { fn from(v: u64) -> Self { Value::from(i128::from(v)) } }
+impl<N: NestedValue> From<i64> for Value<N> { fn from(v: i64) -> Self { Value::from(i128::from(v)) } }
 impl<N: NestedValue> From<u128> for Value<N> { fn from(v: u128) -> Self { Value::SignedInteger(BigInt::from(v)) } }
 impl<N: NestedValue> From<i128> for Value<N> { fn from(v: i128) -> Self { Value::SignedInteger(BigInt::from(v)) } }
 impl<N: NestedValue> From<BigInt> for Value<N> { fn from(v: BigInt) -> Self { Value::SignedInteger(v) } }
@@ -193,7 +193,7 @@ impl<N: NestedValue> Debug for Value<N> {
             }
             Value::Symbol(ref v) => {
                 // TODO: proper escaping!
-                if v.len() == 0 {
+                if v.is_empty() {
                     f.write_str("||")
                 } else {
                     write!(f, "{}", v)
@@ -558,7 +558,7 @@ impl<N: NestedValue> serde::Serialize for Value<N> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
         let mut buf: Vec<u8> = Vec::new();
         crate::value::Encoder::new(&mut buf, None).write_value(self)
-            .or(Err(serde::ser::Error::custom("Internal error")))?;
+            .or_else(|_| Err(serde::ser::Error::custom("Internal error")))?;
         ValueWrapper(buf).serialize(serializer)
     }
 }
@@ -567,18 +567,18 @@ impl<'de, N: NestedValue> serde::Deserialize<'de> for Value<N> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
         let ValueWrapper(buf) = ValueWrapper::deserialize(deserializer)?;
         let v: N = crate::value::Decoder::new(&mut &buf[..], None).next()
-            .or(Err(serde::de::Error::custom("Internal error")))?;
+            .or_else(|_| Err(serde::de::Error::custom("Internal error")))?;
         Ok(v.value_owned())
     }
 }
 
-pub fn serialize_nested_value<'de, S, N>(v: &N, serializer: S) ->
+pub fn serialize_nested_value<S, N>(v: &N, serializer: S) ->
     Result<S::Ok, S::Error> where S: serde::Serializer, N: NestedValue
 {
     use serde::Serialize;
     let mut buf: Vec<u8> = Vec::new();
     crate::value::Encoder::new(&mut buf, None).write(v)
-        .or(Err(serde::ser::Error::custom("Internal error")))?;
+        .or_else(|_| Err(serde::ser::Error::custom("Internal error")))?;
     ValueWrapper(buf).serialize(serializer)
 }
 
@@ -588,7 +588,7 @@ pub fn deserialize_nested_value<'de, D, N>(deserializer: D) ->
     use serde::Deserialize;
     let ValueWrapper(buf) = ValueWrapper::deserialize(deserializer)?;
     crate::value::Decoder::new(&mut &buf[..], None).next()
-        .or(Err(serde::de::Error::custom("Internal error")))
+        .or_else(|_| Err(serde::de::Error::custom("Internal error")))
 }
 
 //---------------------------------------------------------------------------
