@@ -1,13 +1,13 @@
 use num::bigint::BigInt;
-use crate::value::PlainValue;
+use crate::value::{PlainValue, Domain};
 
 #[derive(Debug)]
-pub enum Error {
+pub enum Error<D: Domain> {
     Message(String),
     InvalidUnicodeScalar(u32),
     NumberTooLarge(BigInt),
     CannotDeserializeAny,
-    Expected(ExpectedKind, PlainValue),
+    Expected(ExpectedKind, PlainValue<D>),
     InternalMagicError,
 }
 
@@ -29,23 +29,23 @@ pub enum ExpectedKind {
     Dictionary,
 }
 
-pub type Result<T> = std::result::Result<T, Error>;
+pub type Result<T, D> = std::result::Result<T, Error<D>>;
 
-impl serde::ser::Error for Error {
+impl<D: Domain> serde::ser::Error for Error<D> {
     fn custom<T: std::fmt::Display>(msg: T) -> Self {
         Self::Message(msg.to_string())
     }
 }
 
-impl serde::de::Error for Error {
+impl<D: Domain> serde::de::Error for Error<D> {
     fn custom<T: std::fmt::Display>(msg: T) -> Self {
         Self::Message(msg.to_string())
     }
 }
 
-impl std::error::Error for Error {}
+impl<D: Domain> std::error::Error for Error<D> {}
 
-impl std::fmt::Display for Error {
+impl<D: Domain> std::fmt::Display for Error<D> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{:?}", self)
     }

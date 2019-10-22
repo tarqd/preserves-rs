@@ -1,7 +1,7 @@
 use std::io::{Read, ErrorKind};
 use std::convert::TryInto;
 use std::convert::TryFrom;
-use crate::value::{Value, NestedValue, Set, Map};
+use crate::value::{Value, NestedValue, Set, Map, Domain};
 use num::bigint::BigInt;
 use crate::value::constants::{Op, InvalidOp, AtomMinor, CompoundMinor};
 
@@ -48,7 +48,7 @@ impl Error {
     pub fn is_eof(&self) -> bool { if let Error::Eof = *self { true } else { false } }
 }
 
-pub type DecodePlaceholderMap<N> = Map<usize, Value<N>>;
+pub type DecodePlaceholderMap<N, D> = Map<usize, Value<N, D>>;
 
 #[derive(PartialEq, Eq)]
 enum PeekState {
@@ -57,11 +57,11 @@ enum PeekState {
     Full(u8),
 }
 
-pub struct Decoder<'a, 'b, R: Read, N: NestedValue> {
+pub struct Decoder<'a, 'b, R: Read, N: NestedValue<D>, D: Domain> {
     read: &'a mut R,
     index: usize,
     buf: Box<PeekState>,
-    placeholders: Option<&'b DecodePlaceholderMap<N>>,
+    placeholders: Option<&'b DecodePlaceholderMap<N, D>>,
     read_annotations: bool,
 }
 
@@ -69,8 +69,8 @@ fn decodeint(bs: &[u8]) -> BigInt {
     BigInt::from_signed_bytes_be(bs)
 }
 
-impl<'a, 'b, R: Read, N: NestedValue> Decoder<'a, 'b, R, N> {
-    pub fn new(read: &'a mut R, placeholders: Option<&'b DecodePlaceholderMap<N>>) -> Self {
+impl<'a, 'b, R: Read, N: NestedValue<D>, D: Domain> Decoder<'a, 'b, R, N, D> {
+    pub fn new(read: &'a mut R, placeholders: Option<&'b DecodePlaceholderMap<N, D>>) -> Self {
         Decoder{
             read,
             index: 0,
@@ -190,7 +190,7 @@ impl<'a, 'b, R: Read, N: NestedValue> Decoder<'a, 'b, R, N> {
         Ok(match minor {
             AtomMinor::SignedInteger => Value::from(decodeint(&bs)).wrap(),
             AtomMinor::String => Value::from(std::str::from_utf8(&bs)?).wrap(),
-            AtomMinor::ByteString => Value::from(bs).wrap(),
+            AtomMinor::ByteString => Value::from(&bs as &[u8]).wrap(),
             AtomMinor::Symbol => Value::symbol(std::str::from_utf8(&bs)?).wrap(),
         })
     }

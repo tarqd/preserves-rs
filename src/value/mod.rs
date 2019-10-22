@@ -16,6 +16,7 @@ pub use encoder::EncodePlaceholderMap;
 pub use encoder::Encoder;
 pub use ser::Serializer;
 pub use ser::to_value;
+pub use value::Domain;
 pub use value::NestedValue;
 pub use value::Value;
 pub use value::AnnotatedValue;

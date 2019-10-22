@@ -2,12 +2,16 @@ pub mod value;
 pub mod symbol;
 
 #[cfg(test)]
+type Dom = ();
+
+#[cfg(test)]
 mod ieee754_section_5_10_total_order_tests {
     use std::cmp::Ordering::{Less, Equal, Greater};
+    use super::Dom;
 
     use crate::value::{Value, PlainValue};
-    fn f(val: f32) -> Value<PlainValue> { Value::from(val) }
-    fn d(val: f64) -> Value<PlainValue> { Value::from(val) }
+    fn f(val: f32) -> Value<PlainValue<Dom>, Dom> { Value::from(val) }
+    fn d(val: f64) -> Value<PlainValue<Dom>, Dom> { Value::from(val) }
 
     // TODO: Test cases with a few different signalling and non-signalling NaNs
 
@@ -99,8 +103,9 @@ mod ieee754_section_5_10_total_order_tests {
 mod value_tests {
     use crate::value::{Value, PlainValue};
     use num::bigint::BigInt;
+    use super::Dom;
 
-    type VV = Value<PlainValue>;
+    type VV = Value<PlainValue<Dom>, Dom>;
 
     #[test] fn boolean_mut() {
         let mut b = VV::Boolean(true);
@@ -179,10 +184,11 @@ mod value_tests {
 mod decoder_tests {
     use crate::value::Decoder;
     use crate::value::{Value, PlainValue, NestedValue};
+    use super::Dom;
 
     #[test] fn read_123() {
         let mut buf = &b"abc"[..];
-        let mut d = Decoder::<_, PlainValue>::new(&mut buf, None);
+        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut buf, None);
         assert_eq!(d.read().ok(), Some(97));
         assert_eq!(d.read().ok(), Some(98));
         assert_eq!(d.read().ok(), Some(99));
@@ -191,7 +197,7 @@ mod decoder_tests {
 
     #[test] fn skip_annotations_noskip() {
         let mut buf = &b"\x0521"[..];
-        let mut d = Decoder::<_, PlainValue>::new(&mut buf, None);
+        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut buf, None);
         let v = d.next().unwrap();
         assert_eq!(v.annotations().len(), 1);
         assert_eq!(v.annotations()[0], Value::from(2).wrap());
@@ -200,7 +206,7 @@ mod decoder_tests {
 
     #[test] fn skip_annotations_skip() {
         let mut buf = &b"\x0521"[..];
-        let mut d = Decoder::<_, PlainValue>::new(&mut buf, None);
+        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut buf, None);
         d.set_read_annotations(false);
         let v = d.next().unwrap();
         assert_eq!(v.annotations().len(), 0);
@@ -210,7 +216,7 @@ mod decoder_tests {
     #[test] fn two_values_at_once() {
         let mut buf = &b"\x81tPing\x81tPong"[..];
         assert_eq!(buf.len(), 12);
-        let mut d = Decoder::<_, PlainValue>::new(&mut buf, None);
+        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut buf, None);
         assert_eq!(d.next().unwrap().value(), &Value::simple_record("Ping", vec![]));
         assert_eq!(d.next().unwrap().value(), &Value::simple_record("Pong", vec![]));
         assert_eq!(buf.len(), 0);
@@ -219,7 +225,7 @@ mod decoder_tests {
     #[test] fn buf_advanced() {
         let mut buf = &b"\x81tPing\x81tPong"[..];
         assert_eq!(buf.len(), 12);
-        let mut d = Decoder::<_, PlainValue>::new(&mut buf, None);
+        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut buf, None);
         assert_eq!(d.next().unwrap().value(), &Value::simple_record("Ping", vec![]));
         assert_eq!(buf.len(), 6);
     }
@@ -233,9 +239,10 @@ mod samples_tests {
     use crate::value::DecodePlaceholderMap;
     use crate::value::to_value;
     use crate::value::from_value;
+    use super::Dom;
 
     #[derive(Debug, serde::Serialize, serde::Deserialize)]
-    struct ExpectedPlaceholderMapping(DecodePlaceholderMap<PlainValue>);
+    struct ExpectedPlaceholderMapping(DecodePlaceholderMap<PlainValue<Dom>, Dom>);
 
     #[derive(Debug, serde::Serialize, serde::Deserialize)]
     struct TestCases {
@@ -245,9 +252,9 @@ mod samples_tests {
 
     #[derive(Debug, serde::Serialize, serde::Deserialize)]
     enum TestCase {
-        Test(#[serde(with = "serde_bytes")] Vec<u8>, PlainValue),
-        NondeterministicTest(#[serde(with = "serde_bytes")] Vec<u8>, PlainValue),
-        StreamingTest(#[serde(with = "serde_bytes")] Vec<u8>, PlainValue),
+        Test(#[serde(with = "serde_bytes")] Vec<u8>, PlainValue<Dom>),
+        NondeterministicTest(#[serde(with = "serde_bytes")] Vec<u8>, PlainValue<Dom>),
+        StreamingTest(#[serde(with = "serde_bytes")] Vec<u8>, PlainValue<Dom>),
         ParseError(String),
         ParseShort(String),
         DecodeError(#[serde(with = "serde_bytes")] Vec<u8>),
@@ -256,7 +263,7 @@ mod samples_tests {
 
     #[test] fn run() -> std::io::Result<()> {
         let mut fh = std::fs::File::open("../../tests/samples.bin").unwrap();
-        let mut d = Decoder::<_, PlainValue>::new(&mut fh, None);
+        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut fh, None);
         let tests: TestCases = from_value(&d.next().unwrap()).unwrap();
         // println!("{:#?}", tests);
 
@@ -312,7 +319,7 @@ mod samples_tests {
                                #[serde(with = "serde_bytes")] &'a [u8],
                                #[serde(with = "serde_bytes")] Vec<u8>,
                                i16,
-                               PlainValue);
+                               PlainValue<Dom>);
         let v = SimpleValue("hello".to_string(),
                             "sym1".to_string(),
                             Symbol("sym2".to_string()),
@@ -322,7 +329,7 @@ mod samples_tests {
                             12345,
                             Value::from("hi").wrap());
         println!("{:#?}", v);
-        let w: PlainValue = to_value(&v).unwrap();
+        let w: PlainValue<Dom> = to_value(&v).unwrap();
         println!("{:#?}", w);
         let x = from_value(&w).unwrap();
         println!("{:#?}", &x);

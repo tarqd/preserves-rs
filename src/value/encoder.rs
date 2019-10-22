@@ -1,5 +1,5 @@
 use std::io::Write;
-use crate::value::value::{Value, NestedValue, Float, Double, Map};
+use crate::value::value::{Value, NestedValue, Float, Double, Map, Domain};
 use num::bigint::BigInt;
 use num::cast::ToPrimitive;
 use crate::value::constants::{Op, AtomMinor, CompoundMinor};
@@ -7,15 +7,15 @@ use crate::value::constants::{Op, AtomMinor, CompoundMinor};
 pub type Error = std::io::Error;
 pub type Result = std::result::Result<(), Error>;
 
-pub type EncodePlaceholderMap<N> = Map<Value<N>, usize>;
+pub type EncodePlaceholderMap<N, D> = Map<Value<N, D>, usize>;
 
-pub struct Encoder<'a, 'b, W: Write, N: NestedValue> {
+pub struct Encoder<'a, 'b, W: Write, N: NestedValue<D>, D: Domain> {
     write: &'a mut W,
-    placeholders: Option<&'b EncodePlaceholderMap<N>>,
+    placeholders: Option<&'b EncodePlaceholderMap<N, D>>,
 }
 
-impl<'a, 'b, W: Write, N: NestedValue> Encoder<'a, 'b, W, N> {
-    pub fn new(write: &'a mut W, placeholders: Option<&'b EncodePlaceholderMap<N>>) -> Self {
+impl<'a, 'b, W: Write, N: NestedValue<D>, D: Domain> Encoder<'a, 'b, W, N, D> {
+    pub fn new(write: &'a mut W, placeholders: Option<&'b EncodePlaceholderMap<N, D>>) -> Self {
         Encoder{ write, placeholders }
     }
 
@@ -78,7 +78,7 @@ impl<'a, 'b, W: Write, N: NestedValue> Encoder<'a, 'b, W, N> {
         self.write_value(v.value())
     }
 
-    pub fn write_value(&mut self, v: &Value<N>) -> Result {
+    pub fn write_value(&mut self, v: &Value<N, D>) -> Result {
         match self.placeholders.and_then(|m| m.get(v)) {
             Some(&n) => self.write_header(Op::Misc(1), n),
             None => match v {
@@ -117,6 +117,10 @@ impl<'a, 'b, W: Write, N: NestedValue> Encoder<'a, 'b, W, N> {
                     for (k, v) in vs { self.write(k)?; self.write(v)?; }
                     Ok(())
                 }
+                Value::Domain(ref d) =>
+                    Err(Error::new(std::io::ErrorKind::InvalidData,
+                                   format!("Cannot Preserves-encode domain-specific value {:?}",
+                                           d))),
             }
         }
     }

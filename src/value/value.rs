@@ -11,18 +11,20 @@ use num::traits::cast::ToPrimitive;
 pub use std::collections::BTreeSet as Set;
 pub use std::collections::BTreeMap as Map;
 
-pub trait NestedValue: Sized + Debug + Clone + Eq + Hash + Ord {
+pub trait Domain: Sized + Debug + Clone + Eq + Hash + Ord {}
+
+pub trait NestedValue<D: Domain>: Sized + Debug + Clone + Eq + Hash + Ord {
     type BoxType: Sized + Debug + Clone + Eq + Hash + Ord;
 
-    fn wrap(v: Value<Self>) -> Self;
-    fn wrap_ann(anns: Vec<Self>, v: Value<Self>) -> Self;
+    fn wrap(v: Value<Self, D>) -> Self;
+    fn wrap_ann(anns: Vec<Self>, v: Value<Self, D>) -> Self;
 
     fn boxwrap(self) -> Self::BoxType;
     fn boxunwrap(b: &Self::BoxType) -> &Self;
 
     fn annotations(&self) -> &[Self];
-    fn value(&self) -> &Value<Self>;
-    fn value_owned(self) -> Value<Self>;
+    fn value(&self) -> &Value<Self, D>;
+    fn value_owned(self) -> Value<Self, D>;
 
     fn debug_fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         for ann in self.annotations() {
@@ -31,7 +33,7 @@ pub trait NestedValue: Sized + Debug + Clone + Eq + Hash + Ord {
         self.value().fmt(f)
     }
 
-    fn copy_via<M: NestedValue>(&self) -> M {
+    fn copy_via<M: NestedValue<D>>(&self) -> M {
         M::wrap_ann(self.annotations().iter().map(|a| a.copy_via()).collect(),
                     self.value().copy_via())
     }
@@ -39,7 +41,7 @@ pub trait NestedValue: Sized + Debug + Clone + Eq + Hash + Ord {
 
 /// The `Value`s from the specification.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Value<N> where N: NestedValue {
+pub enum Value<N, D> where N: NestedValue<D>, D: Domain {
     Boolean(bool),
     Float(Float),
     Double(Double),
@@ -47,10 +49,11 @@ pub enum Value<N> where N: NestedValue {
     String(String),
     ByteString(Vec<u8>),
     Symbol(String),
-    Record(Record<N>),
+    Record(Record<N, D>),
     Sequence(Vec<N>),
     Set(Set<N>),
     Dictionary(Map<N, N>),
+    Domain(D),
 }
 
 /// Single-precision IEEE 754 Value
@@ -62,7 +65,7 @@ pub struct Float(pub f32);
 pub struct Double(pub f64);
 
 /// A Record `Value`
-pub type Record<N> = (<N as NestedValue>::BoxType, Vec<N>);
+pub type Record<N, D> = (<N as NestedValue<D>>::BoxType, Vec<N>);
 
 impl From<f32> for Float {
     fn from(v: f32) -> Self {
@@ -148,34 +151,34 @@ impl PartialOrd for Double {
 
 impl Eq for Double {}
 
-impl<N: NestedValue> From<bool> for Value<N> { fn from(v: bool) -> Self { Value::Boolean(v) } }
+impl<N: NestedValue<D>, D: Domain> From<bool> for Value<N, D> { fn from(v: bool) -> Self { Value::Boolean(v) } }
 
-impl<N: NestedValue> From<f32> for Value<N> { fn from(v: f32) -> Self { Value::Float(Float::from(v)) } }
-impl<N: NestedValue> From<f64> for Value<N> { fn from(v: f64) -> Self { Value::Double(Double::from(v)) } }
+impl<N: NestedValue<D>, D: Domain> From<f32> for Value<N, D> { fn from(v: f32) -> Self { Value::Float(Float::from(v)) } }
+impl<N: NestedValue<D>, D: Domain> From<f64> for Value<N, D> { fn from(v: f64) -> Self { Value::Double(Double::from(v)) } }
 
-impl<N: NestedValue> From<u8> for Value<N> { fn from(v: u8) -> Self { Value::from(i128::from(v)) } }
-impl<N: NestedValue> From<i8> for Value<N> { fn from(v: i8) -> Self { Value::from(i128::from(v)) } }
-impl<N: NestedValue> From<u16> for Value<N> { fn from(v: u16) -> Self { Value::from(i128::from(v)) } }
-impl<N: NestedValue> From<i16> for Value<N> { fn from(v: i16) -> Self { Value::from(i128::from(v)) } }
-impl<N: NestedValue> From<u32> for Value<N> { fn from(v: u32) -> Self { Value::from(i128::from(v)) } }
-impl<N: NestedValue> From<i32> for Value<N> { fn from(v: i32) -> Self { Value::from(i128::from(v)) } }
-impl<N: NestedValue> From<u64> for Value<N> { fn from(v: u64) -> Self { Value::from(i128::from(v)) } }
-impl<N: NestedValue> From<i64> for Value<N> { fn from(v: i64) -> Self { Value::from(i128::from(v)) } }
-impl<N: NestedValue> From<u128> for Value<N> { fn from(v: u128) -> Self { Value::SignedInteger(BigInt::from(v)) } }
-impl<N: NestedValue> From<i128> for Value<N> { fn from(v: i128) -> Self { Value::SignedInteger(BigInt::from(v)) } }
-impl<N: NestedValue> From<BigInt> for Value<N> { fn from(v: BigInt) -> Self { Value::SignedInteger(v) } }
+impl<N: NestedValue<D>, D: Domain> From<u8> for Value<N, D> { fn from(v: u8) -> Self { Value::from(i128::from(v)) } }
+impl<N: NestedValue<D>, D: Domain> From<i8> for Value<N, D> { fn from(v: i8) -> Self { Value::from(i128::from(v)) } }
+impl<N: NestedValue<D>, D: Domain> From<u16> for Value<N, D> { fn from(v: u16) -> Self { Value::from(i128::from(v)) } }
+impl<N: NestedValue<D>, D: Domain> From<i16> for Value<N, D> { fn from(v: i16) -> Self { Value::from(i128::from(v)) } }
+impl<N: NestedValue<D>, D: Domain> From<u32> for Value<N, D> { fn from(v: u32) -> Self { Value::from(i128::from(v)) } }
+impl<N: NestedValue<D>, D: Domain> From<i32> for Value<N, D> { fn from(v: i32) -> Self { Value::from(i128::from(v)) } }
+impl<N: NestedValue<D>, D: Domain> From<u64> for Value<N, D> { fn from(v: u64) -> Self { Value::from(i128::from(v)) } }
+impl<N: NestedValue<D>, D: Domain> From<i64> for Value<N, D> { fn from(v: i64) -> Self { Value::from(i128::from(v)) } }
+impl<N: NestedValue<D>, D: Domain> From<u128> for Value<N, D> { fn from(v: u128) -> Self { Value::SignedInteger(BigInt::from(v)) } }
+impl<N: NestedValue<D>, D: Domain> From<i128> for Value<N, D> { fn from(v: i128) -> Self { Value::SignedInteger(BigInt::from(v)) } }
+impl<N: NestedValue<D>, D: Domain> From<BigInt> for Value<N, D> { fn from(v: BigInt) -> Self { Value::SignedInteger(v) } }
 
-impl<N: NestedValue> From<&str> for Value<N> { fn from(v: &str) -> Self { Value::String(String::from(v)) } }
-impl<N: NestedValue> From<String> for Value<N> { fn from(v: String) -> Self { Value::String(v) } }
+impl<N: NestedValue<D>, D: Domain> From<&str> for Value<N, D> { fn from(v: &str) -> Self { Value::String(String::from(v)) } }
+impl<N: NestedValue<D>, D: Domain> From<String> for Value<N, D> { fn from(v: String) -> Self { Value::String(v) } }
 
-impl<N: NestedValue> From<&[u8]> for Value<N> { fn from(v: &[u8]) -> Self { Value::ByteString(Vec::from(v)) } }
-impl<N: NestedValue> From<Vec<u8>> for Value<N> { fn from(v: Vec<u8>) -> Self { Value::ByteString(v) } }
+impl<N: NestedValue<D>, D: Domain> From<&[u8]> for Value<N, D> { fn from(v: &[u8]) -> Self { Value::ByteString(Vec::from(v)) } }
+// impl<N: NestedValue<D>, D: Domain> From<Vec<u8>> for Value<N, D> { fn from(v: Vec<u8>) -> Self { Value::ByteString(v) } }
 
-impl<N: NestedValue> From<Vec<N>> for Value<N> { fn from(v: Vec<N>) -> Self { Value::Sequence(v) } }
-impl<N: NestedValue> From<Set<N>> for Value<N> { fn from(v: Set<N>) -> Self { Value::Set(v) } }
-impl<N: NestedValue> From<Map<N, N>> for Value<N> { fn from(v: Map<N, N>) -> Self { Value::Dictionary(v) } }
+impl<N: NestedValue<D>, D: Domain> From<Vec<N>> for Value<N, D> { fn from(v: Vec<N>) -> Self { Value::Sequence(v) } }
+impl<N: NestedValue<D>, D: Domain> From<Set<N>> for Value<N, D> { fn from(v: Set<N>) -> Self { Value::Set(v) } }
+impl<N: NestedValue<D>, D: Domain> From<Map<N, N>> for Value<N, D> { fn from(v: Map<N, N>) -> Self { Value::Dictionary(v) } }
 
-impl<N: NestedValue> Debug for Value<N> {
+impl<N: NestedValue<D>, D: Domain> Debug for Value<N, D> {
     // Not *quite* a formatter for the Preserves text syntax, since it
     // doesn't escape strings/symbols properly.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -213,14 +216,15 @@ impl<N: NestedValue> Debug for Value<N> {
                 f.write_str("#set")?;
                 f.debug_set().entries(v.iter()).finish()
             }
-            Value::Dictionary(ref v) => f.debug_map().entries(v.iter()).finish()
+            Value::Dictionary(ref v) => f.debug_map().entries(v.iter()).finish(),
+            Value::Domain(ref d) => write!(f, "{:?}", d),
         }
     }
 }
 
 //---------------------------------------------------------------------------
 
-impl<N: NestedValue> Value<N> {
+impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     pub fn wrap(self) -> N {
         N::wrap(self)
     }
@@ -354,7 +358,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
-    pub fn symbol(s: &str) -> Value<N> {
+    pub fn symbol(s: &str) -> Value<N, D> {
         Value::Symbol(s.to_string())
     }
 
@@ -378,7 +382,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
-    pub fn record(label: N, fields: Vec<N>) -> Value<N> {
+    pub fn record(label: N, fields: Vec<N>) -> Value<N, D> {
         Value::Record((label.boxwrap(), fields))
     }
 
@@ -386,7 +390,7 @@ impl<N: NestedValue> Value<N> {
         self.as_record().is_some()
     }
 
-    pub fn as_record(&self) -> Option<&Record<N>> {
+    pub fn as_record(&self) -> Option<&Record<N, D>> {
         if let Value::Record(ref r) = *self {
             Some(r)
         } else {
@@ -394,7 +398,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
-    pub fn as_record_mut(&mut self) -> Option<&mut Record<N>> {
+    pub fn as_record_mut(&mut self) -> Option<&mut Record<N, D>> {
         if let Value::Record(ref mut r) = *self {
             Some(r)
         } else {
@@ -402,7 +406,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
-    pub fn simple_record(label: &str, fields: Vec<N>) -> Value<N> {
+    pub fn simple_record(label: &str, fields: Vec<N>) -> Value<N, D> {
         Value::record(Value::symbol(label).wrap(), fields)
     }
 
@@ -484,7 +488,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
-    pub fn copy_via<M: NestedValue>(&self) -> Value<M> {
+    pub fn copy_via<M: NestedValue<D>>(&self) -> Value<M, D> {
         match self {
             Value::Boolean(b) => Value::Boolean(*b),
             Value::Float(f) => Value::Float(f.clone()),
@@ -499,11 +503,12 @@ impl<N: NestedValue> Value<N> {
             Value::Set(ref v) => Value::Set(v.iter().map(|a| a.copy_via()).collect()),
             Value::Dictionary(ref v) =>
                 Value::Dictionary(v.iter().map(|(a,b)| (a.copy_via(), b.copy_via())).collect()),
+            Value::Domain(d) => Value::Domain(d.clone()),
         }
     }
 }
 
-impl<N: NestedValue> Index<usize> for Value<N> {
+impl<N: NestedValue<D>, D: Domain> Index<usize> for Value<N, D> {
     type Output = N;
 
     fn index(&self, i: usize) -> &Self::Output {
@@ -511,13 +516,13 @@ impl<N: NestedValue> Index<usize> for Value<N> {
     }
 }
 
-impl<N: NestedValue> IndexMut<usize> for Value<N> {
+impl<N: NestedValue<D>, D: Domain> IndexMut<usize> for Value<N, D> {
     fn index_mut(&mut self, i: usize) -> &mut Self::Output {
         &mut self.as_sequence_mut().unwrap()[i]
     }
 }
 
-impl<N: NestedValue> Index<&N> for Value<N> {
+impl<N: NestedValue<D>, D: Domain> Index<&N> for Value<N, D> {
     type Output = N;
 
     fn index(&self, i: &N) -> &Self::Output {
@@ -554,7 +559,7 @@ impl<'de> serde::Deserialize<'de> for ValueWrapper {
     }
 }
 
-impl<N: NestedValue> serde::Serialize for Value<N> {
+impl<N: NestedValue<D>, D: Domain> serde::Serialize for Value<N, D> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
         let mut buf: Vec<u8> = Vec::new();
         crate::value::Encoder::new(&mut buf, None).write_value(self)
@@ -563,7 +568,7 @@ impl<N: NestedValue> serde::Serialize for Value<N> {
     }
 }
 
-impl<'de, N: NestedValue> serde::Deserialize<'de> for Value<N> {
+impl<'de, N: NestedValue<Dom>, Dom: Domain> serde::Deserialize<'de> for Value<N, Dom> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
         let ValueWrapper(buf) = ValueWrapper::deserialize(deserializer)?;
         let v: N = crate::value::Decoder::new(&mut &buf[..], None).next()
@@ -572,8 +577,8 @@ impl<'de, N: NestedValue> serde::Deserialize<'de> for Value<N> {
     }
 }
 
-pub fn serialize_nested_value<S, N>(v: &N, serializer: S) ->
-    Result<S::Ok, S::Error> where S: serde::Serializer, N: NestedValue
+pub fn serialize_nested_value<S, N, D: Domain>(v: &N, serializer: S) ->
+    Result<S::Ok, S::Error> where S: serde::Serializer, N: NestedValue<D>
 {
     use serde::Serialize;
     let mut buf: Vec<u8> = Vec::new();
@@ -582,8 +587,8 @@ pub fn serialize_nested_value<S, N>(v: &N, serializer: S) ->
     ValueWrapper(buf).serialize(serializer)
 }
 
-pub fn deserialize_nested_value<'de, D, N>(deserializer: D) ->
-    Result<N, D::Error> where D: serde::Deserializer<'de>, N: NestedValue
+pub fn deserialize_nested_value<'de, D, N, Dom: Domain>(deserializer: D) ->
+    Result<N, D::Error> where D: serde::Deserializer<'de>, N: NestedValue<Dom>
 {
     use serde::Deserialize;
     let ValueWrapper(buf) = ValueWrapper::deserialize(deserializer)?;
@@ -596,29 +601,29 @@ pub fn deserialize_nested_value<'de, D, N>(deserializer: D) ->
 /// An possibly-annotated Value, with annotations (themselves
 /// possibly-annotated) in order of appearance.
 #[derive(Clone)]
-pub struct AnnotatedValue<N: NestedValue>(pub Vec<N>, pub Value<N>);
+pub struct AnnotatedValue<N: NestedValue<D>, D: Domain>(pub Vec<N>, pub Value<N, D>);
 
-impl<N: NestedValue> PartialEq for AnnotatedValue<N> {
+impl<N: NestedValue<D>, D: Domain> PartialEq for AnnotatedValue<N, D> {
     fn eq(&self, other: &Self) -> bool {
         self.1.eq(&other.1)
     }
 }
 
-impl<N: NestedValue> Eq for AnnotatedValue<N> {}
+impl<N: NestedValue<D>, D: Domain> Eq for AnnotatedValue<N, D> {}
 
-impl<N: NestedValue> Hash for AnnotatedValue<N> {
+impl<N: NestedValue<D>, D: Domain> Hash for AnnotatedValue<N, D> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.1.hash(state);
     }
 }
 
-impl<N: NestedValue> PartialOrd for AnnotatedValue<N> {
+impl<N: NestedValue<D>, D: Domain> PartialOrd for AnnotatedValue<N, D> {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
-impl<N: NestedValue> Ord for AnnotatedValue<N> {
+impl<N: NestedValue<D>, D: Domain> Ord for AnnotatedValue<N, D> {
     fn cmp(&self, other: &Self) -> Ordering {
         self.1.cmp(&other.1)
     }
@@ -627,26 +632,26 @@ impl<N: NestedValue> Ord for AnnotatedValue<N> {
 //---------------------------------------------------------------------------
 
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct PlainValue(AnnotatedValue<PlainValue>);
+pub struct PlainValue<D: Domain>(AnnotatedValue<PlainValue<D>, D>);
 
-impl PlainValue {
+impl<D: Domain> PlainValue<D> {
     pub fn annotations_mut(&mut self) -> &mut Vec<Self> {
         &mut (self.0).0
     }
 
-    pub fn value_mut(&mut self) -> &mut Value<Self> {
+    pub fn value_mut(&mut self) -> &mut Value<Self, D> {
         &mut (self.0).1
     }
 }
 
-impl NestedValue for PlainValue {
+impl<D: Domain> NestedValue<D> for PlainValue<D> {
     type BoxType = Box<Self>;
 
-    fn wrap(v: Value<Self>) -> Self {
+    fn wrap(v: Value<Self, D>) -> Self {
         Self::wrap_ann(Vec::new(), v)
     }
 
-    fn wrap_ann(anns: Vec<Self>, v: Value<Self>) -> Self {
+    fn wrap_ann(anns: Vec<Self>, v: Value<Self, D>) -> Self {
         PlainValue(AnnotatedValue(anns, v))
     }
 
@@ -662,28 +667,28 @@ impl NestedValue for PlainValue {
         &(self.0).0
     }
 
-    fn value(&self) -> &Value<Self> {
+    fn value(&self) -> &Value<Self, D> {
         &(self.0).1
     }
 
-    fn value_owned(self) -> Value<Self> {
+    fn value_owned(self) -> Value<Self, D> {
         (self.0).1
     }
 }
 
-impl Debug for PlainValue {
+impl<D: Domain> Debug for PlainValue<D> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.debug_fmt(f)
     }
 }
 
-impl serde::Serialize for PlainValue {
+impl<D: Domain> serde::Serialize for PlainValue<D> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
         serialize_nested_value(self, serializer)
     }
 }
 
-impl<'de> serde::Deserialize<'de> for PlainValue {
+impl<'de, Dom: Domain> serde::Deserialize<'de> for PlainValue<Dom> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
         deserialize_nested_value(deserializer)
     }
@@ -694,16 +699,16 @@ impl<'de> serde::Deserialize<'de> for PlainValue {
 use std::rc::Rc;
 
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct RcValue(Rc<AnnotatedValue<RcValue>>);
+pub struct RcValue<D: Domain>(Rc<AnnotatedValue<RcValue<D>, D>>);
 
-impl NestedValue for RcValue {
+impl<D: Domain> NestedValue<D> for RcValue<D> {
     type BoxType = Self;
 
-    fn wrap(v: Value<Self>) -> Self {
+    fn wrap(v: Value<Self, D>) -> Self {
         Self::wrap_ann(Vec::new(), v)
     }
 
-    fn wrap_ann(anns: Vec<Self>, v: Value<Self>) -> Self {
+    fn wrap_ann(anns: Vec<Self>, v: Value<Self, D>) -> Self {
         RcValue(Rc::new(AnnotatedValue(anns, v)))
     }
 
@@ -719,28 +724,28 @@ impl NestedValue for RcValue {
         &(self.0).0
     }
 
-    fn value(&self) -> &Value<Self> {
+    fn value(&self) -> &Value<Self, D> {
         &(self.0).1
     }
 
-    fn value_owned(self) -> Value<Self> {
+    fn value_owned(self) -> Value<Self, D> {
         Rc::try_unwrap(self.0).unwrap_or_else(|_| panic!("value_owned on RcValue with refcount greater than one")).1
     }
 }
 
-impl Debug for RcValue {
+impl<D: Domain> Debug for RcValue<D> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.debug_fmt(f)
     }
 }
 
-impl serde::Serialize for RcValue {
+impl<D: Domain> serde::Serialize for RcValue<D> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
         serialize_nested_value(self, serializer)
     }
 }
 
-impl<'de> serde::Deserialize<'de> for RcValue {
+impl<'de, Dom: Domain> serde::Deserialize<'de> for RcValue<Dom> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
         deserialize_nested_value(deserializer)
     }
@@ -751,16 +756,16 @@ impl<'de> serde::Deserialize<'de> for RcValue {
 use std::sync::Arc;
 
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct ArcValue(Arc<AnnotatedValue<ArcValue>>);
+pub struct ArcValue<D: Domain>(Arc<AnnotatedValue<ArcValue<D>, D>>);
 
-impl NestedValue for ArcValue {
+impl<D: Domain> NestedValue<D> for ArcValue<D> {
     type BoxType = Self;
 
-    fn wrap(v: Value<Self>) -> Self {
+    fn wrap(v: Value<Self, D>) -> Self {
         Self::wrap_ann(Vec::new(), v)
     }
 
-    fn wrap_ann(anns: Vec<Self>, v: Value<Self>) -> Self {
+    fn wrap_ann(anns: Vec<Self>, v: Value<Self, D>) -> Self {
         ArcValue(Arc::new(AnnotatedValue(anns, v)))
     }
 
@@ -776,29 +781,33 @@ impl NestedValue for ArcValue {
         &(self.0).0
     }
 
-    fn value(&self) -> &Value<Self> {
+    fn value(&self) -> &Value<Self, D> {
         &(self.0).1
     }
 
-    fn value_owned(self) -> Value<Self> {
+    fn value_owned(self) -> Value<Self, D> {
         Arc::try_unwrap(self.0).unwrap_or_else(|_| panic!("value_owned on ArcValue with refcount greater than one")).1
     }
 }
 
-impl Debug for ArcValue {
+impl<D: Domain> Debug for ArcValue<D> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.debug_fmt(f)
     }
 }
 
-impl serde::Serialize for ArcValue {
+impl<D: Domain> serde::Serialize for ArcValue<D> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
         serialize_nested_value(self, serializer)
     }
 }
 
-impl<'de> serde::Deserialize<'de> for ArcValue {
+impl<'de, Dom: Domain> serde::Deserialize<'de> for ArcValue<Dom> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
         deserialize_nested_value(deserializer)
     }
 }
+
+//---------------------------------------------------------------------------
+
+impl Domain for () {}
