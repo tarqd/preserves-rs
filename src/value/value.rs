@@ -11,7 +11,20 @@ use num::traits::cast::ToPrimitive;
 pub use std::collections::BTreeSet as Set;
 pub use std::collections::BTreeMap as Map;
 
-pub trait Domain: Sized + Debug + Clone + Eq + Hash + Ord {}
+pub trait Domain: Sized + Debug + Clone + Eq + Hash + Ord {
+    fn encode<'a, 'b, W: std::io::Write, N: NestedValue<Self>>(
+        &self, enc: &mut super::encoder::Encoder<'a, 'b, W, N, Self>) ->
+        super::encoder::Result
+    {
+        enc.write(&self.as_preserves()?)
+    }
+
+    fn as_preserves<N: NestedValue<Self>>(&self) -> Result<N, std::io::Error> {
+        Err(std::io::Error::new(std::io::ErrorKind::InvalidData,
+                                format!("Cannot Preserves-encode domain-specific value {:?}",
+                                        self)))
+    }
+}
 
 pub trait NestedValue<D: Domain>: Sized + Debug + Clone + Eq + Hash + Ord {
     type BoxType: Sized + Debug + Clone + Eq + Hash + Ord;

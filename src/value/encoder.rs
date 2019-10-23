@@ -10,8 +10,8 @@ pub type Result = std::result::Result<(), Error>;
 pub type EncodePlaceholderMap<N, D> = Map<Value<N, D>, usize>;
 
 pub struct Encoder<'a, 'b, W: Write, N: NestedValue<D>, D: Domain> {
-    write: &'a mut W,
-    placeholders: Option<&'b EncodePlaceholderMap<N, D>>,
+    pub write: &'a mut W,
+    pub placeholders: Option<&'b EncodePlaceholderMap<N, D>>,
 }
 
 impl<'a, 'b, W: Write, N: NestedValue<D>, D: Domain> Encoder<'a, 'b, W, N, D> {
@@ -117,10 +117,7 @@ impl<'a, 'b, W: Write, N: NestedValue<D>, D: Domain> Encoder<'a, 'b, W, N, D> {
                     for (k, v) in vs { self.write(k)?; self.write(v)?; }
                     Ok(())
                 }
-                Value::Domain(ref d) =>
-                    Err(Error::new(std::io::ErrorKind::InvalidData,
-                                   format!("Cannot Preserves-encode domain-specific value {:?}",
-                                           d))),
+                Value::Domain(ref d) => d.encode(self),
             }
         }
     }
