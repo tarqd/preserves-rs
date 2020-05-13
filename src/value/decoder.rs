@@ -246,59 +246,63 @@ impl<'a, 'b, R: Read, N: NestedValue<D>, D: Domain> Decoder<'a, 'b, R, N, D> {
     }
 
     pub fn next(&mut self) -> Result<N> {
-        match self.nextop()? {
-            (Op::Misc(0), 0) => Ok(Value::from(false).wrap()),
-            (Op::Misc(0), 1) => Ok(Value::from(true).wrap()),
-            (Op::Misc(0), 2) => {
-                let bs: &[u8] = &self.readbytes(4)?;
-                Ok(Value::from(f32::from_bits(u32::from_be_bytes(bs.try_into().unwrap()))).wrap())
-            }
-            (Op::Misc(0), 3) => {
-                let bs: &[u8] = &self.readbytes(8)?;
-                Ok(Value::from(f64::from_bits(u64::from_be_bytes(bs.try_into().unwrap()))).wrap())
-            }
-            (Op::Misc(0), 5) => {
-                if self.read_annotations {
-                    let mut annotations = vec![self.next()?];
-                    while Self::decodeop(self.peek()?).ok() == Some((Op::Misc(0), 5)) {
-                        self.skip()?;
-                        annotations.push(self.next()?);
+        loop {
+            return match self.nextop()? {
+                (Op::Misc(0), 0) => Ok(Value::from(false).wrap()),
+                (Op::Misc(0), 1) => Ok(Value::from(true).wrap()),
+                (Op::Misc(0), 2) => {
+                    let bs: &[u8] = &self.readbytes(4)?;
+                    Ok(Value::from(f32::from_bits(u32::from_be_bytes(bs.try_into().unwrap()))).wrap())
+                }
+                (Op::Misc(0), 3) => {
+                    let bs: &[u8] = &self.readbytes(8)?;
+                    Ok(Value::from(f64::from_bits(u64::from_be_bytes(bs.try_into().unwrap()))).wrap())
+                }
+                (Op::Misc(0), 5) => {
+                    if self.read_annotations {
+                        let mut annotations = vec![self.next()?];
+                        while Self::decodeop(self.peek()?).ok() == Some((Op::Misc(0), 5)) {
+                            self.skip()?;
+                            annotations.push(self.next()?);
+                        }
+                        let v = self.next()?;
+                        assert!(v.annotations().is_empty());
+                        Ok(N::wrap_ann(annotations, v.value_owned()))
+                    } else {
+                        self.next()?;
+                        self.next()
                     }
-                    let v = self.next()?;
-                    assert!(v.annotations().is_empty());
-                    Ok(N::wrap_ann(annotations, v.value_owned()))
-                } else {
-                    self.next()?;
-                    self.next()
                 }
-            }
-            (Op::Misc(0), _) => Err(Error::Syntax("Invalid format A encoding")),
-            (Op::Misc(1), arg) => {
-                let n = self.wirelength(arg)?;
-                match self.placeholders.and_then(|m| m.get(&n)) {
-                    Some(v) => Ok(v.clone().wrap()),
-                    None => Err(Error::Syntax("Invalid Preserves placeholder")),
+                (Op::Misc(0), _) => Err(Error::Syntax("Invalid format A encoding")),
+                (Op::Misc(1), arg) => {
+                    let n = self.wirelength(arg)?;
+                    match self.placeholders.and_then(|m| m.get(&n)) {
+                        Some(v) => Ok(v.clone().wrap()),
+                        None => Err(Error::Syntax("Invalid Preserves placeholder")),
+                    }
                 }
-            }
-            (Op::Misc(2), arg) => {
-                match Op::try_from(arg)? {
-                    Op::Atom(minor) => self.binarystream(minor),
-                    Op::Compound(minor) => self.valuestream(minor),
-                    _ => Err(Error::Syntax("Invalid format C start byte")),
+                (Op::Misc(2), arg) => {
+                    match Op::try_from(arg)? {
+                        Op::Atom(minor) => self.binarystream(minor),
+                        Op::Compound(minor) => self.valuestream(minor),
+                        _ => Err(Error::Syntax("Invalid format C start byte")),
+                    }
                 }
-            }
-            (Op::Misc(3), arg) => {
-                let n = if arg > 12 { i32::from(arg) - 16 } else { i32::from(arg) };
-                Ok(Value::from(n).wrap())
-            }
-            (Op::Misc(_), _) => unreachable!(),
-            (Op::Atom(minor), arg) => {
-                let count = self.wirelength(arg)?;
-                Self::decodebinary(minor, self.readbytes(count)?)
-            }
-            (Op::Compound(minor), arg) => {
-                let count = self.wirelength(arg)?;
-                Self::decodecompound(minor, self.readvalues(count)?)
+                (Op::Misc(3), arg) => {
+                    let n = if arg > 12 { i32::from(arg) - 16 } else { i32::from(arg) };
+                    Ok(Value::from(n).wrap())
+                }
+                (Op::Misc(_), _) => unreachable!(),
+                (Op::Atom(minor), arg) => {
+                    let count = self.wirelength(arg)?;
+                    Self::decodebinary(minor, self.readbytes(count)?)
+                }
+                (Op::Compound(minor), arg) => {
+                    let count = self.wirelength(arg)?;
+                    Self::decodecompound(minor, self.readvalues(count)?)
+                }
+                (Op::Reserved(3), 15) => continue,
+                (Op::Reserved(_), _) => Err(InvalidOp.into()),
             }
         }
     }

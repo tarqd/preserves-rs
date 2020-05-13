@@ -6,6 +6,7 @@ pub enum Op {
     Misc(u8),
     Atom(AtomMinor),
     Compound(CompoundMinor),
+    Reserved(u8),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -18,6 +19,7 @@ impl TryFrom<u8> for Op {
             0 => Ok(Self::Misc(v & 3)),
             1 => Ok(Self::Atom(AtomMinor::try_from(v & 3).unwrap())),
             2 => Ok(Self::Compound(CompoundMinor::try_from(v & 3).unwrap())),
+            3 => Ok(Self::Reserved(v & 3)),
             _ => Err(InvalidOp),
         }
     }
@@ -29,6 +31,7 @@ impl From<Op> for u8 {
             Op::Misc(minor) => minor & 3,
             Op::Atom(minor) => (1 << 2) | ((minor as u8) & 3),
             Op::Compound(minor) => (2 << 2) | ((minor as u8) & 3),
+            Op::Reserved(minor) => (3 << 2) | (minor & 3),
         }
     }
 }

@@ -70,6 +70,10 @@ impl<'a, 'b, W: Write, N: NestedValue<D>, D: Domain> Encoder<'a, 'b, W, N, D> {
         self.write_all(bs)
     }
 
+    pub fn write_noop(&mut self) -> Result {
+        self.write_op(Op::Reserved(3), 15)
+    }
+
     pub fn write(&mut self, v: &N) -> Result {
         for ann in v.annotations() {
             self.write_header(Op::Misc(0), 5)?;

@@ -307,6 +307,7 @@ mod samples_tests {
         Test(#[serde(with = "serde_bytes")] Vec<u8>, PlainValue<Dom>),
         NondeterministicTest(#[serde(with = "serde_bytes")] Vec<u8>, PlainValue<Dom>),
         StreamingTest(#[serde(with = "serde_bytes")] Vec<u8>, PlainValue<Dom>),
+        DecodeTest(#[serde(with = "serde_bytes")] Vec<u8>, PlainValue<Dom>),
         ParseError(String),
         ParseShort(String),
         DecodeError(#[serde(with = "serde_bytes")] Vec<u8>),
@@ -338,6 +339,10 @@ mod samples_tests {
                     assert_eq!(&codec.encode_bytes(val)?, bin);
                 }
                 TestCase::StreamingTest(ref bin, ref val) => {
+                    assert_eq!(&codec.decode(&mut &codec.encode_bytes(val)?[..])?, val);
+                    assert_eq!(&codec.decode(&mut &bin[..])?, val);
+                }
+                TestCase::DecodeTest(ref bin, ref val) => {
                     assert_eq!(&codec.decode(&mut &codec.encode_bytes(val)?[..])?, val);
                     assert_eq!(&codec.decode(&mut &bin[..])?, val);
                 }
