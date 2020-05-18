@@ -400,20 +400,28 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn is_record(&self) -> bool {
-        self.as_record().is_some()
+        self.as_record(None).is_some()
     }
 
-    pub fn as_record(&self) -> Option<&Record<N, D>> {
+    pub fn as_record(&self, arity: Option<usize>) -> Option<&Record<N, D>> {
         if let Value::Record(ref r) = *self {
-            Some(r)
+            match arity {
+                Some(expected) if r.1.len() == expected => Some(r),
+                Some(_other) => None,
+                None => Some(r)
+            }
         } else {
             None
         }
     }
 
-    pub fn as_record_mut(&mut self) -> Option<&mut Record<N, D>> {
+    pub fn as_record_mut(&mut self, arity: Option<usize>) -> Option<&mut Record<N, D>> {
         if let Value::Record(ref mut r) = *self {
-            Some(r)
+            match arity {
+                Some(expected) if r.1.len() == expected => Some(r),
+                Some(_other) => None,
+                None => Some(r)
+            }
         } else {
             None
         }
@@ -428,14 +436,9 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_simple_record(&self, label: &str, arity: Option<usize>) -> Option<&Vec<N>> {
-        self.as_record().and_then(|(lp,fs)| {
+        self.as_record(arity).and_then(|(lp,fs)| {
             match N::boxunwrap(lp).value() {
-                Value::Symbol(ref s) if s == label =>
-                    match arity {
-                        Some(expected) if fs.len() == expected => Some(fs),
-                        Some(_other) => None,
-                        None => Some(fs)
-                    }
+                Value::Symbol(ref s) if s == label => Some(fs),
                 _ => None
             }
         })

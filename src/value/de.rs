@@ -342,7 +342,7 @@ impl<'a, 'de, N: NestedValue<D>, D: 'de + Domain> EnumAccess<'de> for &'a mut De
     fn variant_seed<V>(self, seed: V)
                        -> Result<(V::Value, Self::Variant), D> where V: DeserializeSeed<'de>
     {
-        let (lp, _) = self.check(|v| v.as_record(), ExpectedKind::Record)?;
+        let (lp, _) = self.check(|v| v.as_record(None), ExpectedKind::Record(None))?;
         let v = self.input;
         self.input = N::boxunwrap(lp);
         let variant = seed.deserialize(&mut *self)?;
@@ -359,18 +359,18 @@ impl<'a, 'de, N: NestedValue<D>, D: 'de + Domain> VariantAccess<'de> for &'a mut
     }
 
     fn newtype_variant_seed<T>(self, seed: T) -> Result<T::Value, D> where T: DeserializeSeed<'de> {
-        let (_, fs) = self.input.value().as_record().unwrap();
+        let (_, fs) = self.check(|v| v.as_record(Some(1)), ExpectedKind::Record(Some(1)))?;
         self.input = &fs[0];
         seed.deserialize(&mut *self)
     }
 
     fn tuple_variant<V>(self, _len: usize, visitor: V) -> Result<V::Value, D> where V: Visitor<'de> {
-        visitor.visit_seq(VecSeq::new(self, &self.input.value().as_record().unwrap().1))
+        visitor.visit_seq(VecSeq::new(self, &self.input.value().as_record(None).unwrap().1))
     }
 
-    fn struct_variant<V>(self, _fields: &'static [&'static str], visitor: V)
+    fn struct_variant<V>(self, fields: &'static [&'static str], visitor: V)
                          -> Result<V::Value, D> where V: Visitor<'de>
     {
-        visitor.visit_seq(VecSeq::new(self, &self.input.value().as_record().unwrap().1))
+        visitor.visit_seq(VecSeq::new(self, &self.input.value().as_record(Some(fields.len())).unwrap().1))
     }
 }

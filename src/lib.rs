@@ -216,7 +216,11 @@ mod value_tests {
     #[test] fn record_mut() {
         let says = VV::symbol("says").wrap();
         let mut r = VV::record(says.clone(), vec![VV::from("Tony").wrap(), VV::from("Hello!").wrap()]);
-        r.as_record_mut().unwrap().1[0] = VV::from("Alice").wrap();
+        assert_eq!(r.as_record_mut(Some(0)), None);
+        assert_eq!(r.as_record_mut(Some(1)), None);
+        assert!(r.as_record_mut(Some(2)).is_some());
+        assert_eq!(r.as_record_mut(Some(3)), None);
+        r.as_record_mut(None).unwrap().1[0] = VV::from("Alice").wrap();
         assert_eq!(r, VV::record(says, vec![VV::from("Alice").wrap(), VV::from("Hello!").wrap()]));
     }
 

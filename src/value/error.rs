@@ -22,7 +22,7 @@ pub enum ExpectedKind {
     ByteString,
     Symbol,
 
-    Record,
+    Record(Option<usize>),
     SimpleRecord(&'static str, Option<usize>),
     Option,
     Sequence,
