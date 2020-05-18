@@ -509,7 +509,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
             Value::SignedInteger(i) => Value::SignedInteger(i.clone()),
             Value::String(ref s) => Value::String(s.clone()),
             Value::ByteString(ref v) => Value::ByteString(v.clone()),
-            Value::Symbol(ref v) => Value::String(v.clone()),
+            Value::Symbol(ref v) => Value::Symbol(v.clone()),
             Value::Record((ref l, ref fs)) =>
                 Value::Record((N::boxunwrap(l).copy_via::<M>().boxwrap(), fs.iter().map(|a| a.copy_via()).collect())),
             Value::Sequence(ref v) => Value::Sequence(v.iter().map(|a| a.copy_via()).collect()),
