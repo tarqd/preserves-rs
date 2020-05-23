@@ -6,6 +6,7 @@ pub mod encoder;
 pub mod error;
 pub mod ser;
 pub mod value;
+pub mod writer;
 
 pub use codec::Codec;
 pub use de::Deserializer;
@@ -32,3 +33,7 @@ pub fn invert_map<A, B>(m: &Map<A, B>) -> Map<B, A>
     use std::iter::FromIterator;
     Map::from_iter(m.iter().map(|(a, b)| (b.clone(), a.clone())))
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum NullDomain {}
+impl Domain for NullDomain {}

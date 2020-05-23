@@ -1,9 +1,11 @@
-pub mod value;
+pub mod de;
+pub mod ser;
 pub mod symbol;
+pub mod value;
 
 #[cfg(test)]
 mod dom {
-    use super::value::{Value, PlainValue, NestedValue, Domain, Encoder, Codec};
+    use super::value::{Value, PlainValue, NestedValue, Domain, Encoder, Codec, writer::Writer};
 
     #[derive(Debug, Hash, Clone, Ord, PartialEq, Eq, PartialOrd)]
     pub enum Dom {
@@ -12,12 +14,16 @@ mod dom {
     }
 
     impl Domain for Dom {
-        fn encode<'a, 'b, W: std::io::Write, N: NestedValue<Self>>(
+        fn encode<'a, 'b, W: Writer, N: NestedValue<Self>>(
             &self, enc: &mut Encoder<'a, 'b, W, N, Self>) ->
             super::value::encoder::Result
         {
             match self {
-                Dom::One => enc.write_all(&[255, 255, 255, 255]),
+                Dom::One => {
+                    enc.write.stream_bytes()?;
+                    enc.write.write_bytes(&[255, 255, 255, 255])?;
+                    enc.write.close_stream()
+                }
                 Dom::Two => enc.write(&self.as_preserves()?)
             }
         }
@@ -33,7 +39,7 @@ mod dom {
                                                 Value::from(2).wrap()])
             .wrap();
         assert_eq!(Codec::without_placeholders().encode_bytes(&v).unwrap(),
-                   [147, 49, 255, 255, 255, 255, 50]);
+                   [147, 49, 38, 100, 255, 255, 255, 255, 4, 50]);
     }
 
     #[test] fn test_two() {
@@ -43,16 +49,6 @@ mod dom {
             .wrap();
         assert_eq!(Codec::without_placeholders().encode_bytes(&v).unwrap(),
                    [147, 49, 120, 68, 111, 109, 58, 58, 84, 119, 111, 50]);
-    }
-
-    #[test] fn test_unit() {
-        let v: PlainValue<_> = Value::from(vec![Value::from(1).wrap(),
-                                                Value::Domain(()).wrap(),
-                                                Value::from(2).wrap()])
-            .wrap();
-        let e = Codec::without_placeholders().encode_bytes(&v).err().unwrap();
-        assert_eq!(e.kind(), std::io::ErrorKind::InvalidData);
-        assert_eq!(e.to_string(), "Cannot Preserves-encode domain-specific value ()");
     }
 }
 
@@ -372,8 +368,11 @@ mod samples_tests {
     }
 
     #[test] fn simple_to_value() {
+        use serde::Serialize;
         #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
         struct SimpleValue<'a>(String,
+                               #[serde(with = "crate::symbol")] String,
+                               Symbol,
                                #[serde(with = "crate::symbol")] String,
                                Symbol,
                                &'a str,
@@ -384,16 +383,28 @@ mod samples_tests {
         let v = SimpleValue("hello".to_string(),
                             "sym1".to_string(),
                             Symbol("sym2".to_string()),
+                            "sym3".to_string(),
+                            Symbol("sym4".to_string()),
                             "world",
                             &b"slice"[..],
                             b"vec".to_vec(),
                             12345,
                             Value::from("hi").wrap());
-        println!("{:#?}", v);
+        println!("== v: {:#?}", v);
         let w: PlainValue<Dom> = to_value(&v).unwrap();
-        println!("{:#?}", w);
+        println!("== w: {:#?}", w);
         let x = from_value(&w).unwrap();
-        println!("{:#?}", &x);
+        println!("== x: {:#?}", &x);
         assert_eq!(v, x);
+        let mut placeholders = Map::new();
+        placeholders.insert(5, Value::symbol("sym1"));
+        placeholders.insert(500, Value::symbol("sym2"));
+        placeholders.insert(0, Value::symbol("SimpleValue"));
+        let v_bytes_1 = Codec::new(placeholders.clone()).encode_bytes(&w).unwrap();
+        let mut v_bytes_2 = Vec::new();
+        v.serialize(&mut crate::ser::Serializer::new(&mut v_bytes_2, placeholders)).unwrap();
+        println!("== w bytes = {:?}", v_bytes_1);
+        println!("== v bytes = {:?}", v_bytes_2);
+        assert_eq!(v_bytes_1, v_bytes_2);
     }
 }

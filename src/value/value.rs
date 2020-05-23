@@ -12,7 +12,7 @@ pub use std::collections::BTreeSet as Set;
 pub use std::collections::BTreeMap as Map;
 
 pub trait Domain: Sized + Debug + Clone + Eq + Hash + Ord {
-    fn encode<'a, 'b, W: std::io::Write, N: NestedValue<Self>>(
+    fn encode<'a, 'b, W: super::writer::Writer, N: NestedValue<Self>>(
         &self, enc: &mut super::encoder::Encoder<'a, 'b, W, N, Self>) ->
         super::encoder::Result
     {
@@ -823,7 +823,3 @@ impl<'de, Dom: Domain> serde::Deserialize<'de> for ArcValue<Dom> {
         deserialize_nested_value(deserializer)
     }
 }
-
-//---------------------------------------------------------------------------
-
-impl Domain for () {}
