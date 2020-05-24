@@ -402,7 +402,7 @@ mod samples_tests {
         placeholders.insert(0, Value::symbol("SimpleValue"));
         let v_bytes_1 = Codec::new(placeholders.clone()).encode_bytes(&w).unwrap();
         let mut v_bytes_2 = Vec::new();
-        v.serialize(&mut crate::ser::Serializer::new(&mut v_bytes_2, &placeholders)).unwrap();
+        v.serialize(&mut crate::ser::Serializer::new(&mut v_bytes_2, Some(&crate::value::invert_map(&placeholders)))).unwrap();
         println!("== w bytes = {:?}", v_bytes_1);
         println!("== v bytes = {:?}", v_bytes_2);
         assert_eq!(v_bytes_1, v_bytes_2);
