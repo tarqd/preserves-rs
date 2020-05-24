@@ -119,10 +119,14 @@ impl<N: NestedValue<D>, D: Domain> serde::Serializer for Serializer<N, D> {
     fn serialize_newtype_struct<T: ?Sized>(self, name: &'static str, value: &T) ->
         Result<Self::Ok, D> where T: Serialize
     {
-        if name == crate::value::value::MAGIC {
-            let v: crate::value::PlainValue<D> = to_value(value)?;
-            let mut buf: &[u8] = v.value().as_bytestring().ok_or(Error::InternalMagicError)?;
-            crate::value::Decoder::new(&mut buf, None).next().or(Err(Error::InternalMagicError))
+        if name == crate::value::value::MAGIC_VALUE {
+            let b = unsafe { Box::from_raw(*((value as *const T) as *const u64) as *mut &Value<N, D>) };
+            let v: &Value<N, D> = *b;
+            Ok(v.clone().wrap())
+        } else if name == crate::value::value::MAGIC_NESTEDVALUE {
+            let b = unsafe { Box::from_raw(*((value as *const T) as *const u64) as *mut &N) };
+            let v: &N = *b;
+            Ok(v.clone())
         } else {
             // TODO: This is apparently discouraged, and we should apparently just serialize `value`?
             Ok(Value::simple_record(name, vec![to_value(value)?]).wrap())

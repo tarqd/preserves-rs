@@ -4,7 +4,7 @@ use super::value::{
     Value, NestedValue, PlainValue,
     Domain, NullDomain,
     DecodePlaceholderMap, EncodePlaceholderMap, invert_map,
-    Decoder, Encoder, to_value,
+    Encoder,
 };
 
 type Result<T> = std::result::Result<T, Error>;
@@ -185,11 +185,15 @@ impl<'a, W: Writer, N: NestedValue<D>, D: Domain> serde::Serializer for &'a mut 
     fn serialize_newtype_struct<T: ?Sized>(self, name: &'static str, value: &T) ->
         Result<()> where T: Serialize
     {
-        if name == crate::value::value::MAGIC {
-            let v0: N = to_value(value)?;
-            let mut buf: &[u8] = v0.value().as_bytestring().ok_or_else(magic_error)?;
-            let v1: N = Decoder::new(&mut buf, None).next().or_else(|_| Err(magic_error()))?;
-            Encoder::new(&mut self.write, self.placeholders.as_ref()).write(&v1)?;
+        if name == crate::value::value::MAGIC_VALUE {
+            let b = unsafe { Box::from_raw(*((value as *const T) as *const u64) as *mut &Value<N, D>) };
+            let v: &Value<N, D> = *b;
+            Encoder::new(&mut self.write, self.placeholders.as_ref()).write_value(v)?;
+            Ok(())
+        } else if name == crate::value::value::MAGIC_NESTEDVALUE {
+            let b = unsafe { Box::from_raw(*((value as *const T) as *const u64) as *mut &N) };
+            let v: &N = *b;
+            Encoder::new(&mut self.write, self.placeholders.as_ref()).write(v)?;
             Ok(())
         } else {
             // TODO: This is apparently discouraged, and we should apparently just serialize `value`?

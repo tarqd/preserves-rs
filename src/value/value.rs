@@ -549,67 +549,45 @@ impl<N: NestedValue<D>, D: Domain> Index<&N> for Value<N, D> {
 //---------------------------------------------------------------------------
 // This part is a terrible hack
 
-pub static MAGIC: &str = "$____Preserves_Value";
-
-#[derive(serde::Serialize)]
-#[serde(rename = "$____Preserves_Value")]
-struct ValueWrapper(#[serde(with = "serde_bytes")] Vec<u8>);
-
-struct ValueWrapperVisitor;
-
-impl<'de> serde::de::Visitor<'de> for ValueWrapperVisitor {
-    type Value = ValueWrapper;
-
-    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(formatter, "an encoded value wrapper")
-    }
-
-    fn visit_bytes<E>(self, v: &[u8]) -> Result<Self::Value, E> where E: serde::de::Error {
-        Ok(ValueWrapper(Vec::from(v)))
-    }
-}
-
-impl<'de> serde::Deserialize<'de> for ValueWrapper {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
-        deserializer.deserialize_newtype_struct(MAGIC, ValueWrapperVisitor)
-    }
-}
+pub static MAGIC_VALUE: &str = "$____Preserves_Value";
+pub static MAGIC_NESTEDVALUE: &str = "$____Preserves_NestedValue";
 
 impl<N: NestedValue<D>, D: Domain> serde::Serialize for Value<N, D> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
-        let mut buf: Vec<u8> = Vec::new();
-        crate::value::Encoder::new(&mut buf, None).write_value(self)
-            .or_else(|_| Err(serde::ser::Error::custom("Internal error")))?;
-        ValueWrapper(buf).serialize(serializer)
+        serializer.serialize_newtype_struct(MAGIC_VALUE, &(Box::into_raw(Box::new(self)) as u64))
+    }
+}
+
+struct CastVisitor<T>(std::marker::PhantomData<T>);
+impl<'de, T> serde::de::Visitor<'de> for CastVisitor<T> {
+    type Value = T;
+    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(formatter, "a magic encoding of an embedded value")
+    }
+    fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E> where E: serde::de::Error {
+        let b = unsafe { Box::from_raw(v as *mut T) };
+        Ok(*b)
     }
 }
 
 impl<'de, N: NestedValue<Dom>, Dom: Domain> serde::Deserialize<'de> for Value<N, Dom> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
-        let ValueWrapper(buf) = ValueWrapper::deserialize(deserializer)?;
-        let v: N = crate::value::Decoder::new(&mut &buf[..], None).next()
-            .or_else(|_| Err(serde::de::Error::custom("Internal error")))?;
-        Ok(v.value_owned())
+        deserializer.deserialize_newtype_struct(
+            MAGIC_VALUE, CastVisitor::<Value<N, Dom>>(std::marker::PhantomData))
     }
 }
 
 pub fn serialize_nested_value<S, N, D: Domain>(v: &N, serializer: S) ->
-    Result<S::Ok, S::Error> where S: serde::Serializer, N: NestedValue<D>
+    Result<S::Ok, S::Error> where S: serde::Serializer, N: NestedValue<D> + serde::Serialize
 {
-    use serde::Serialize;
-    let mut buf: Vec<u8> = Vec::new();
-    crate::value::Encoder::new(&mut buf, None).write(v)
-        .or_else(|_| Err(serde::ser::Error::custom("Internal error")))?;
-    ValueWrapper(buf).serialize(serializer)
+    serializer.serialize_newtype_struct(MAGIC_NESTEDVALUE, &(Box::into_raw(Box::new(v)) as u64))
 }
 
 pub fn deserialize_nested_value<'de, D, N, Dom: Domain>(deserializer: D) ->
-    Result<N, D::Error> where D: serde::Deserializer<'de>, N: NestedValue<Dom>
+    Result<N, D::Error> where D: serde::Deserializer<'de>, N: NestedValue<Dom> + serde::Deserialize<'de>
 {
-    use serde::Deserialize;
-    let ValueWrapper(buf) = ValueWrapper::deserialize(deserializer)?;
-    crate::value::Decoder::new(&mut &buf[..], None).next()
-        .or_else(|_| Err(serde::de::Error::custom("Internal error")))
+    deserializer.deserialize_newtype_struct(
+        MAGIC_NESTEDVALUE, CastVisitor::<N>(std::marker::PhantomData))
 }
 
 //---------------------------------------------------------------------------
