@@ -14,15 +14,15 @@ pub struct Error {
     inner: writer::Error,
 }
 
-impl std::convert::From<writer::Error> for Error {
-    fn from(inner: writer::Error) -> Self {
-        Error { inner }
+impl std::convert::From<Error> for writer::Error {
+    fn from(e: Error) -> Self {
+        e.inner
     }
 }
 
-impl<D: super::value::Domain> std::convert::From<crate::value::error::Error<D>> for Error {
-    fn from(_inner: crate::value::error::Error<D>) -> Self {
-        magic_error()
+impl std::convert::From<writer::Error> for Error {
+    fn from(inner: writer::Error) -> Self {
+        Error { inner }
     }
 }
 
@@ -47,7 +47,7 @@ pub struct Serializer<W: Writer, N: NestedValue<D>, D: Domain> {
 }
 
 impl<W: Writer, N: NestedValue<D>, D: Domain> Serializer<W, N, D> {
-    pub fn new(write: W, placeholders: DecodePlaceholderMap<N, D>) -> Self {
+    pub fn new(write: W, placeholders: &DecodePlaceholderMap<N, D>) -> Self {
         Serializer { write, placeholders: Some(invert_map(&placeholders)) }
     }
 
@@ -57,9 +57,7 @@ impl<W: Writer, N: NestedValue<D>, D: Domain> Serializer<W, N, D> {
             None => Ok(self.write.write_symbol(s)?),
         }
     }
-}
 
-impl<W: Writer> Serializer<W, PlainValue<NullDomain>, NullDomain> {
     pub fn without_placeholders(write: W) -> Self {
         Serializer { write, placeholders: None }
     }
@@ -69,11 +67,6 @@ impl<W: Writer> Serializer<W, PlainValue<NullDomain>, NullDomain> {
 pub struct SerializeCompound<'a, W: Writer, N: NestedValue<D>, D: Domain> {
     ser: &'a mut Serializer<W, N, D>,
     count: Option<usize>,
-}
-
-fn magic_error() -> Error {
-    Error { inner: writer::Error::new(std::io::ErrorKind::InvalidData,
-                                      "Internal error handling magic Value encoding") }
 }
 
 impl<'a, W: Writer, N: NestedValue<D>, D: Domain> serde::Serializer for &'a mut Serializer<W, N, D> {
@@ -399,6 +392,7 @@ impl<'a, W: Writer, N: NestedValue<D>, D: Domain> serde::ser::SerializeSeq for S
 }
 
 pub fn to_writer<W: Writer, T: Serialize>(write: W, value: &T) -> Result<()> {
-    let mut ser = Serializer::without_placeholders(write);
+    let mut ser: Serializer<W, PlainValue<NullDomain>, NullDomain> =
+        Serializer::without_placeholders(write);
     value.serialize(&mut ser)
 }
