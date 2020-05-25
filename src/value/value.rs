@@ -46,9 +46,16 @@ pub trait NestedValue<D: Domain>: Sized + Debug + Clone + Eq + Hash + Ord {
         self.value().fmt(f)
     }
 
-    fn copy_via<M: NestedValue<D>>(&self) -> M {
-        M::wrap_ann(self.annotations().iter().map(|a| a.copy_via()).collect(),
-                    self.value().copy_via())
+    fn copy_via<M: NestedValue<E>, E: Domain, F>(&self, f: &F) -> M
+    where
+        F: Fn(&D) -> Value<M, E>
+    {
+        M::wrap_ann(self.annotations().iter().map(|a| a.copy_via(f)).collect(),
+                    self.value().copy_via(f))
+    }
+
+    fn copy_via_id<M: NestedValue<D>,>(&self) -> M {
+        self.copy_via(&|d| Value::Domain(d.clone()))
     }
 }
 
@@ -504,7 +511,10 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         }
     }
 
-    pub fn copy_via<M: NestedValue<D>>(&self) -> Value<M, D> {
+    pub fn copy_via<M: NestedValue<E>, E: Domain, F>(&self, f: &F) -> Value<M, E>
+    where
+        F: Fn(&D) -> Value<M, E>
+    {
         match self {
             Value::Boolean(b) => Value::Boolean(*b),
             Value::Float(f) => Value::Float(f.clone()),
@@ -514,12 +524,13 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
             Value::ByteString(ref v) => Value::ByteString(v.clone()),
             Value::Symbol(ref v) => Value::Symbol(v.clone()),
             Value::Record((ref l, ref fs)) =>
-                Value::Record((N::boxunwrap(l).copy_via::<M>().boxwrap(), fs.iter().map(|a| a.copy_via()).collect())),
-            Value::Sequence(ref v) => Value::Sequence(v.iter().map(|a| a.copy_via()).collect()),
-            Value::Set(ref v) => Value::Set(v.iter().map(|a| a.copy_via()).collect()),
+                Value::Record((N::boxunwrap(l).copy_via::<M,E,F>(f).boxwrap(),
+                               fs.iter().map(|a| a.copy_via(f)).collect())),
+            Value::Sequence(ref v) => Value::Sequence(v.iter().map(|a| a.copy_via(f)).collect()),
+            Value::Set(ref v) => Value::Set(v.iter().map(|a| a.copy_via(f)).collect()),
             Value::Dictionary(ref v) =>
-                Value::Dictionary(v.iter().map(|(a,b)| (a.copy_via(), b.copy_via())).collect()),
-            Value::Domain(d) => Value::Domain(d.clone()),
+                Value::Dictionary(v.iter().map(|(a,b)| (a.copy_via(f), b.copy_via(f))).collect()),
+            Value::Domain(d) => f(d),
         }
     }
 }

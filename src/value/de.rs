@@ -79,7 +79,7 @@ impl<'de, N: NestedValue<D>, D: 'de + Domain> Deserializer<'de, N, D> {
     fn check<'a, T, F>(&'a mut self, f: F, k: ExpectedKind) -> Result<T, D>
     where F: FnOnce(&'de Value<N, D>) -> Option<T>
     {
-        f(self.input.value()).ok_or_else(|| Error::Expected(k, self.input.copy_via()))
+        f(self.input.value()).ok_or_else(|| Error::Expected(k, self.input.copy_via_id()))
     }
 }
 
@@ -191,7 +191,7 @@ impl<'de, 'a, N: NestedValue<D>, D: 'de + Domain> serde::de::Deserializer<'de>
         let fs = self.check(|v| v.as_simple_record("UnicodeScalar", Some(1)),
                             ExpectedKind::SimpleRecord("UnicodeScalar", Some(1)))?;
         let c = fs[0].value().as_u32()
-            .ok_or_else(|| Error::Expected(ExpectedKind::SignedInteger, self.input.copy_via()))?;
+            .ok_or_else(|| Error::Expected(ExpectedKind::SignedInteger, self.input.copy_via_id()))?;
         visitor.visit_char(char::try_from(c).or(Err(Error::InvalidUnicodeScalar(c)))?)
     }
 
@@ -224,7 +224,7 @@ impl<'de, 'a, N: NestedValue<D>, D: 'de + Domain> serde::de::Deserializer<'de>
                     self.input = &fs[0];
                     visitor.visit_some(self)
                 }
-                None => Err(Error::Expected(ExpectedKind::Option, self.input.copy_via()))
+                None => Err(Error::Expected(ExpectedKind::Option, self.input.copy_via_id()))
             }
         }
     }
@@ -234,7 +234,7 @@ impl<'de, 'a, N: NestedValue<D>, D: 'de + Domain> serde::de::Deserializer<'de>
         if self.input.value().is_simple_record("tuple", Some(0)) {
             visitor.visit_unit()
         } else {
-            Err(Error::Expected(ExpectedKind::SimpleRecord("tuple", Some(0)), self.input.copy_via()))
+            Err(Error::Expected(ExpectedKind::SimpleRecord("tuple", Some(0)), self.input.copy_via_id()))
         }
     }
 
@@ -244,7 +244,7 @@ impl<'de, 'a, N: NestedValue<D>, D: 'de + Domain> serde::de::Deserializer<'de>
         if self.input.value().is_simple_record(name, Some(0)) {
             visitor.visit_unit()
         } else {
-            Err(Error::Expected(ExpectedKind::SimpleRecord(name, Some(0)), self.input.copy_via()))
+            Err(Error::Expected(ExpectedKind::SimpleRecord(name, Some(0)), self.input.copy_via_id()))
         }
     }
 
