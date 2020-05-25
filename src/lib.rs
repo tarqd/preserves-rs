@@ -234,7 +234,7 @@ mod value_tests {
 
 #[cfg(test)]
 mod decoder_tests {
-    use crate::value::{Decoder, BinaryReader, Reader};
+    use crate::value::{Decoder, BinaryReader};
     use crate::value::{Value, PlainValue, NestedValue};
     use super::dom::Dom;
 
@@ -274,10 +274,10 @@ mod decoder_tests {
         let mut r = BinaryReader::new(&mut buf);
         let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut r, None);
         assert_eq!(d.next_or_err().unwrap().value(), &Value::simple_record("Ping", vec![]));
-        assert!(r.buffered_len().unwrap() > 0);
+        assert_eq!(buf.len(), 6);
+        let mut r = BinaryReader::new(&mut buf);
         let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut r, None);
         assert_eq!(d.next_or_err().unwrap().value(), &Value::simple_record("Pong", vec![]));
-        assert!(r.buffered_len().unwrap() == 0);
         assert_eq!(buf.len(), 0);
     }
 }

@@ -1,4 +1,3 @@
-use bytes::{Buf, BufMut, BytesMut};
 use num::bigint::BigInt;
 use std::convert::TryFrom;
 use std::convert::TryInto;
@@ -12,7 +11,8 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug)]
 enum PeekState {
     Eof,
-    Buffer(BytesMut),
+    Empty,
+    Full(u8),
 }
 
 pub type DecodePlaceholderMap<N, D> = Map<usize, Value<N, D>>;
@@ -23,8 +23,6 @@ pub trait Reader {
         placeholders: Option<&DecodePlaceholderMap<N, Dom>>,
         read_annotations: bool,
     ) -> Result<N>;
-
-    fn buffered_len(&mut self) -> Result<usize>;
 }
 
 impl<'re, R: Reader> Reader for &'re mut R {
@@ -35,16 +33,11 @@ impl<'re, R: Reader> Reader for &'re mut R {
     ) -> Result<N> {
         (*self).next(placeholders, read_annotations)
     }
-
-    fn buffered_len(&mut self) -> Result<usize> {
-        (*self).buffered_len()
-    }
 }
 
 pub struct BinaryReader<'a, R: Read> {
     read: &'a mut R,
     buf: PeekState,
-    chunksize: usize,
 }
 
 struct ConfiguredBinaryReader<'de, 'pl, 'a, R: Read, N: NestedValue<Dom>, Dom: Domain> {
@@ -98,7 +91,7 @@ pub fn decodestr(bs: &[u8]) -> Result<&str> {
     std::str::from_utf8(bs).map_err(|_| err("Invalid UTF-8"))
 }
 
-pub fn decodebinary<N: NestedValue<Dom>, Dom: Domain>(minor: AtomMinor, bs: BytesMut) -> Result<N> {
+pub fn decodebinary<N: NestedValue<Dom>, Dom: Domain>(minor: AtomMinor, bs: Vec<u8>) -> Result<N> {
     match minor {
         AtomMinor::SignedInteger => Ok(Value::from(decodeint(&bs)).wrap()),
         AtomMinor::String => Ok(Value::from(decodestr(&bs)?).wrap()),
@@ -170,33 +163,21 @@ pub fn is_eof_error(e: &Error) -> bool {
     }
 }
 
-fn read_buffer(buf: &mut BytesMut, count: usize) -> &mut [u8] {
-    buf.reserve(count);
-    unsafe {
-        let m = &mut buf.bytes_mut()[..count];
-        core::ptr::write_bytes(m.as_mut_ptr(), 0, count);
-        &mut *(m as *mut [core::mem::MaybeUninit<u8>] as *mut [u8])
-    }
-}
-
 impl<'a, R: Read> BinaryReader<'a, R> {
     pub fn new(read: &'a mut R) -> Self {
         BinaryReader {
             read,
-            buf: PeekState::Buffer(BytesMut::new()),
-            chunksize: 64,
+            buf: PeekState::Empty,
         }
     }
 
     fn prime(&mut self) -> Result<()> {
-        if let PeekState::Buffer(ref mut buf) = self.buf {
-            if buf.remaining() == 0 {
-                let nbytes = self.read.read(read_buffer(buf, self.chunksize))?;
-                if nbytes == 0 {
-                    self.buf = PeekState::Eof;
-                } else {
-                    unsafe { buf.advance_mut(nbytes); }
-                }
+        if let PeekState::Empty = self.buf {
+            let b = &mut [0];
+            match self.read.read(b)? {
+                0 => self.buf = PeekState::Eof,
+                1 => self.buf = PeekState::Full(b[0]),
+                _ => unreachable!(),
             }
         }
         Ok(())
@@ -204,8 +185,8 @@ impl<'a, R: Read> BinaryReader<'a, R> {
 
     pub fn skip(&mut self) -> Result<()> {
         self.prime()?;
-        if let PeekState::Buffer(ref mut buf) = self.buf {
-            buf.advance(1);
+        if let PeekState::Full(_) = self.buf {
+            self.buf = PeekState::Empty;
         }
         Ok(())
     }
@@ -214,30 +195,26 @@ impl<'a, R: Read> BinaryReader<'a, R> {
         self.prime()?;
         match self.buf {
             PeekState::Eof => Err(eof()),
-            PeekState::Buffer(ref mut buf) => Ok(buf[0]),
+            PeekState::Empty => unreachable!(),
+            PeekState::Full(b) => Ok(b),
         }
     }
 
     pub fn read(&mut self) -> Result<u8> {
         let v = self.peek()?;
-        if let PeekState::Buffer(ref mut buf) = self.buf {
-            buf.advance(1);
+        if let PeekState::Full(_) = self.buf {
+            self.buf = PeekState::Empty;
         }
         Ok(v)
     }
 
-    pub fn readbytes(&mut self, req: usize) -> Result<BytesMut> {
-        let buf = match self.buf {
+    pub fn readbytes(&mut self, bs: &mut [u8]) -> Result<()> {
+        match self.buf {
             PeekState::Eof => unreachable!(),
-            PeekState::Buffer(ref mut buf) => buf,
+            PeekState::Empty => (),
+            PeekState::Full(_) => unreachable!(),
         };
-        let avail = buf.remaining();
-        if avail < req {
-            let count = req - avail;
-            self.read.read_exact(read_buffer(buf, count))?;
-            unsafe { buf.advance_mut(count); }
-        }
-        Ok(buf.split_to(req))
+        self.read.read_exact(bs)
     }
 
     pub fn varint(&mut self) -> Result<usize> {
@@ -281,12 +258,12 @@ impl<'re, 'a, R: Read> Reader for BinaryReader<'a, R> {
                 (Op::Misc(0), 1) => Ok(Value::from(true).wrap()),
                 (Op::Misc(0), 2) => {
                     let mut bs = [0; 4];
-                    bs.copy_from_slice(&self.readbytes(4)?);
+                    self.readbytes(&mut bs)?;
                     Ok(Value::from(f32::from_bits(u32::from_be_bytes(bs.try_into().unwrap()))).wrap())
                 }
                 (Op::Misc(0), 3) => {
                     let mut bs = [0; 8];
-                    bs.copy_from_slice(&self.readbytes(8)?);
+                    self.readbytes(&mut bs)?;
                     Ok(Value::from(f64::from_bits(u64::from_be_bytes(bs.try_into().unwrap()))).wrap())
                 }
                 (Op::Misc(0), 5) => {
@@ -314,7 +291,7 @@ impl<'re, 'a, R: Read> Reader for BinaryReader<'a, R> {
                 }
                 (Op::Misc(2), arg) => match Op::try_from(arg)? {
                     Op::Atom(minor) => {
-                        let mut bs = BytesMut::with_capacity(256);
+                        let mut bs = Vec::with_capacity(256);
                         while !self.peekend()? {
                             match self.next(placeholders, false)?.value().as_bytestring() {
                                 Some(chunk) => bs.extend_from_slice(chunk),
@@ -339,7 +316,8 @@ impl<'re, 'a, R: Read> Reader for BinaryReader<'a, R> {
                 (Op::Misc(_), _) => unreachable!(),
                 (Op::Atom(minor), arg) => {
                     let count = self.wirelength(arg)?;
-                    let bs = self.readbytes(count)?;
+                    let mut bs = vec![0; count];
+                    self.readbytes(&mut bs)?;
                     decodebinary(minor, bs)
                 }
                 (Op::Compound(minor), arg) => {
@@ -356,14 +334,6 @@ impl<'re, 'a, R: Read> Reader for BinaryReader<'a, R> {
                 (Op::Reserved(3), 15) => continue,
                 (Op::Reserved(_), _) => Err(InvalidOp.into()),
             }
-        }
-    }
-
-    fn buffered_len(&mut self) -> Result<usize> {
-        self.prime()?;
-        match self.buf {
-            PeekState::Eof => Ok(0),
-            PeekState::Buffer(ref b) => Ok(b.remaining()),
         }
     }
 }

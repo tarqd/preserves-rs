@@ -3,7 +3,7 @@ use super::{
     decoder::{self, Decoder, DecodePlaceholderMap},
     encoder::{Encoder, EncodePlaceholderMap},
     invert_map,
-    reader::{Reader, BinaryReader, Error},
+    reader::{BinaryReader, Error, is_eof_error},
     value::{
         NestedValue, Domain,
     },
@@ -35,9 +35,10 @@ impl<N: NestedValue<D>, D: Domain> Codec<N, D> {
     pub fn decode_all<'r, R: Read>(&self, read: &'r mut R) -> decoder::Result<Vec<N>> {
         let mut r = BinaryReader::new(read);
         let vs: Vec<N> = Decoder::new(&mut r, self.decode_placeholders.as_ref()).collect::<decoder::Result<Vec<N>>>()?;
-        match r.buffered_len()? {
-            0 => Ok(vs),
-            count => Err(Error::new(std::io::ErrorKind::Other, format!("{} trailing bytes", count)))
+        match r.peek() {
+            Err(e) if is_eof_error(&e) => Ok(vs),
+            Err(e) => Err(e),
+            Ok(_) => Err(Error::new(std::io::ErrorKind::Other, "trailing bytes")),
         }
     }
 
