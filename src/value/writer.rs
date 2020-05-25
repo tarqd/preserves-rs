@@ -1,9 +1,9 @@
 use num::bigint::BigInt;
 use num::cast::ToPrimitive;
 use std::convert::TryInto;
+use std::io::Error;
 use super::constants::{Op, AtomMinor, CompoundMinor};
 
-pub type Error = std::io::Error;
 pub type Result = std::result::Result<(), Error>;
 
 pub trait Writer {

@@ -1,11 +1,10 @@
 use num::bigint::BigInt;
 use std::convert::TryFrom;
 use std::convert::TryInto;
-use std::io::Read;
+use std::io::{Read, Error};
 use super::constants::{Op, InvalidOp, AtomMinor, CompoundMinor};
 use super::value::{Value, Domain, NestedValue, Map, Set};
 
-pub type Error = std::io::Error;
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug)]

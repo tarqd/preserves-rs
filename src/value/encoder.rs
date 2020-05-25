@@ -1,7 +1,7 @@
 use super::value::{Value, NestedValue, Float, Double, Map, Domain};
 use super::writer::Writer;
 
-pub use super::writer::{Error, Result};
+pub use super::writer::Result;
 
 pub type EncodePlaceholderMap<N, D> = Map<Value<N, D>, usize>;
 

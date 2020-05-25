@@ -8,7 +8,6 @@ pub enum Error<D: Domain> {
     NumberTooLarge(BigInt),
     CannotDeserializeAny,
     Expected(ExpectedKind, PlainValue<D>),
-    InternalMagicError,
 }
 
 #[derive(Debug)]

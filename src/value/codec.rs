@@ -1,9 +1,9 @@
-use std::io::{Read, Write};
+use std::io::{Read, Write, Error};
 use super::{
     decoder::{self, Decoder, DecodePlaceholderMap},
     encoder::{Encoder, EncodePlaceholderMap},
     invert_map,
-    reader::{BinaryReader, Error, is_eof_error},
+    reader::{BinaryReader, is_eof_error},
     value::{
         NestedValue, Domain,
     },

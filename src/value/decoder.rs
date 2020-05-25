@@ -1,7 +1,7 @@
 use super::reader::{Reader, is_eof_error};
 use super::value::{NestedValue, Domain};
 
-pub use super::reader::{Error, Result, DecodePlaceholderMap};
+pub use super::reader::{Result, DecodePlaceholderMap};
 
 pub struct Decoder<'a, R: Reader, N: NestedValue<Dom>, Dom: Domain> {
     pub read: R,
