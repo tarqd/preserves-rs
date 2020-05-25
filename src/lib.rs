@@ -234,23 +234,15 @@ mod value_tests {
 
 #[cfg(test)]
 mod decoder_tests {
-    use crate::value::Decoder;
+    use crate::value::{Decoder, BinaryReader, Reader};
     use crate::value::{Value, PlainValue, NestedValue};
     use super::dom::Dom;
 
-    #[test] fn read_123() {
-        let mut buf = &b"abc"[..];
-        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut buf, None);
-        assert_eq!(d.read().ok(), Some(97));
-        assert_eq!(d.read().ok(), Some(98));
-        assert_eq!(d.read().ok(), Some(99));
-        assert!(d.read().err().unwrap().is_eof())
-    }
-
     #[test] fn skip_annotations_noskip() {
         let mut buf = &b"\x0521"[..];
-        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut buf, None);
-        let v = d.next().unwrap();
+        let r = BinaryReader::new(&mut buf);
+        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(r, None);
+        let v = d.next_or_err().unwrap();
         assert_eq!(v.annotations().len(), 1);
         assert_eq!(v.annotations()[0], Value::from(2).wrap());
         assert_eq!(v.value(), &Value::from(1));
@@ -258,9 +250,10 @@ mod decoder_tests {
 
     #[test] fn skip_annotations_skip() {
         let mut buf = &b"\x0521"[..];
-        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut buf, None);
+        let r = BinaryReader::new(&mut buf);
+        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(r, None);
         d.set_read_annotations(false);
-        let v = d.next().unwrap();
+        let v = d.next_or_err().unwrap();
         assert_eq!(v.annotations().len(), 0);
         assert_eq!(v.value(), &Value::from(1));
     }
@@ -268,25 +261,32 @@ mod decoder_tests {
     #[test] fn two_values_at_once() {
         let mut buf = &b"\x81tPing\x81tPong"[..];
         assert_eq!(buf.len(), 12);
-        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut buf, None);
-        assert_eq!(d.next().unwrap().value(), &Value::simple_record("Ping", vec![]));
-        assert_eq!(d.next().unwrap().value(), &Value::simple_record("Pong", vec![]));
+        let r = BinaryReader::new(&mut buf);
+        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(r, None);
+        assert_eq!(d.next_or_err().unwrap().value(), &Value::simple_record("Ping", vec![]));
+        assert_eq!(d.next_or_err().unwrap().value(), &Value::simple_record("Pong", vec![]));
         assert_eq!(buf.len(), 0);
     }
 
     #[test] fn buf_advanced() {
         let mut buf = &b"\x81tPing\x81tPong"[..];
         assert_eq!(buf.len(), 12);
-        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut buf, None);
-        assert_eq!(d.next().unwrap().value(), &Value::simple_record("Ping", vec![]));
-        assert_eq!(buf.len(), 6);
+        let mut r = BinaryReader::new(&mut buf);
+        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut r, None);
+        assert_eq!(d.next_or_err().unwrap().value(), &Value::simple_record("Ping", vec![]));
+        assert!(r.buffered_len().unwrap() > 0);
+        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut r, None);
+        assert_eq!(d.next_or_err().unwrap().value(), &Value::simple_record("Pong", vec![]));
+        assert!(r.buffered_len().unwrap() == 0);
+        assert_eq!(buf.len(), 0);
     }
 }
 
 #[cfg(test)]
 mod samples_tests {
     use crate::symbol::Symbol;
-    use crate::value::{Codec, Decoder, decoder::Error};
+    use crate::value::{Codec, Decoder, BinaryReader};
+    use crate::value::reader::is_syntax_error;
     use crate::value::{Value, PlainValue, Map};
     use crate::value::DecodePlaceholderMap;
     use crate::value::to_value;
@@ -316,8 +316,9 @@ mod samples_tests {
 
     #[test] fn run() -> std::io::Result<()> {
         let mut fh = std::fs::File::open("../../tests/samples.bin").unwrap();
-        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut fh, None);
-        let tests: TestCases = from_value(&d.next().unwrap()).unwrap();
+        let r = BinaryReader::new(&mut fh);
+        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(r, None);
+        let tests: TestCases = from_value(&d.next_or_err().unwrap()).unwrap();
         // println!("{:#?}", tests);
 
         let codec = Codec::new(tests.decode_placeholders.0);
@@ -325,8 +326,8 @@ mod samples_tests {
             println!("{:?} ==> {:?}", name, case);
             match case {
                 TestCase::Test(ref bin, ref val) => {
-                    assert_eq!(&codec.decode(&mut &codec.encode_bytes(val)?[..])?, val);
-                    assert_eq!(&codec.decode(&mut &bin[..])?, val);
+                    assert_eq!(&codec.decode_all(&mut &codec.encode_bytes(val)?[..])?, &[val.clone()]);
+                    assert_eq!(&codec.decode_all(&mut &bin[..])?, &[val.clone()]);
                     assert_eq!(&codec.encode_bytes(val)?, bin);
                 }
                 TestCase::NondeterministicTest(ref bin, ref val) => {
@@ -334,33 +335,32 @@ mod samples_tests {
                     // written so that while strictly
                     // "nondeterministic", the order of keys in
                     // dictionaries follows Preserves order.
-                    assert_eq!(&codec.decode(&mut &codec.encode_bytes(val)?[..])?, val);
-                    assert_eq!(&codec.decode(&mut &bin[..])?, val);
+                    assert_eq!(&codec.decode_all(&mut &codec.encode_bytes(val)?[..])?, &[val.clone()]);
+                    assert_eq!(&codec.decode_all(&mut &bin[..])?, &[val.clone()]);
                     assert_eq!(&codec.encode_bytes(val)?, bin);
                 }
                 TestCase::StreamingTest(ref bin, ref val) => {
-                    assert_eq!(&codec.decode(&mut &codec.encode_bytes(val)?[..])?, val);
-                    assert_eq!(&codec.decode(&mut &bin[..])?, val);
+                    assert_eq!(&codec.decode_all(&mut &codec.encode_bytes(val)?[..])?, &[val.clone()]);
+                    assert_eq!(&codec.decode_all(&mut &bin[..])?, &[val.clone()]);
                 }
                 TestCase::DecodeTest(ref bin, ref val) => {
-                    assert_eq!(&codec.decode(&mut &codec.encode_bytes(val)?[..])?, val);
-                    assert_eq!(&codec.decode(&mut &bin[..])?, val);
+                    assert_eq!(&codec.decode_all(&mut &codec.encode_bytes(val)?[..])?, &[val.clone()]);
+                    assert_eq!(&codec.decode_all(&mut &bin[..])?, &[val.clone()]);
                 }
                 TestCase::ParseError(_) => (),
                 TestCase::ParseShort(_) => (),
                 TestCase::DecodeError(ref bin) => {
-                    match codec.decode(&mut &bin[..]) {
+                    match codec.decode_all(&mut &bin[..]) {
                         Ok(_) => panic!("Unexpected success"),
-                        Err(Error::Syntax(_)) => (),
-                        Err(e) => panic!("Unexpected error {:?}", e),
+                        Err(e) => if is_syntax_error(&e) {
+                            ()
+                        } else {
+                            panic!("Unexpected error {:?}", e)
+                        }
                     }
                 }
                 TestCase::DecodeShort(ref bin) => {
-                    match codec.decode(&mut &bin[..]) {
-                        Ok(_) => panic!("Unexpected success"),
-                        Err(Error::Eof) => (),
-                        Err(e) => panic!("Unexpected error {:?}", e),
-                    }
+                    assert_eq!(codec.decode_all(&mut &bin[..])?.len(), 0);
                 }
             }
         }

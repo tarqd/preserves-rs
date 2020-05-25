@@ -1,7 +1,13 @@
-use crate::value::{decoder, encoder, invert_map, NestedValue, Domain};
-use decoder::{Decoder, DecodePlaceholderMap};
-use encoder::{Encoder, EncodePlaceholderMap};
 use std::io::{Read, Write};
+use super::{
+    decoder::{self, Decoder, DecodePlaceholderMap},
+    encoder::{Encoder, EncodePlaceholderMap},
+    invert_map,
+    reader::{Reader, BinaryReader, Error},
+    value::{
+        NestedValue, Domain,
+    },
+};
 
 pub struct Codec<N: NestedValue<D>, D: Domain> {
     pub decode_placeholders: Option<DecodePlaceholderMap<N, D>>,
@@ -18,16 +24,21 @@ impl<N: NestedValue<D>, D: Domain> Codec<N, D> {
         Codec { decode_placeholders: None, encode_placeholders: None }
     }
 
-    pub fn decoder<'a, 'r, R: Read>(&'a self, read: &'r mut R) -> Decoder<'r, 'a, R, N, D> {
-        Decoder::new(read, self.decode_placeholders.as_ref())
+    pub fn decoder<'a, 'r, R: Read>(&'a self, read: &'r mut R) -> Decoder<'a, BinaryReader<'r, R>, N, D> {
+        Decoder::new(BinaryReader::new(read), self.decode_placeholders.as_ref())
     }
 
     pub fn encoder<'a, 'w, W: Write>(&'a self, write: &'w mut W) -> Encoder<'w, 'a, W, N, D> {
         Encoder::new(write, self.encode_placeholders.as_ref())
     }
 
-    pub fn decode<'r, R: Read>(&self, read: &'r mut R) -> decoder::Result<N> {
-        self.decoder(read).next()
+    pub fn decode_all<'r, R: Read>(&self, read: &'r mut R) -> decoder::Result<Vec<N>> {
+        let mut r = BinaryReader::new(read);
+        let vs: Vec<N> = Decoder::new(&mut r, self.decode_placeholders.as_ref()).collect::<decoder::Result<Vec<N>>>()?;
+        match r.buffered_len()? {
+            0 => Ok(vs),
+            count => Err(Error::new(std::io::ErrorKind::Other, format!("{} trailing bytes", count)))
+        }
     }
 
     pub fn encode_bytes(&self, v: &N) -> std::io::Result<Vec<u8>> {

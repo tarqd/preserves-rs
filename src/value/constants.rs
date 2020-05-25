@@ -12,6 +12,13 @@ pub enum Op {
 #[derive(Debug, PartialEq, Eq)]
 pub struct InvalidOp;
 
+impl From<InvalidOp> for std::io::Error {
+    fn from(_v: InvalidOp) -> Self {
+        std::io::Error::new(std::io::ErrorKind::InvalidData,
+                            "Invalid Preserves lead byte major value")
+    }
+}
+
 impl TryFrom<u8> for Op {
     type Error = InvalidOp;
     fn try_from(v: u8) -> Result<Self, Self::Error> {
@@ -36,7 +43,7 @@ impl From<Op> for u8 {
     }
 }
 
-#[derive(Debug, TryFromPrimitive, PartialEq, Eq)]
+#[derive(Debug, TryFromPrimitive, PartialEq, Eq, Clone, Copy)]
 #[repr(u8)]
 pub enum AtomMinor {
     SignedInteger = 0,
@@ -45,7 +52,7 @@ pub enum AtomMinor {
     Symbol = 3,
 }
 
-#[derive(Debug, TryFromPrimitive, PartialEq, Eq)]
+#[derive(Debug, TryFromPrimitive, PartialEq, Eq, Clone, Copy)]
 #[repr(u8)]
 pub enum CompoundMinor {
     Record = 0,
