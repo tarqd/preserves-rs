@@ -392,7 +392,7 @@ mod samples_tests {
                             12345,
                             Value::from("hi").wrap());
         println!("== v: {:#?}", v);
-        let w: PlainValue<Dom> = to_value(&v).unwrap();
+        let w: PlainValue<Dom> = to_value(&v);
         println!("== w: {:#?}", w);
         let x = from_value(&w).unwrap();
         println!("== x: {:#?}", &x);

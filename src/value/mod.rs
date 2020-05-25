@@ -3,7 +3,6 @@ pub mod constants;
 pub mod de;
 pub mod decoder;
 pub mod encoder;
-pub mod error;
 pub mod reader;
 pub mod ser;
 pub mod value;

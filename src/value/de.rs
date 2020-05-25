@@ -1,12 +1,68 @@
 use crate::value::{Value, NestedValue, Map, Domain};
 use crate::value::value::{Float, Double};
-use crate::value::error::{Error, Result, ExpectedKind};
 use num::traits::cast::ToPrimitive;
 use serde::Deserialize;
 use serde::de::{Visitor, SeqAccess, MapAccess, EnumAccess, VariantAccess, DeserializeSeed};
 use std::convert::TryFrom;
 use std::iter::Iterator;
 use std::marker::PhantomData;
+
+pub mod error {
+    use num::bigint::BigInt;
+    use crate::value::{PlainValue, Domain};
+
+    #[derive(Debug)]
+    pub enum Error<D: Domain> {
+        Message(String),
+        InvalidUnicodeScalar(u32),
+        NumberTooLarge(BigInt),
+        CannotDeserializeAny,
+        Expected(ExpectedKind, PlainValue<D>),
+    }
+
+    #[derive(Debug)]
+    pub enum ExpectedKind {
+        Boolean,
+        Float,
+        Double,
+
+        SignedInteger,
+        String,
+        ByteString,
+        Symbol,
+
+        Record(Option<usize>),
+        SimpleRecord(&'static str, Option<usize>),
+        Option,
+        Sequence,
+        Dictionary,
+    }
+
+    impl<D: Domain> serde::ser::Error for Error<D> {
+        fn custom<T: std::fmt::Display>(msg: T) -> Self {
+            Self::Message(msg.to_string())
+        }
+    }
+
+    impl<D: Domain> serde::de::Error for Error<D> {
+        fn custom<T: std::fmt::Display>(msg: T) -> Self {
+            Self::Message(msg.to_string())
+        }
+    }
+
+    impl<D: Domain> std::error::Error for Error<D> {}
+
+    impl<D: Domain> std::fmt::Display for Error<D> {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "{:?}", self)
+        }
+    }
+}
+
+pub use error::Error;
+use error::ExpectedKind;
+
+pub type Result<T, D> = std::result::Result<T, Error<D>>;
 
 pub struct Deserializer<'de, N: NestedValue<D>, D: Domain> {
     input: &'de N,
