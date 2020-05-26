@@ -251,17 +251,14 @@ impl<'de, 'a, N: NestedValue<D>, D: 'de + Domain> serde::de::Deserializer<'de>
     fn deserialize_newtype_struct<V>(self, name: &'static str, visitor: V)
                                      -> Result<V::Value, D> where V: Visitor<'de>
     {
-        if name == crate::value::value::MAGIC_VALUE {
-            let v: Box<Value<N, D>> = Box::new(self.input.clone().value_owned());
-            visitor.visit_u64(Box::into_raw(v) as u64)
-        } else if name == crate::value::value::MAGIC_NESTEDVALUE {
-            let v: Box<N> = Box::new(self.input.clone());
-            visitor.visit_u64(Box::into_raw(v) as u64)
-        } else {
-            let fs = self.check(|v| v.as_simple_record(name, Some(1)),
-                                ExpectedKind::SimpleRecord(name, Some(1)))?;
-            self.input = &fs[0];
-            visitor.visit_newtype_struct(self)
+        match super::magic::transmit_input_value(name, || self.input.copy_to_null_domain()) {
+            Some(v) => visitor.visit_u64(v),
+            None => {
+                let fs = self.check(|v| v.as_simple_record(name, Some(1)),
+                                    ExpectedKind::SimpleRecord(name, Some(1)))?;
+                self.input = &fs[0];
+                visitor.visit_newtype_struct(self)
+            }
         }
     }
 

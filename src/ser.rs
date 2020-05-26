@@ -144,22 +144,18 @@ impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::Serializer for &'a 
     fn serialize_newtype_struct<T: ?Sized>(self, name: &'static str, value: &T) ->
         Result<()> where T: Serialize
     {
-        if name == crate::value::value::MAGIC_VALUE {
-            let b = unsafe { Box::from_raw(*((value as *const T) as *const u64) as *mut &Value<N, D>) };
-            let v: &Value<N, D> = *b;
-            Encoder::new(self.write, self.placeholders).write_value(v)?;
-            Ok(())
-        } else if name == crate::value::value::MAGIC_NESTEDVALUE {
-            let b = unsafe { Box::from_raw(*((value as *const T) as *const u64) as *mut &N) };
-            let v: &N = *b;
-            Encoder::new(self.write, self.placeholders).write(v)?;
-            Ok(())
-        } else {
-            // TODO: This is apparently discouraged, and we should apparently just serialize `value`?
-            self.write.open_record(1)?;
-            self.write_symbol(name)?;
-            value.serialize(&mut *self)?;
-            Ok(self.write.close_record()?)
+        match super::value::magic::receive_output_value(name, value) {
+            Some(v) => {
+                Encoder::new(self.write, self.placeholders).write(&v.copy_via(&|_| unreachable!()))?;
+                Ok(())
+            }
+            None => {
+                // TODO: This is apparently discouraged, and we should apparently just serialize `value`?
+                self.write.open_record(1)?;
+                self.write_symbol(name)?;
+                value.serialize(&mut *self)?;
+                Ok(self.write.close_record()?)
+            }
         }
     }
 

@@ -29,7 +29,7 @@ mod dom {
             }
         }
 
-        fn as_preserves<N: NestedValue<Self>>(&self) -> Result<N, std::io::Error> {
+        fn as_preserves<N: NestedValue<D>, D: Domain>(&self) -> Result<N, std::io::Error> {
             Ok(Value::symbol(&format!("Dom::{:?}", self)).wrap())
         }
     }

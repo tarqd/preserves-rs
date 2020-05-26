@@ -19,7 +19,7 @@ pub trait Domain: Sized + Debug + Clone + Eq + Hash + Ord {
         enc.write(&self.as_preserves()?)
     }
 
-    fn as_preserves<N: NestedValue<Self>>(&self) -> Result<N, std::io::Error> {
+    fn as_preserves<N: NestedValue<D>, D: Domain>(&self) -> Result<N, std::io::Error> {
         Err(std::io::Error::new(std::io::ErrorKind::InvalidData,
                                 format!("Cannot Preserves-encode domain-specific value {:?}",
                                         self)))
@@ -54,8 +54,12 @@ pub trait NestedValue<D: Domain>: Sized + Debug + Clone + Eq + Hash + Ord {
                     self.value().copy_via(f))
     }
 
-    fn copy_via_id<M: NestedValue<D>,>(&self) -> M {
+    fn copy_via_id<M: NestedValue<D>>(&self) -> M {
         self.copy_via(&|d| Value::Domain(d.clone()))
+    }
+
+    fn copy_to_null_domain<M: NestedValue<super::NullDomain>>(&self) -> M {
+        self.copy_via(&|d| d.as_preserves::<M, super::NullDomain>().unwrap().value_owned())
     }
 }
 
@@ -533,6 +537,10 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
             Value::Domain(d) => f(d),
         }
     }
+
+    pub fn copy_to_null_domain<M: NestedValue<super::NullDomain>>(&self) -> Value<M, super::NullDomain> {
+        self.copy_via(&|d| d.as_preserves::<M, super::NullDomain>().unwrap().value_owned())
+    }
 }
 
 impl<N: NestedValue<D>, D: Domain> Index<usize> for Value<N, D> {
@@ -560,45 +568,28 @@ impl<N: NestedValue<D>, D: Domain> Index<&N> for Value<N, D> {
 //---------------------------------------------------------------------------
 // This part is a terrible hack
 
-pub static MAGIC_VALUE: &str = "$____Preserves_Value";
-pub static MAGIC_NESTEDVALUE: &str = "$____Preserves_NestedValue";
-
 impl<N: NestedValue<D>, D: Domain> serde::Serialize for Value<N, D> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
-        serializer.serialize_newtype_struct(MAGIC_VALUE, &(Box::into_raw(Box::new(self)) as u64))
-    }
-}
-
-struct CastVisitor<T>(std::marker::PhantomData<T>);
-impl<'de, T> serde::de::Visitor<'de> for CastVisitor<T> {
-    type Value = T;
-    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(formatter, "a magic encoding of an embedded value")
-    }
-    fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E> where E: serde::de::Error {
-        let b = unsafe { Box::from_raw(v as *mut T) };
-        Ok(*b)
+        super::magic::output_value(serializer, self.copy_to_null_domain().wrap())
     }
 }
 
 impl<'de, N: NestedValue<Dom>, Dom: Domain> serde::Deserialize<'de> for Value<N, Dom> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
-        deserializer.deserialize_newtype_struct(
-            MAGIC_VALUE, CastVisitor::<Value<N, Dom>>(std::marker::PhantomData))
+        Ok(super::magic::input_value_via::<'de, D, N, Dom>(deserializer)?.value_owned())
     }
 }
 
 pub fn serialize_nested_value<S, N, D: Domain>(v: &N, serializer: S) ->
     Result<S::Ok, S::Error> where S: serde::Serializer, N: NestedValue<D> + serde::Serialize
 {
-    serializer.serialize_newtype_struct(MAGIC_NESTEDVALUE, &(Box::into_raw(Box::new(v)) as u64))
+    super::magic::output_value(serializer, v.copy_to_null_domain())
 }
 
 pub fn deserialize_nested_value<'de, D, N, Dom: Domain>(deserializer: D) ->
     Result<N, D::Error> where D: serde::Deserializer<'de>, N: NestedValue<Dom> + serde::Deserialize<'de>
 {
-    deserializer.deserialize_newtype_struct(
-        MAGIC_NESTEDVALUE, CastVisitor::<N>(std::marker::PhantomData))
+    super::magic::input_value_via(deserializer)
 }
 
 //---------------------------------------------------------------------------

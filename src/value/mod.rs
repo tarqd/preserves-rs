@@ -8,6 +8,8 @@ pub mod ser;
 pub mod value;
 pub mod writer;
 
+pub mod magic;
+
 pub use codec::Codec;
 pub use de::Deserializer;
 pub use de::from_value;
