@@ -1,23 +1,18 @@
 use serde::Serialize;
 use super::value::writer::Writer;
-use super::value::{
-    Value, NestedValue, PlainValue,
-    Domain, NullDomain,
-    EncodePlaceholderMap,
-    Encoder,
-};
+use super::value::{Value, EncodePlaceholderMap, Encoder};
 
 pub use super::error::Error;
 type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug)]
-pub struct Serializer<'a, W: Writer, N: NestedValue<D>, D: Domain> {
+pub struct Serializer<'a, W: Writer> {
     pub write: &'a mut W,
-    placeholders: Option<&'a EncodePlaceholderMap<N, D>>,
+    placeholders: Option<&'a EncodePlaceholderMap>,
 }
 
-impl<'a, W: Writer, N: NestedValue<D>, D: Domain> Serializer<'a, W, N, D> {
-    pub fn new(write: &'a mut W, placeholders: Option<&'a EncodePlaceholderMap<N, D>>) -> Self {
+impl<'a, W: Writer> Serializer<'a, W> {
+    pub fn new(write: &'a mut W, placeholders: Option<&'a EncodePlaceholderMap>) -> Self {
         Serializer { write, placeholders }
     }
 
@@ -30,21 +25,21 @@ impl<'a, W: Writer, N: NestedValue<D>, D: Domain> Serializer<'a, W, N, D> {
 }
 
 #[derive(Debug)]
-pub struct SerializeCompound<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> {
-    ser: &'a mut Serializer<'b, W, N, D>,
+pub struct SerializeCompound<'a, 'b, W: Writer> {
+    ser: &'a mut Serializer<'b, W>,
     count: Option<usize>,
 }
 
-impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::Serializer for &'a mut Serializer<'b, W, N, D> {
+impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
     type Ok = ();
     type Error = Error;
-    type SerializeSeq = SerializeCompound<'a, 'b, W, N, D>;
-    type SerializeTuple = SerializeCompound<'a, 'b, W, N, D>;
-    type SerializeTupleStruct = SerializeCompound<'a, 'b, W, N, D>;
-    type SerializeTupleVariant = SerializeCompound<'a, 'b, W, N, D>;
-    type SerializeMap = SerializeCompound<'a, 'b, W, N, D>;
-    type SerializeStruct = SerializeCompound<'a, 'b, W, N, D>;
-    type SerializeStructVariant = SerializeCompound<'a, 'b, W, N, D>;
+    type SerializeSeq = SerializeCompound<'a, 'b, W>;
+    type SerializeTuple = SerializeCompound<'a, 'b, W>;
+    type SerializeTupleStruct = SerializeCompound<'a, 'b, W>;
+    type SerializeTupleVariant = SerializeCompound<'a, 'b, W>;
+    type SerializeMap = SerializeCompound<'a, 'b, W>;
+    type SerializeStruct = SerializeCompound<'a, 'b, W>;
+    type SerializeStructVariant = SerializeCompound<'a, 'b, W>;
 
     fn serialize_bool(self, v: bool) -> Result<()> {
         Ok(self.write.write_bool(v)?)
@@ -146,7 +141,7 @@ impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::Serializer for &'a 
     {
         match super::value::magic::receive_output_value(name, value) {
             Some(v) => {
-                Encoder::new(self.write, self.placeholders).write(&v.copy_via(&|_| unreachable!()))?;
+                Encoder::new(self.write, self.placeholders).write(&v)?;
                 Ok(())
             }
             None => {
@@ -233,7 +228,7 @@ impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::Serializer for &'a 
     }
 }
 
-impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::ser::SerializeMap for SerializeCompound<'a, 'b, W, N, D> {
+impl<'a, 'b, W: Writer> serde::ser::SerializeMap for SerializeCompound<'a, 'b, W> {
     type Ok = ();
     type Error = Error;
 
@@ -253,7 +248,7 @@ impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::ser::SerializeMap f
     }
 }
 
-impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::ser::SerializeStruct for SerializeCompound<'a, 'b, W, N, D> {
+impl<'a, 'b, W: Writer> serde::ser::SerializeStruct for SerializeCompound<'a, 'b, W> {
     type Ok = ();
     type Error = Error;
 
@@ -271,7 +266,7 @@ impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::ser::SerializeStruc
     }
 }
 
-impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::ser::SerializeStructVariant for SerializeCompound<'a, 'b, W, N, D> {
+impl<'a, 'b, W: Writer> serde::ser::SerializeStructVariant for SerializeCompound<'a, 'b, W> {
     type Ok = ();
     type Error = Error;
 
@@ -289,7 +284,7 @@ impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::ser::SerializeStruc
     }
 }
 
-impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::ser::SerializeTuple for SerializeCompound<'a, 'b, W, N, D> {
+impl<'a, 'b, W: Writer> serde::ser::SerializeTuple for SerializeCompound<'a, 'b, W> {
     type Ok = ();
     type Error = Error;
 
@@ -305,7 +300,7 @@ impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::ser::SerializeTuple
     }
 }
 
-impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::ser::SerializeTupleStruct for SerializeCompound<'a, 'b, W, N, D> {
+impl<'a, 'b, W: Writer> serde::ser::SerializeTupleStruct for SerializeCompound<'a, 'b, W> {
     type Ok = ();
     type Error = Error;
 
@@ -321,7 +316,7 @@ impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::ser::SerializeTuple
     }
 }
 
-impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::ser::SerializeTupleVariant for SerializeCompound<'a, 'b, W, N, D> {
+impl<'a, 'b, W: Writer> serde::ser::SerializeTupleVariant for SerializeCompound<'a, 'b, W> {
     type Ok = ();
     type Error = Error;
 
@@ -337,7 +332,7 @@ impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::ser::SerializeTuple
     }
 }
 
-impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::ser::SerializeSeq for SerializeCompound<'a, 'b, W, N, D> {
+impl<'a, 'b, W: Writer> serde::ser::SerializeSeq for SerializeCompound<'a, 'b, W> {
     type Ok = ();
     type Error = Error;
 
@@ -354,6 +349,6 @@ impl<'a, 'b, W: Writer, N: NestedValue<D>, D: Domain> serde::ser::SerializeSeq f
 }
 
 pub fn to_writer<W: Writer, T: Serialize>(write: &mut W, value: &T) -> Result<()> {
-    let mut ser: Serializer<'_, W, PlainValue<NullDomain>, NullDomain> = Serializer::new(write, None);
+    let mut ser: Serializer<'_, W> = Serializer::new(write, None);
     value.serialize(&mut ser)
 }

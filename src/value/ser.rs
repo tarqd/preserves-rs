@@ -1,6 +1,5 @@
-use crate::value::{Value, NestedValue, Map, Domain};
+use crate::value::{Value, Map, IOValue};
 use serde::Serialize;
-use std::marker::PhantomData;
 
 #[derive(Debug)]
 pub enum Error {}
@@ -18,37 +17,32 @@ impl std::fmt::Display for Error {
 
 type Result<T> = std::result::Result<T, Error>;
 
-pub struct Serializer<N: NestedValue<D>, D: Domain> {
-    phantom: PhantomData<(N, D)>,
+pub struct Serializer;
+
+pub struct SerializeDictionary {
+    next_key: Option<IOValue>,
+    items: Map<IOValue, IOValue>,
 }
 
-pub struct SerializeDictionary<N: NestedValue<D>, D: Domain> {
-    next_key: Option<N>,
-    items: Map<N,N>,
-    phantom: PhantomData<D>,
-}
-
-pub struct SerializeRecord<N: NestedValue<D>, D: Domain> {
+pub struct SerializeRecord {
     name: &'static str,
-    vec: Vec<N>,
-    phantom: PhantomData<D>,
+    vec: Vec<IOValue>,
 }
 
-pub struct SerializeSequence<N: NestedValue<D>, D: Domain> {
-    vec: Vec<N>,
-    phantom: PhantomData<D>,
+pub struct SerializeSequence {
+    vec: Vec<IOValue>,
 }
 
-impl<N: NestedValue<D>, D: Domain> serde::Serializer for Serializer<N, D> {
-    type Ok = N;
+impl serde::Serializer for Serializer {
+    type Ok = IOValue;
     type Error = Error;
-    type SerializeSeq = SerializeSequence<N, D>;
-    type SerializeTuple = SerializeRecord<N, D>;
-    type SerializeTupleStruct = SerializeRecord<N, D>;
-    type SerializeTupleVariant = SerializeRecord<N, D>;
-    type SerializeMap = SerializeDictionary<N, D>;
-    type SerializeStruct = SerializeRecord<N, D>;
-    type SerializeStructVariant = SerializeRecord<N, D>;
+    type SerializeSeq = SerializeSequence;
+    type SerializeTuple = SerializeRecord;
+    type SerializeTupleStruct = SerializeRecord;
+    type SerializeTupleVariant = SerializeRecord;
+    type SerializeMap = SerializeDictionary;
+    type SerializeStruct = SerializeRecord;
+    type SerializeStructVariant = SerializeRecord;
 
     fn serialize_bool(self, v: bool) -> Result<Self::Ok> {
         Ok(Value::from(v).wrap())
@@ -135,7 +129,7 @@ impl<N: NestedValue<D>, D: Domain> serde::Serializer for Serializer<N, D> {
         Result<Self::Ok> where T: Serialize
     {
         match super::magic::receive_output_value(name, value) {
-            Some(v) => Ok(v.copy_via(&|_| unreachable!())),
+            Some(v) => Ok(v),
             None => {
                 // TODO: This is apparently discouraged, and we should apparently just serialize `value`?
                 Ok(Value::simple_record(name, vec![to_value(value)]).wrap())
@@ -155,17 +149,17 @@ impl<N: NestedValue<D>, D: Domain> serde::Serializer for Serializer<N, D> {
 
     fn serialize_seq(self, count: Option<usize>) -> Result<Self::SerializeSeq> {
         let vec = match count { Some(n) => Vec::with_capacity(n), None => Vec::new() };
-        Ok(SerializeSequence{ vec, phantom: PhantomData })
+        Ok(SerializeSequence { vec })
     }
 
     fn serialize_tuple(self, count: usize) -> Result<Self::SerializeTuple> {
-        Ok(SerializeRecord{ name: "tuple", vec: Vec::with_capacity(count), phantom: PhantomData })
+        Ok(SerializeRecord { name: "tuple", vec: Vec::with_capacity(count) })
     }
 
     fn serialize_tuple_struct(self, name: &'static str, count: usize) ->
         Result<Self::SerializeTupleStruct>
     {
-        Ok(SerializeRecord{ name, vec: Vec::with_capacity(count), phantom: PhantomData })
+        Ok(SerializeRecord { name, vec: Vec::with_capacity(count) })
     }
 
     fn serialize_tuple_variant(self,
@@ -175,15 +169,15 @@ impl<N: NestedValue<D>, D: Domain> serde::Serializer for Serializer<N, D> {
                                count: usize) ->
         Result<Self::SerializeTupleVariant>
     {
-        Ok(SerializeRecord{ name: variant_name, vec: Vec::with_capacity(count), phantom: PhantomData })
+        Ok(SerializeRecord { name: variant_name, vec: Vec::with_capacity(count) })
     }
 
     fn serialize_map(self, _count: Option<usize>) -> Result<Self::SerializeMap> {
-        Ok(SerializeDictionary{ next_key: None, items: Map::new(), phantom: PhantomData })
+        Ok(SerializeDictionary { next_key: None, items: Map::new() })
     }
 
     fn serialize_struct(self, name: &'static str, count: usize) -> Result<Self::SerializeStruct> {
-        Ok(SerializeRecord{ name, vec: Vec::with_capacity(count), phantom: PhantomData })
+        Ok(SerializeRecord { name, vec: Vec::with_capacity(count) })
     }
 
     fn serialize_struct_variant(self,
@@ -193,12 +187,12 @@ impl<N: NestedValue<D>, D: Domain> serde::Serializer for Serializer<N, D> {
                                 count: usize) ->
         Result<Self::SerializeStructVariant>
     {
-        Ok(SerializeRecord{ name: variant_name, vec: Vec::with_capacity(count), phantom: PhantomData })
+        Ok(SerializeRecord { name: variant_name, vec: Vec::with_capacity(count) })
     }
 }
 
-impl<N: NestedValue<D>, D: Domain> serde::ser::SerializeMap for SerializeDictionary<N, D> {
-    type Ok = N;
+impl serde::ser::SerializeMap for SerializeDictionary {
+    type Ok = IOValue;
     type Error = Error;
 
     fn serialize_key<T: ?Sized>(&mut self, key: &T) -> Result<()> where T: Serialize {
@@ -217,19 +211,19 @@ impl<N: NestedValue<D>, D: Domain> serde::ser::SerializeMap for SerializeDiction
     }
 }
 
-impl<N: NestedValue<D>, D: Domain> SerializeRecord<N, D> {
-    fn push(&mut self, value: N) -> Result<()> {
+impl SerializeRecord {
+    fn push(&mut self, value: IOValue) -> Result<()> {
         self.vec.push(value);
         Ok(())
     }
 
-    fn finish(self) -> Result<N> {
+    fn finish(self) -> Result<IOValue> {
         Ok(Value::simple_record(self.name, self.vec).wrap())
     }
 }
 
-impl<N: NestedValue<D>, D: Domain> serde::ser::SerializeStruct for SerializeRecord<N, D> {
-    type Ok = N;
+impl serde::ser::SerializeStruct for SerializeRecord {
+    type Ok = IOValue;
     type Error = Error;
 
     fn serialize_field<T: ?Sized>(&mut self, _name: &'static str, value: &T) -> Result<()>
@@ -243,8 +237,8 @@ impl<N: NestedValue<D>, D: Domain> serde::ser::SerializeStruct for SerializeReco
     }
 }
 
-impl<N: NestedValue<D>, D: Domain> serde::ser::SerializeStructVariant for SerializeRecord<N, D> {
-    type Ok = N;
+impl serde::ser::SerializeStructVariant for SerializeRecord {
+    type Ok = IOValue;
     type Error = Error;
 
     fn serialize_field<T: ?Sized>(&mut self, _name: &'static str, value: &T) -> Result<()>
@@ -258,8 +252,8 @@ impl<N: NestedValue<D>, D: Domain> serde::ser::SerializeStructVariant for Serial
     }
 }
 
-impl<N: NestedValue<D>, D: Domain> serde::ser::SerializeTuple for SerializeRecord<N, D> {
-    type Ok = N;
+impl serde::ser::SerializeTuple for SerializeRecord {
+    type Ok = IOValue;
     type Error = Error;
 
     fn serialize_element<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
@@ -271,8 +265,8 @@ impl<N: NestedValue<D>, D: Domain> serde::ser::SerializeTuple for SerializeRecor
     }
 }
 
-impl<N: NestedValue<D>, D: Domain> serde::ser::SerializeTupleStruct for SerializeRecord<N, D> {
-    type Ok = N;
+impl serde::ser::SerializeTupleStruct for SerializeRecord {
+    type Ok = IOValue;
     type Error = Error;
 
     fn serialize_field<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
@@ -284,8 +278,8 @@ impl<N: NestedValue<D>, D: Domain> serde::ser::SerializeTupleStruct for Serializ
     }
 }
 
-impl<N: NestedValue<D>, D: Domain> serde::ser::SerializeTupleVariant for SerializeRecord<N, D> {
-    type Ok = N;
+impl serde::ser::SerializeTupleVariant for SerializeRecord {
+    type Ok = IOValue;
     type Error = Error;
 
     fn serialize_field<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
@@ -297,8 +291,8 @@ impl<N: NestedValue<D>, D: Domain> serde::ser::SerializeTupleVariant for Seriali
     }
 }
 
-impl<N: NestedValue<D>, D: Domain> serde::ser::SerializeSeq for SerializeSequence<N, D> {
-    type Ok = N;
+impl serde::ser::SerializeSeq for SerializeSequence {
+    type Ok = IOValue;
     type Error = Error;
 
     fn serialize_element<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
@@ -311,6 +305,6 @@ impl<N: NestedValue<D>, D: Domain> serde::ser::SerializeSeq for SerializeSequenc
     }
 }
 
-pub fn to_value<T, N, D: Domain>(value: T) -> N where T: Serialize, N: NestedValue<D> {
-    value.serialize(Serializer{ phantom: PhantomData }).unwrap()
+pub fn to_value<T>(value: T) -> IOValue where T: Serialize {
+    value.serialize(Serializer).unwrap()
 }

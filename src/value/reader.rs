@@ -3,7 +3,7 @@ use std::convert::TryFrom;
 use std::convert::TryInto;
 use std::io::{Read, Error};
 use super::constants::{Op, InvalidOp, AtomMinor, CompoundMinor};
-use super::value::{Value, Domain, NestedValue, Map, Set};
+use super::value::{Value, NestedValue, IOValue, UnwrappedIOValue, Map, Set};
 
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -14,22 +14,22 @@ enum PeekState {
     Full(u8),
 }
 
-pub type DecodePlaceholderMap<N, D> = Map<usize, Value<N, D>>;
+pub type DecodePlaceholderMap = Map<usize, UnwrappedIOValue>;
 
 pub trait Reader {
-    fn next<N: NestedValue<Dom>, Dom: Domain>(
+    fn next(
         &mut self,
-        placeholders: Option<&DecodePlaceholderMap<N, Dom>>,
+        placeholders: Option<&DecodePlaceholderMap>,
         read_annotations: bool,
-    ) -> Result<N>;
+    ) -> Result<IOValue>;
 }
 
 impl<'re, R: Reader> Reader for &'re mut R {
-    fn next<N: NestedValue<Dom>, Dom: Domain>(
+    fn next(
         &mut self,
-        placeholders: Option<&DecodePlaceholderMap<N, Dom>>,
+        placeholders: Option<&DecodePlaceholderMap>,
         read_annotations: bool,
-    ) -> Result<N> {
+    ) -> Result<IOValue> {
         (*self).next(placeholders, read_annotations)
     }
 }
@@ -39,21 +39,20 @@ pub struct BinaryReader<'a, R: Read> {
     buf: PeekState,
 }
 
-struct ConfiguredBinaryReader<'de, 'pl, 'a, R: Read, N: NestedValue<Dom>, Dom: Domain> {
+struct ConfiguredBinaryReader<'de, 'pl, 'a, R: Read> {
     reader: &'de mut BinaryReader<'a, R>,
-    placeholders: Option<&'pl DecodePlaceholderMap<N, Dom>>,
+    placeholders: Option<&'pl DecodePlaceholderMap>,
     read_annotations: bool,
 }
 
-struct CountedStream<'de, 'pl, 'a, R: Read, N: NestedValue<Dom>, Dom: Domain> {
-    reader: ConfiguredBinaryReader<'de, 'pl, 'a, R, N, Dom>,
+struct CountedStream<'de, 'pl, 'a, R: Read> {
+    reader: ConfiguredBinaryReader<'de, 'pl, 'a, R>,
     count: usize,
 }
 
-impl<'de, 'pl, 'a, R: Read, N: NestedValue<Dom>, Dom: Domain> Iterator
-    for CountedStream<'de, 'pl, 'a, R, N, Dom>
+impl<'de, 'pl, 'a, R: Read> Iterator for CountedStream<'de, 'pl, 'a, R>
 {
-    type Item = Result<N>;
+    type Item = Result<IOValue>;
     fn next(&mut self) -> Option<Self::Item> {
         if self.count == 0 { return None }
         self.count -= 1;
@@ -61,14 +60,13 @@ impl<'de, 'pl, 'a, R: Read, N: NestedValue<Dom>, Dom: Domain> Iterator
     }
 }
 
-struct DelimitedStream<'de, 'pl, 'a, R: Read, N: NestedValue<Dom>, Dom: Domain> {
-    reader: ConfiguredBinaryReader<'de, 'pl, 'a, R, N, Dom>,
+struct DelimitedStream<'de, 'pl, 'a, R: Read> {
+    reader: ConfiguredBinaryReader<'de, 'pl, 'a, R>,
 }
 
-impl<'de, 'pl, 'a, R: Read, N: NestedValue<Dom>, Dom: Domain> Iterator
-    for DelimitedStream<'de, 'pl, 'a, R, N, Dom>
+impl<'de, 'pl, 'a, R: Read> Iterator for DelimitedStream<'de, 'pl, 'a, R>
 {
-    type Item = Result<N>;
+    type Item = Result<IOValue>;
     fn next(&mut self) -> Option<Self::Item> {
         match self.reader.reader.peekend() {
             Err(e) => Some(Err(e)),
@@ -90,7 +88,7 @@ pub fn decodestr(bs: &[u8]) -> Result<&str> {
     std::str::from_utf8(bs).map_err(|_| err("Invalid UTF-8"))
 }
 
-pub fn decodebinary<N: NestedValue<Dom>, Dom: Domain>(minor: AtomMinor, bs: Vec<u8>) -> Result<N> {
+pub fn decodebinary(minor: AtomMinor, bs: Vec<u8>) -> Result<IOValue> {
     match minor {
         AtomMinor::SignedInteger => Ok(Value::from(decodeint(&bs)).wrap()),
         AtomMinor::String => Ok(Value::from(decodestr(&bs)?).wrap()),
@@ -99,12 +97,8 @@ pub fn decodebinary<N: NestedValue<Dom>, Dom: Domain>(minor: AtomMinor, bs: Vec<
     }
 }
 
-
-pub fn decodecompound<N: NestedValue<Dom>, Dom: Domain, I: Iterator<Item = Result<N>>>(
-    minor: CompoundMinor,
-    mut iter: I,
-) ->
-    Result<N>
+pub fn decodecompound<I: Iterator<Item = Result<IOValue>>>(minor: CompoundMinor, mut iter: I) ->
+    Result<IOValue>
 {
     match minor {
         CompoundMinor::Record =>
@@ -112,11 +106,11 @@ pub fn decodecompound<N: NestedValue<Dom>, Dom: Domain, I: Iterator<Item = Resul
                 None => Err(err("Too few elements in encoded record")),
                 Some(labelres) => {
                     let label = labelres?;
-                    Ok(Value::record(label, iter.collect::<Result<Vec<N>>>()?).wrap())
+                    Ok(Value::record(label, iter.collect::<Result<Vec<IOValue>>>()?).wrap())
                 }
             }
         CompoundMinor::Sequence => {
-            Ok(Value::Sequence(iter.collect::<Result<Vec<N>>>()?).wrap())
+            Ok(Value::Sequence(iter.collect::<Result<Vec<IOValue>>>()?).wrap())
         }
         CompoundMinor::Set => {
             let mut s = Set::new();
@@ -244,12 +238,12 @@ impl<'a, R: Read> BinaryReader<'a, R> {
 }
 
 impl<'re, 'a, R: Read> Reader for BinaryReader<'a, R> {
-    fn next<N: NestedValue<Dom>, Dom: Domain>(
+    fn next(
         &mut self,
-        placeholders: Option<&DecodePlaceholderMap<N, Dom>>,
+        placeholders: Option<&DecodePlaceholderMap>,
         read_annotations: bool
     ) ->
-        Result<N>
+        Result<IOValue>
     {
         loop {
             return match decodeop(self.read()?)? {
@@ -274,7 +268,7 @@ impl<'re, 'a, R: Read> Reader for BinaryReader<'a, R> {
                         }
                         let v = self.next(placeholders, read_annotations)?;
                         assert!(v.annotations().is_empty());
-                        Ok(N::wrap_ann(annotations, v.value_owned()))
+                        Ok(IOValue::wrap_ann(annotations, v.value_owned()))
                     } else {
                         let _ = self.next(placeholders, read_annotations)?;
                         continue;

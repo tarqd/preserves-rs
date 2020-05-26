@@ -1,15 +1,8 @@
-use super::{
-    NullDomain,
-    value::{
-        ArcValue,
-        NestedValue,
-        Domain,
-    },
+use super::value::{
+    IOValue,
 };
 
 pub static MAGIC: &str = "$____Preserves_Serde_Magic";
-
-pub type IOValue = ArcValue<NullDomain>;
 
 struct IOValueVisitor;
 impl<'de> serde::de::Visitor<'de> for IOValueVisitor {
@@ -33,12 +26,6 @@ pub fn input_value<'de, D: serde::Deserializer<'de>>(deserializer: D) ->
     Result<IOValue, D::Error>
 {
     deserializer.deserialize_newtype_struct(MAGIC, IOValueVisitor)
-}
-
-pub fn input_value_via<'de, D: serde::Deserializer<'de>, N: NestedValue<Dom>, Dom: Domain>(deserializer: D) ->
-    Result<N, D::Error>
-{
-    Ok(input_value(deserializer)?.copy_via(&|_| unreachable!()))
 }
 
 //---------------------------------------------------------------------------

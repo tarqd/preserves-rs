@@ -4,18 +4,16 @@ use super::{
     encoder::{Encoder, EncodePlaceholderMap},
     invert_map,
     reader::{BinaryReader, is_eof_error},
-    value::{
-        NestedValue, Domain,
-    },
+    value::IOValue,
 };
 
-pub struct Codec<N: NestedValue<D>, D: Domain> {
-    pub decode_placeholders: Option<DecodePlaceholderMap<N, D>>,
-    pub encode_placeholders: Option<EncodePlaceholderMap<N, D>>,
+pub struct Codec {
+    pub decode_placeholders: Option<DecodePlaceholderMap>,
+    pub encode_placeholders: Option<EncodePlaceholderMap>,
 }
 
-impl<N: NestedValue<D>, D: Domain> Codec<N, D> {
-    pub fn new(decode_placeholders: DecodePlaceholderMap<N, D>) -> Self {
+impl Codec {
+    pub fn new(decode_placeholders: DecodePlaceholderMap) -> Self {
         let encode_placeholders = Some(invert_map(&decode_placeholders));
         Codec { decode_placeholders: Some(decode_placeholders), encode_placeholders }
     }
@@ -24,17 +22,18 @@ impl<N: NestedValue<D>, D: Domain> Codec<N, D> {
         Codec { decode_placeholders: None, encode_placeholders: None }
     }
 
-    pub fn decoder<'a, 'r, R: Read>(&'a self, read: &'r mut R) -> Decoder<'a, BinaryReader<'r, R>, N, D> {
+    pub fn decoder<'a, 'r, R: Read>(&'a self, read: &'r mut R) -> Decoder<'a, BinaryReader<'r, R>> {
         Decoder::new(BinaryReader::new(read), self.decode_placeholders.as_ref())
     }
 
-    pub fn encoder<'a, 'w, W: Write>(&'a self, write: &'w mut W) -> Encoder<'w, 'a, W, N, D> {
+    pub fn encoder<'a, 'w, W: Write>(&'a self, write: &'w mut W) -> Encoder<'w, 'a, W> {
         Encoder::new(write, self.encode_placeholders.as_ref())
     }
 
-    pub fn decode_all<'r, R: Read>(&self, read: &'r mut R) -> decoder::Result<Vec<N>> {
+    pub fn decode_all<'r, R: Read>(&self, read: &'r mut R) -> decoder::Result<Vec<IOValue>> {
         let mut r = BinaryReader::new(read);
-        let vs: Vec<N> = Decoder::new(&mut r, self.decode_placeholders.as_ref()).collect::<decoder::Result<Vec<N>>>()?;
+        let vs: Vec<IOValue> = Decoder::new(&mut r, self.decode_placeholders.as_ref())
+            .collect::<decoder::Result<Vec<IOValue>>>()?;
         match r.peek() {
             Err(e) if is_eof_error(&e) => Ok(vs),
             Err(e) => Err(e),
@@ -42,7 +41,7 @@ impl<N: NestedValue<D>, D: Domain> Codec<N, D> {
         }
     }
 
-    pub fn encode_bytes(&self, v: &N) -> std::io::Result<Vec<u8>> {
+    pub fn encode_bytes(&self, v: &IOValue) -> std::io::Result<Vec<u8>> {
         let mut buf: Vec<u8> = Vec::new();
         self.encoder(&mut buf).write(v)?;
         Ok(buf)

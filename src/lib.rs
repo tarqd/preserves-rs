@@ -6,7 +6,9 @@ pub mod value;
 
 #[cfg(test)]
 mod dom {
-    use super::value::{Value, PlainValue, NestedValue, Domain, Encoder, Codec, writer::Writer};
+    use super::value::{
+        Value, IOValue, NestedValue, PlainValue, Domain, Codec,
+    };
 
     #[derive(Debug, Hash, Clone, Ord, PartialEq, Eq, PartialOrd)]
     pub enum Dom {
@@ -15,22 +17,12 @@ mod dom {
     }
 
     impl Domain for Dom {
-        fn encode<'a, 'b, W: Writer, N: NestedValue<Self>>(
-            &self, enc: &mut Encoder<'a, 'b, W, N, Self>) ->
-            super::value::encoder::Result
-        {
-            match self {
-                Dom::One => {
-                    enc.write.stream_bytes()?;
-                    enc.write.write_bytes(&[255, 255, 255, 255])?;
-                    enc.write.close_stream()
-                }
-                Dom::Two => enc.write(&self.as_preserves()?)
-            }
-        }
-
-        fn as_preserves<N: NestedValue<D>, D: Domain>(&self) -> Result<N, std::io::Error> {
-            Ok(Value::symbol(&format!("Dom::{:?}", self)).wrap())
+        fn as_preserves(&self) -> Result<IOValue, std::io::Error> {
+            Ok(match self {
+                // TODO: How to nicely expose streaming values?
+                Dom::One => Value::ByteString(vec![255, 255, 255, 255]).wrap(),
+                Dom::Two => Value::symbol(&format!("Dom::{:?}", self)).wrap(),
+            })
         }
     }
 
@@ -39,8 +31,8 @@ mod dom {
                                                 Value::Domain(Dom::One).wrap(),
                                                 Value::from(2).wrap()])
             .wrap();
-        assert_eq!(Codec::without_placeholders().encode_bytes(&v).unwrap(),
-                   [147, 49, 38, 100, 255, 255, 255, 255, 4, 50]);
+        assert_eq!(Codec::without_placeholders().encode_bytes(&v.to_io_value()).unwrap(),
+                   [147, 49, 100, 255, 255, 255, 255, 50]);
     }
 
     #[test] fn test_two() {
@@ -48,7 +40,7 @@ mod dom {
                                                 Value::Domain(Dom::Two).wrap(),
                                                 Value::from(2).wrap()])
             .wrap();
-        assert_eq!(Codec::without_placeholders().encode_bytes(&v).unwrap(),
+        assert_eq!(Codec::without_placeholders().encode_bytes(&v.to_io_value()).unwrap(),
                    [147, 49, 120, 68, 111, 109, 58, 58, 84, 119, 111, 50]);
     }
 }
@@ -236,13 +228,12 @@ mod value_tests {
 #[cfg(test)]
 mod decoder_tests {
     use crate::value::{Decoder, BinaryReader};
-    use crate::value::{Value, PlainValue, NestedValue};
-    use super::dom::Dom;
+    use crate::value::{Value, NestedValue};
 
     #[test] fn skip_annotations_noskip() {
         let mut buf = &b"\x0521"[..];
         let r = BinaryReader::new(&mut buf);
-        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(r, None);
+        let mut d = Decoder::new(r, None);
         let v = d.next_or_err().unwrap();
         assert_eq!(v.annotations().len(), 1);
         assert_eq!(v.annotations()[0], Value::from(2).wrap());
@@ -252,7 +243,7 @@ mod decoder_tests {
     #[test] fn skip_annotations_skip() {
         let mut buf = &b"\x0521"[..];
         let r = BinaryReader::new(&mut buf);
-        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(r, None);
+        let mut d = Decoder::new(r, None);
         d.set_read_annotations(false);
         let v = d.next_or_err().unwrap();
         assert_eq!(v.annotations().len(), 0);
@@ -263,7 +254,7 @@ mod decoder_tests {
         let mut buf = &b"\x81tPing\x81tPong"[..];
         assert_eq!(buf.len(), 12);
         let r = BinaryReader::new(&mut buf);
-        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(r, None);
+        let mut d = Decoder::new(r, None);
         assert_eq!(d.next_or_err().unwrap().value(), &Value::simple_record("Ping", vec![]));
         assert_eq!(d.next_or_err().unwrap().value(), &Value::simple_record("Pong", vec![]));
         assert_eq!(buf.len(), 0);
@@ -273,11 +264,11 @@ mod decoder_tests {
         let mut buf = &b"\x81tPing\x81tPong"[..];
         assert_eq!(buf.len(), 12);
         let mut r = BinaryReader::new(&mut buf);
-        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut r, None);
+        let mut d = Decoder::new(&mut r, None);
         assert_eq!(d.next_or_err().unwrap().value(), &Value::simple_record("Ping", vec![]));
         assert_eq!(buf.len(), 6);
         let mut r = BinaryReader::new(&mut buf);
-        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(&mut r, None);
+        let mut d = Decoder::new(&mut r, None);
         assert_eq!(d.next_or_err().unwrap().value(), &Value::simple_record("Pong", vec![]));
         assert_eq!(buf.len(), 0);
     }
@@ -288,14 +279,13 @@ mod samples_tests {
     use crate::symbol::Symbol;
     use crate::value::{Codec, Decoder, BinaryReader};
     use crate::value::reader::is_syntax_error;
-    use crate::value::{Value, PlainValue, Map};
+    use crate::value::{Value, IOValue, Map};
     use crate::value::DecodePlaceholderMap;
     use crate::value::to_value;
     use crate::value::from_value;
-    use super::dom::Dom;
 
     #[derive(Debug, serde::Serialize, serde::Deserialize)]
-    struct ExpectedPlaceholderMapping(DecodePlaceholderMap<PlainValue<Dom>, Dom>);
+    struct ExpectedPlaceholderMapping(DecodePlaceholderMap);
 
     #[derive(Debug, serde::Serialize, serde::Deserialize)]
     struct TestCases {
@@ -305,10 +295,10 @@ mod samples_tests {
 
     #[derive(Debug, serde::Serialize, serde::Deserialize)]
     enum TestCase {
-        Test(#[serde(with = "serde_bytes")] Vec<u8>, PlainValue<Dom>),
-        NondeterministicTest(#[serde(with = "serde_bytes")] Vec<u8>, PlainValue<Dom>),
-        StreamingTest(#[serde(with = "serde_bytes")] Vec<u8>, PlainValue<Dom>),
-        DecodeTest(#[serde(with = "serde_bytes")] Vec<u8>, PlainValue<Dom>),
+        Test(#[serde(with = "serde_bytes")] Vec<u8>, IOValue),
+        NondeterministicTest(#[serde(with = "serde_bytes")] Vec<u8>, IOValue),
+        StreamingTest(#[serde(with = "serde_bytes")] Vec<u8>, IOValue),
+        DecodeTest(#[serde(with = "serde_bytes")] Vec<u8>, IOValue),
         ParseError(String),
         ParseShort(String),
         DecodeError(#[serde(with = "serde_bytes")] Vec<u8>),
@@ -318,7 +308,7 @@ mod samples_tests {
     #[test] fn run() -> std::io::Result<()> {
         let mut fh = std::fs::File::open("../../tests/samples.bin").unwrap();
         let r = BinaryReader::new(&mut fh);
-        let mut d = Decoder::<_, PlainValue<Dom>, Dom>::new(r, None);
+        let mut d = Decoder::new(r, None);
         let tests: TestCases = from_value(&d.next_or_err().unwrap()).unwrap();
         // println!("{:#?}", tests);
 
@@ -380,7 +370,7 @@ mod samples_tests {
                                #[serde(with = "serde_bytes")] &'a [u8],
                                #[serde(with = "serde_bytes")] Vec<u8>,
                                i16,
-                               PlainValue<Dom>);
+                               IOValue);
         let v = SimpleValue("hello".to_string(),
                             "sym1".to_string(),
                             Symbol("sym2".to_string()),
@@ -392,7 +382,7 @@ mod samples_tests {
                             12345,
                             Value::from("hi").wrap());
         println!("== v: {:#?}", v);
-        let w: PlainValue<Dom> = to_value(&v);
+        let w: IOValue = to_value(&v);
         println!("== w: {:#?}", w);
         let x = from_value(&w).unwrap();
         println!("== x: {:#?}", &x);

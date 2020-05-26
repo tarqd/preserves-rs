@@ -1,25 +1,18 @@
-use std::hash::{Hash,Hasher};
+use num::bigint::BigInt;
+use num::traits::cast::ToPrimitive;
 use std::cmp::{Ordering};
 use std::fmt::Debug;
-use num::bigint::BigInt;
-use std::vec::Vec;
-use std::string::String;
+use std::hash::{Hash,Hasher};
 use std::ops::Index;
 use std::ops::IndexMut;
-use num::traits::cast::ToPrimitive;
+use std::string::String;
+use std::vec::Vec;
 
 pub use std::collections::BTreeSet as Set;
 pub use std::collections::BTreeMap as Map;
 
 pub trait Domain: Sized + Debug + Clone + Eq + Hash + Ord {
-    fn encode<'a, 'b, W: super::writer::Writer, N: NestedValue<Self>>(
-        &self, enc: &mut super::encoder::Encoder<'a, 'b, W, N, Self>) ->
-        super::encoder::Result
-    {
-        enc.write(&self.as_preserves()?)
-    }
-
-    fn as_preserves<N: NestedValue<D>, D: Domain>(&self) -> Result<N, std::io::Error> {
+    fn as_preserves(&self) -> Result<IOValue, std::io::Error> {
         Err(std::io::Error::new(std::io::ErrorKind::InvalidData,
                                 format!("Cannot Preserves-encode domain-specific value {:?}",
                                         self)))
@@ -58,8 +51,12 @@ pub trait NestedValue<D: Domain>: Sized + Debug + Clone + Eq + Hash + Ord {
         self.copy_via(&|d| Value::Domain(d.clone()))
     }
 
-    fn copy_to_null_domain<M: NestedValue<super::NullDomain>>(&self) -> M {
-        self.copy_via(&|d| d.as_preserves::<M, super::NullDomain>().unwrap().value_owned())
+    fn to_io_value(&self) -> IOValue {
+        self.copy_via(&|d| d.as_preserves().unwrap().value().clone())
+    }
+
+    fn from_io_value(v: &IOValue) -> Self {
+        v.copy_via(&|_| unreachable!())
     }
 }
 
@@ -537,10 +534,6 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
             Value::Domain(d) => f(d),
         }
     }
-
-    pub fn copy_to_null_domain<M: NestedValue<super::NullDomain>>(&self) -> Value<M, super::NullDomain> {
-        self.copy_via(&|d| d.as_preserves::<M, super::NullDomain>().unwrap().value_owned())
-    }
 }
 
 impl<N: NestedValue<D>, D: Domain> Index<usize> for Value<N, D> {
@@ -568,28 +561,28 @@ impl<N: NestedValue<D>, D: Domain> Index<&N> for Value<N, D> {
 //---------------------------------------------------------------------------
 // This part is a terrible hack
 
-impl<N: NestedValue<D>, D: Domain> serde::Serialize for Value<N, D> {
+impl serde::Serialize for UnwrappedIOValue {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
-        super::magic::output_value(serializer, self.copy_to_null_domain().wrap())
+        super::magic::output_value(serializer, self.clone().wrap())
     }
 }
 
-impl<'de, N: NestedValue<Dom>, Dom: Domain> serde::Deserialize<'de> for Value<N, Dom> {
+impl<'de> serde::Deserialize<'de> for UnwrappedIOValue {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
-        Ok(super::magic::input_value_via::<'de, D, N, Dom>(deserializer)?.value_owned())
+        Ok(super::magic::input_value::<'de, D>(deserializer)?.value_owned())
     }
 }
 
 pub fn serialize_nested_value<S, N, D: Domain>(v: &N, serializer: S) ->
     Result<S::Ok, S::Error> where S: serde::Serializer, N: NestedValue<D> + serde::Serialize
 {
-    super::magic::output_value(serializer, v.copy_to_null_domain())
+    super::magic::output_value(serializer, v.to_io_value())
 }
 
 pub fn deserialize_nested_value<'de, D, N, Dom: Domain>(deserializer: D) ->
     Result<N, D::Error> where D: serde::Deserializer<'de>, N: NestedValue<Dom> + serde::Deserialize<'de>
 {
-    super::magic::input_value_via(deserializer)
+    Ok(N::from_io_value(&super::magic::input_value(deserializer)?))
 }
 
 //---------------------------------------------------------------------------
@@ -799,6 +792,77 @@ impl<D: Domain> serde::Serialize for ArcValue<D> {
 }
 
 impl<'de, Dom: Domain> serde::Deserialize<'de> for ArcValue<Dom> {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
+        deserialize_nested_value(deserializer)
+    }
+}
+
+//---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum NullDomain {}
+impl Domain for NullDomain {}
+
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct IOValue(Arc<AnnotatedValue<IOValue, NullDomain>>);
+pub type UnwrappedIOValue = Value<IOValue, NullDomain>;
+
+impl NestedValue<NullDomain> for IOValue {
+    type BoxType = Self;
+
+    fn wrap(v: Value<Self, NullDomain>) -> Self {
+        Self::wrap_ann(Vec::new(), v)
+    }
+
+    fn wrap_ann(anns: Vec<Self>, v: Value<Self, NullDomain>) -> Self {
+        IOValue(Arc::new(AnnotatedValue(anns, v)))
+    }
+
+    fn boxwrap(self) -> Self::BoxType {
+        self
+    }
+
+    fn boxunwrap(b: &Self::BoxType) -> &Self {
+        b
+    }
+
+    fn annotations(&self) -> &[Self] {
+        &(self.0).0
+    }
+
+    fn value(&self) -> &Value<Self, NullDomain> {
+        &(self.0).1
+    }
+
+    fn value_owned(self) -> Value<Self, NullDomain> {
+        match Arc::try_unwrap(self.0) {
+            Ok(AnnotatedValue(_anns, v)) => v,
+            Err(r) => r.1.clone(),
+        }
+    }
+
+    fn to_io_value(&self) -> IOValue {
+        self.clone()
+    }
+
+    fn from_io_value(v: &IOValue) -> Self {
+        v.clone()
+    }
+}
+
+impl Debug for IOValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.debug_fmt(f)
+    }
+}
+
+impl serde::Serialize for IOValue {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error> where S: serde::Serializer {
+        serialize_nested_value(self, serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for IOValue {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
         deserialize_nested_value(deserializer)
     }
