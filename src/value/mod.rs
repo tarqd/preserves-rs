@@ -1,4 +1,3 @@
-pub mod codec;
 pub mod constants;
 pub mod de;
 pub mod decoder;
@@ -10,17 +9,12 @@ pub mod writer;
 
 pub mod magic;
 
-pub use codec::Codec;
 pub use de::Deserializer;
 pub use de::from_value;
 pub use decoder::Decoder;
-pub use encoder::EncodePlaceholderMap;
 pub use encoder::Encoder;
 pub use reader::BinaryReader;
-pub use reader::DecodePlaceholderMap;
 pub use reader::Reader;
-pub use reader::is_eof_error;
-pub use reader::is_syntax_error;
 pub use ser::Serializer;
 pub use ser::to_value;
 pub use value::AnnotatedValue;
@@ -36,6 +30,10 @@ pub use value::Set;
 pub use value::UnwrappedIOValue;
 pub use value::Value;
 pub use writer::Writer;
+
+pub use value::FALSE;
+pub use value::TRUE;
+pub use value::EMPTY_SEQ;
 
 pub fn invert_map<A, B>(m: &Map<A, B>) -> Map<B, A>
     where A: Clone, B: Clone + Ord

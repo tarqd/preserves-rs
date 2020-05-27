@@ -1,0 +1,338 @@
+use serde::Deserialize;
+use serde::de::{Visitor, SeqAccess, MapAccess, EnumAccess, VariantAccess, DeserializeSeed};
+use std::borrow::Cow;
+use std::marker::PhantomData;
+use super::value::reader::{Reader, BinaryReader, IOBinarySource, BytesBinarySource, CompoundBody};
+
+pub use super::error::Error;
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+pub struct Deserializer<'de, 'r, R: Reader<'de>> {
+    pub read: &'r mut R,
+    phantom: PhantomData<&'de ()>,
+}
+
+pub fn from_bytes<'de, T>(bytes: &'de [u8]) ->
+    Result<T>
+where
+    T: Deserialize<'de>
+{
+    from_reader(&mut BinaryReader::new(BytesBinarySource::new(bytes)))
+}
+
+pub fn from_read<'de, 'r, IOR: std::io::Read, T>(read: &'r mut IOR) ->
+    Result<T>
+where
+    T: Deserialize<'de>
+{
+    from_reader(&mut BinaryReader::new(IOBinarySource::new(read)))
+}
+
+pub fn from_reader<'r, 'de, R: Reader<'de>, T>(read: &'r mut R) ->
+    Result<T>
+where
+    T: Deserialize<'de>
+{
+    let mut de = Deserializer::from_reader(read);
+    let t = T::deserialize(&mut de)?;
+    Ok(t)
+}
+
+impl<'r, 'de, R: Reader<'de>> Deserializer<'de, 'r, R> {
+    pub fn from_reader(read: &'r mut R) -> Self {
+        Deserializer { read, phantom: PhantomData }
+    }
+}
+
+impl<'r, 'de, 'a, R: Reader<'de>> serde::de::Deserializer<'de> for &'a mut Deserializer<'de, 'r, R>
+{
+    type Error = Error;
+
+    fn deserialize_any<V>(self, _visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        // Won't support this here -- use value::de::Deserializer for this
+        Err(Error::CannotDeserializeAny)
+    }
+
+    fn deserialize_bool<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_bool(self.read.next_boolean()?)
+    }
+
+    fn deserialize_i8<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_i8(self.read.next_i8()?)
+    }
+
+    fn deserialize_i16<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_i16(self.read.next_i16()?)
+    }
+
+    fn deserialize_i32<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_i32(self.read.next_i32()?)
+    }
+
+    fn deserialize_i64<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_i64(self.read.next_i64()?)
+    }
+
+    fn deserialize_u8<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_u8(self.read.next_u8()?)
+    }
+
+    fn deserialize_u16<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_u16(self.read.next_u16()?)
+    }
+
+    fn deserialize_u32<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_u32(self.read.next_u32()?)
+    }
+
+    fn deserialize_u64<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_u64(self.read.next_u64()?)
+    }
+
+    fn deserialize_f32<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_f32(self.read.next_float()?)
+    }
+
+    fn deserialize_f64<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_f64(self.read.next_double()?)
+    }
+
+    fn deserialize_char<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_char(self.read.next_char()?)
+    }
+
+    fn deserialize_str<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        match self.read.next_str()? {
+            Cow::Borrowed(s) => visitor.visit_borrowed_str(s),
+            Cow::Owned(s) => visitor.visit_str(&s),
+        }
+    }
+
+    fn deserialize_string<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        self.deserialize_str(visitor)
+    }
+
+    fn deserialize_bytes<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        match self.read.next_bytestring()? {
+            Cow::Borrowed(bs) => visitor.visit_borrowed_bytes(bs),
+            Cow::Owned(bs) => visitor.visit_bytes(&bs),
+        }
+    }
+
+    fn deserialize_byte_buf<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_byte_buf(self.read.next_bytestring()?.into_owned())
+    }
+
+    fn deserialize_option<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        let (is_some, mut compound_body) = self.read.open_option()?;
+        let result = if is_some {
+            compound_body.ensure_more_expected(self.read)?;
+            visitor.visit_some(&mut *self)?
+        } else {
+            visitor.visit_none::<Error>()?
+        };
+        compound_body.ensure_complete(self.read)?;
+        Ok(result)
+    }
+
+    fn deserialize_unit<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        let mut compound_body = self.read.open_simple_record("tuple", Some(0))?;
+        let result = visitor.visit_unit::<Error>()?;
+        compound_body.ensure_complete(self.read)?;
+        Ok(result)
+    }
+
+    fn deserialize_unit_struct<V>(self, name: &'static str, visitor: V)
+                                  -> Result<V::Value> where V: Visitor<'de>
+    {
+        let mut compound_body = self.read.open_simple_record(name, Some(0))?;
+        let result = visitor.visit_unit::<Error>()?;
+        compound_body.ensure_complete(self.read)?;
+        Ok(result)
+    }
+
+    fn deserialize_newtype_struct<V>(self, name: &'static str, visitor: V)
+                                     -> Result<V::Value> where V: Visitor<'de>
+    {
+        match super::value::magic::transmit_input_value(
+            name, || Ok(self.read.demand_next(false)?.into_owned()))?
+        {
+            Some(v) => visitor.visit_u64(v),
+            None => {
+                let mut compound_body = self.read.open_simple_record(name, Some(1))?;
+                compound_body.ensure_more_expected(self.read)?;
+                let result = visitor.visit_newtype_struct(&mut *self)?;
+                compound_body.ensure_complete(self.read)?;
+                Ok(result)
+            }
+        }
+    }
+
+    fn deserialize_seq<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de> {
+        // Hack around serde's model: Deserialize *sets* as sequences,
+        // too, and reconstruct them as Rust Sets on the visitor side.
+        let compound_body = self.read.open_sequence_or_set()?;
+        visitor.visit_seq(Seq::new(self, compound_body))
+    }
+
+    fn deserialize_tuple<V>(self, len: usize, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        let compound_body = self.read.open_simple_record("tuple", Some(len))?;
+        visitor.visit_seq(Seq::new(self, compound_body))
+    }
+
+    fn deserialize_tuple_struct<V>(self, name: &'static str, len: usize, visitor: V)
+                                   -> Result<V::Value> where V: Visitor<'de>
+    {
+        let compound_body = self.read.open_simple_record(name, Some(len))?;
+        visitor.visit_seq(Seq::new(self, compound_body))
+    }
+
+    fn deserialize_map<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de> {
+        let compound_body = self.read.open_dictionary()?;
+        visitor.visit_map(Seq::new(self, compound_body))
+    }
+
+    fn deserialize_struct<V>(self,
+                             name: &'static str,
+                             fields: &'static [&'static str],
+                             visitor: V)
+                             -> Result<V::Value> where V: Visitor<'de>
+    {
+        let compound_body = self.read.open_simple_record(name, Some(fields.len()))?;
+        visitor.visit_seq(Seq::new(self, compound_body))
+    }
+
+    fn deserialize_enum<V>(self,
+                           _name: &'static str,
+                           _variants: &'static [&'static str],
+                           visitor: V)
+                           -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_enum(self)
+    }
+
+    fn deserialize_identifier<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        match self.read.next_symbol()? {
+            Cow::Borrowed(s) => visitor.visit_borrowed_str(s),
+            Cow::Owned(s) => visitor.visit_str(&s),
+        }
+    }
+
+    fn deserialize_ignored_any<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_none()
+    }
+}
+
+pub struct Seq<'de, 'r, 'a, R: Reader<'de>> {
+    de: &'a mut Deserializer<'de, 'r, R>,
+    compound_body: CompoundBody,
+}
+
+impl<'de, 'r, 'a, R: Reader<'de>> Seq<'de, 'r, 'a, R> {
+    fn new(de: &'a mut Deserializer<'de, 'r, R>, compound_body: CompoundBody) -> Self {
+        Seq { de, compound_body }
+    }
+
+    fn next_item<T>(&mut self, seed: T) ->
+        Result<Option<T::Value>> where T: DeserializeSeed<'de>
+    {
+        match self.compound_body.more_expected(self.de.read)? {
+            false => Ok(None),
+            true => Ok(Some(seed.deserialize(&mut *self.de)?)),
+        }
+    }
+}
+
+impl<'de, 'r, 'a, R: Reader<'de>> SeqAccess<'de> for Seq<'de, 'r, 'a, R> {
+    type Error = Error;
+
+    fn next_element_seed<T>(&mut self, seed: T) ->
+        Result<Option<T::Value>> where T: DeserializeSeed<'de>
+    {
+        self.next_item(seed)
+    }
+}
+
+impl<'de, 'r, 'a, R: Reader<'de>> MapAccess<'de> for Seq<'de, 'r, 'a, R> {
+    type Error = Error;
+
+    fn next_key_seed<K>(&mut self, seed: K) ->
+        Result<Option<K::Value>> where K: DeserializeSeed<'de>
+    {
+        self.next_item(seed)
+    }
+
+    fn next_value_seed<V>(&mut self, seed: V) ->
+        Result<V::Value> where V: DeserializeSeed<'de>
+    {
+        match self.next_item(seed)? {
+            Some(item) => Ok(item),
+            None => Err(Error::MissingItem),
+        }
+    }
+}
+
+impl<'de, 'r, 'a, R: Reader<'de>> EnumAccess<'de> for &'a mut Deserializer<'de, 'r, R> {
+    type Error = Error;
+    type Variant = Seq<'de, 'r, 'a, R>;
+
+    fn variant_seed<V>(self, seed: V)
+                       -> Result<(V::Value, Self::Variant)> where V: DeserializeSeed<'de>
+    {
+        let mut compound_body = self.read.open_record(None)?;
+        compound_body.ensure_more_expected(self.read)?;
+        let variant = seed.deserialize(&mut *self)?;
+        Ok((variant, Seq::new(self, compound_body)))
+    }
+}
+
+impl<'de, 'r, 'a, R: Reader<'de>> VariantAccess<'de> for Seq<'de, 'r, 'a, R> {
+    type Error = Error;
+
+    fn unit_variant(mut self) -> Result<()> {
+        self.compound_body.ensure_complete(self.de.read)
+    }
+
+    fn newtype_variant_seed<T>(mut self, seed: T) -> Result<T::Value> where T: DeserializeSeed<'de> {
+        match self.next_item(seed)? {
+            None => Err(Error::MissingItem),
+            Some(v) => {
+                self.compound_body.ensure_complete(self.de.read)?;
+                Ok(v)
+            }
+        }
+    }
+
+    fn tuple_variant<V>(self, _len: usize, visitor: V) -> Result<V::Value> where V: Visitor<'de> {
+        visitor.visit_seq(self)
+    }
+
+    fn struct_variant<V>(self, _fields: &'static [&'static str], visitor: V)
+                         -> Result<V::Value> where V: Visitor<'de>
+    {
+        visitor.visit_seq(self)
+    }
+}

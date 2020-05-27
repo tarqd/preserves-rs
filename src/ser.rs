@@ -1,6 +1,6 @@
 use serde::Serialize;
 use super::value::writer::Writer;
-use super::value::{Value, EncodePlaceholderMap, Encoder};
+use super::value::Encoder;
 
 pub use super::error::Error;
 type Result<T> = std::result::Result<T, Error>;
@@ -8,19 +8,11 @@ type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug)]
 pub struct Serializer<'a, W: Writer> {
     pub write: &'a mut W,
-    placeholders: Option<&'a EncodePlaceholderMap>,
 }
 
 impl<'a, W: Writer> Serializer<'a, W> {
-    pub fn new(write: &'a mut W, placeholders: Option<&'a EncodePlaceholderMap>) -> Self {
-        Serializer { write, placeholders }
-    }
-
-    fn write_symbol(&mut self, s: &str) -> Result<()> {
-        match self.placeholders.as_ref().and_then(|m| m.get(&Value::symbol(s))) {
-            Some(&n) => Ok(self.write.write_placeholder_ref(n)?),
-            None => Ok(self.write.write_symbol(s)?),
-        }
+    pub fn new(write: &'a mut W) -> Self {
+        Serializer { write }
     }
 }
 
@@ -87,7 +79,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
 
     fn serialize_char(self, v: char) -> Result<()> {
         self.write.open_record(1)?;
-        self.write_symbol("UnicodeScalar")?;
+        self.write.write_symbol("UnicodeScalar")?;
         self.write.write_u32(v as u32)?;
         Ok(self.write.close_record()?)
     }
@@ -102,26 +94,26 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
 
     fn serialize_none(self) -> Result<()> {
         self.write.open_record(0)?;
-        self.write_symbol("None")?;
+        self.write.write_symbol("None")?;
         Ok(self.write.close_record()?)
     }
 
     fn serialize_some<T: ?Sized>(self, v: &T) -> Result<()> where T: Serialize {
         self.write.open_record(1)?;
-        self.write_symbol("Some")?;
+        self.write.write_symbol("Some")?;
         v.serialize(&mut *self)?;
         Ok(self.write.close_record()?)
     }
 
     fn serialize_unit(self) -> Result<()> {
         self.write.open_record(0)?;
-        self.write_symbol("tuple")?;
+        self.write.write_symbol("tuple")?;
         Ok(self.write.close_record()?)
     }
 
     fn serialize_unit_struct(self, name: &'static str) -> Result<()> {
         self.write.open_record(0)?;
-        self.write_symbol(name)?;
+        self.write.write_symbol(name)?;
         Ok(self.write.close_record()?)
     }
 
@@ -132,7 +124,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
         Result<()>
     {
         self.write.open_record(0)?;
-        self.write_symbol(variant_name)?;
+        self.write.write_symbol(variant_name)?;
         Ok(self.write.close_record()?)
     }
 
@@ -141,13 +133,13 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
     {
         match super::value::magic::receive_output_value(name, value) {
             Some(v) => {
-                Encoder::new(self.write, self.placeholders).write(&v)?;
+                Encoder::new(self.write).write(&v)?;
                 Ok(())
             }
             None => {
                 // TODO: This is apparently discouraged, and we should apparently just serialize `value`?
                 self.write.open_record(1)?;
-                self.write_symbol(name)?;
+                self.write.write_symbol(name)?;
                 value.serialize(&mut *self)?;
                 Ok(self.write.close_record()?)
             }
@@ -162,7 +154,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
         Result<()> where T: Serialize
     {
         self.write.open_record(1)?;
-        self.write_symbol(variant_name)?;
+        self.write.write_symbol(variant_name)?;
         value.serialize(&mut *self)?;
         Ok(self.write.close_record()?)
     }
@@ -177,7 +169,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
 
     fn serialize_tuple(self, count: usize) -> Result<Self::SerializeTuple> {
         self.write.open_record(count)?;
-        self.write_symbol("tuple")?;
+        self.write.write_symbol("tuple")?;
         Ok(SerializeCompound { ser: self, count: Some(count) })
     }
 
@@ -185,7 +177,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
         Result<Self::SerializeTupleStruct>
     {
         self.write.open_record(count)?;
-        self.write_symbol(name)?;
+        self.write.write_symbol(name)?;
         Ok(SerializeCompound { ser: self, count: Some(count) })
     }
 
@@ -197,7 +189,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
         Result<Self::SerializeTupleVariant>
     {
         self.write.open_record(count)?;
-        self.write_symbol(variant_name)?;
+        self.write.write_symbol(variant_name)?;
         Ok(SerializeCompound { ser: self, count: Some(count) })
     }
 
@@ -211,7 +203,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
 
     fn serialize_struct(self, name: &'static str, count: usize) -> Result<Self::SerializeStruct> {
         self.write.open_record(count)?;
-        self.write_symbol(name)?;
+        self.write.write_symbol(name)?;
         Ok(SerializeCompound { ser: self, count: Some(count) })
     }
 
@@ -223,7 +215,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
         Result<Self::SerializeStructVariant>
     {
         self.write.open_record(count)?;
-        self.write_symbol(variant_name)?;
+        self.write.write_symbol(variant_name)?;
         Ok(SerializeCompound { ser: self, count: Some(count) })
     }
 }
@@ -349,6 +341,6 @@ impl<'a, 'b, W: Writer> serde::ser::SerializeSeq for SerializeCompound<'a, 'b, W
 }
 
 pub fn to_writer<W: Writer, T: Serialize>(write: &mut W, value: &T) -> Result<()> {
-    let mut ser: Serializer<'_, W> = Serializer::new(write, None);
+    let mut ser: Serializer<'_, W> = Serializer::new(write);
     value.serialize(&mut ser)
 }

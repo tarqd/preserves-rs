@@ -8,7 +8,6 @@ pub type Result = std::result::Result<(), Error>;
 
 pub trait Writer {
     fn write_annotation_prefix(&mut self) -> Result;
-    fn write_placeholder_ref(&mut self, v: usize) -> Result;
     fn write_noop(&mut self) -> Result;
 
     fn write_bool(&mut self, v: bool) -> Result;
@@ -84,10 +83,6 @@ pub fn write_atom<W: std::io::Write>(w: &mut W, minor: AtomMinor, bs: &[u8]) -> 
 impl<W: std::io::Write> Writer for W {
     fn write_annotation_prefix(&mut self) -> Result {
         write_header(self, Op::Misc(0), 5)
-    }
-
-    fn write_placeholder_ref(&mut self, v: usize) -> Result {
-        write_header(self, Op::Misc(1), v)
     }
 
     fn write_noop(&mut self) -> Result {

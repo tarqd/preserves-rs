@@ -1,13 +1,18 @@
+#[macro_use]
+extern crate lazy_static;
+
 pub mod de;
 pub mod ser;
 pub mod error;
+pub mod set;
 pub mod symbol;
 pub mod value;
 
 #[cfg(test)]
 mod dom {
     use super::value::{
-        Value, IOValue, NestedValue, PlainValue, Domain, Codec,
+        Value, IOValue, NestedValue, PlainValue, Domain,
+        encoder::encode_bytes,
     };
 
     #[derive(Debug, Hash, Clone, Ord, PartialEq, Eq, PartialOrd)]
@@ -31,7 +36,7 @@ mod dom {
                                                 Value::Domain(Dom::One).wrap(),
                                                 Value::from(2).wrap()])
             .wrap();
-        assert_eq!(Codec::without_placeholders().encode_bytes(&v.to_io_value()).unwrap(),
+        assert_eq!(encode_bytes(&v.to_io_value()).unwrap(),
                    [147, 49, 100, 255, 255, 255, 255, 50]);
     }
 
@@ -40,7 +45,7 @@ mod dom {
                                                 Value::Domain(Dom::Two).wrap(),
                                                 Value::from(2).wrap()])
             .wrap();
-        assert_eq!(Codec::without_placeholders().encode_bytes(&v.to_io_value()).unwrap(),
+        assert_eq!(encode_bytes(&v.to_io_value()).unwrap(),
                    [147, 49, 120, 68, 111, 109, 58, 58, 84, 119, 111, 50]);
     }
 }
@@ -227,14 +232,30 @@ mod value_tests {
 
 #[cfg(test)]
 mod decoder_tests {
-    use crate::value::{Decoder, BinaryReader};
-    use crate::value::{Value, NestedValue};
+    use crate::value::{Value, NestedValue, decoder};
+    use crate::de::from_bytes;
+    use crate::error::{Error, ExpectedKind, is_eof_io_error};
+
+    fn expect_number_out_of_range<T: core::fmt::Debug>(r: Result<T, Error>) {
+        match r {
+            Ok(v) => panic!("Expected NumberOutOfRange, but got a parse of {:?}", v),
+            Err(Error::NumberOutOfRange(_)) => (),
+            Err(e) => panic!("Expected NumberOutOfRange, but got an error of {:?}", e),
+        }
+    }
+
+    fn expect_expected<T: core::fmt::Debug>(k: ExpectedKind, r: Result<T, Error>) {
+        match r {
+            Ok(v) => panic!("Expected Expected({:?}), but got a parse of {:?}", k, v),
+            Err(Error::Expected(k1, _)) if k1 == k => (),
+            Err(e) => panic!("Expected Expected({:?}, but got an error of {:?}", k, e),
+        }
+    }
 
     #[test] fn skip_annotations_noskip() {
         let mut buf = &b"\x0521"[..];
-        let r = BinaryReader::new(&mut buf);
-        let mut d = Decoder::new(r, None);
-        let v = d.next_or_err().unwrap();
+        let mut d = decoder::from_bytes(&mut buf);
+        let v = d.demand_next().unwrap();
         assert_eq!(v.annotations().len(), 1);
         assert_eq!(v.annotations()[0], Value::from(2).wrap());
         assert_eq!(v.value(), &Value::from(1));
@@ -242,54 +263,248 @@ mod decoder_tests {
 
     #[test] fn skip_annotations_skip() {
         let mut buf = &b"\x0521"[..];
-        let r = BinaryReader::new(&mut buf);
-        let mut d = Decoder::new(r, None);
+        let mut d = decoder::from_bytes(&mut buf);
         d.set_read_annotations(false);
-        let v = d.next_or_err().unwrap();
+        let v = d.demand_next().unwrap();
         assert_eq!(v.annotations().len(), 0);
         assert_eq!(v.value(), &Value::from(1));
     }
 
-    #[test] fn two_values_at_once() {
+    #[test] fn multiple_values_buf_advanced() {
         let mut buf = &b"\x81tPing\x81tPong"[..];
         assert_eq!(buf.len(), 12);
-        let r = BinaryReader::new(&mut buf);
-        let mut d = Decoder::new(r, None);
-        assert_eq!(d.next_or_err().unwrap().value(), &Value::simple_record("Ping", vec![]));
-        assert_eq!(d.next_or_err().unwrap().value(), &Value::simple_record("Pong", vec![]));
-        assert_eq!(buf.len(), 0);
+        let mut d = decoder::from_bytes(&mut buf);
+        assert_eq!(d.read.source.index, 0);
+        assert_eq!(d.demand_next().unwrap().value(), &Value::simple_record("Ping", vec![]));
+        assert_eq!(d.read.source.index, 6);
+        assert_eq!(d.demand_next().unwrap().value(), &Value::simple_record("Pong", vec![]));
+        assert_eq!(d.read.source.index, 12);
+        assert!(if let None = d.next() { true } else { false });
+        assert!(if let Err(e) = d.demand_next() { is_eof_io_error(&e) } else { false });
     }
 
-    #[test] fn buf_advanced() {
-        let mut buf = &b"\x81tPing\x81tPong"[..];
-        assert_eq!(buf.len(), 12);
-        let mut r = BinaryReader::new(&mut buf);
-        let mut d = Decoder::new(&mut r, None);
-        assert_eq!(d.next_or_err().unwrap().value(), &Value::simple_record("Ping", vec![]));
-        assert_eq!(buf.len(), 6);
-        let mut r = BinaryReader::new(&mut buf);
-        let mut d = Decoder::new(&mut r, None);
-        assert_eq!(d.next_or_err().unwrap().value(), &Value::simple_record("Pong", vec![]));
-        assert_eq!(buf.len(), 0);
+    #[test] fn direct_i8_format_a_positive()      { assert_eq!(from_bytes::<i8>(b"1").unwrap(), 1) }
+    #[test] fn direct_i8_format_a_zero()          { assert_eq!(from_bytes::<i8>(b"0").unwrap(), 0) }
+    #[test] fn direct_i8_format_a_negative()      { assert_eq!(from_bytes::<i8>(b"?").unwrap(), -1) }
+    #[test] fn direct_i8_format_b()               { assert_eq!(from_bytes::<i8>(b"A\xfe").unwrap(), -2) }
+    #[test] fn direct_i8_format_b_too_long()      { assert_eq!(from_bytes::<i8>(b"C\xff\xff\xfe").unwrap(), -2) }
+    #[test] fn direct_i8_format_b_much_too_long() { assert_eq!(from_bytes::<i8>(b"J\xff\xff\xff\xff\xff\xff\xff\xff\xff\xfe").unwrap(), -2) }
+    #[test] fn direct_i8_format_c()               { assert_eq!(from_bytes::<i8>(b"$a\xfe\x04").unwrap(), -2) }
+    #[test] fn direct_i8_format_c_too_long()      { assert_eq!(from_bytes::<i8>(b"$a\xffa\xfe\x04").unwrap(), -2) }
+    #[test] fn direct_i8_format_c_much_too_long() { assert_eq!(from_bytes::<i8>(b"$a\xffa\xffa\xffa\xffa\xffa\xffa\xffa\xffa\xffa\xffa\xffa\xfe\x04").unwrap(), -2) }
+
+    #[test] fn direct_u8_format_a_positive()      { assert_eq!(from_bytes::<u8>(b"1").unwrap(), 1) }
+    #[test] fn direct_u8_format_a_zero()          { assert_eq!(from_bytes::<u8>(b"0").unwrap(), 0) }
+    #[test] fn direct_u8_format_b()               { assert_eq!(from_bytes::<u8>(b"A1").unwrap(), 49) }
+    #[test] fn direct_u8_format_b_too_long()      { assert_eq!(from_bytes::<u8>(b"D\0\0\01").unwrap(), 49) }
+    #[test] fn direct_u8_format_b_much_too_long() { assert_eq!(from_bytes::<u8>(b"J\0\0\0\0\0\0\0\0\01").unwrap(), 49) }
+    #[test] fn direct_u8_format_c()               { assert_eq!(from_bytes::<u8>(b"$a1\x04").unwrap(), 49) }
+    #[test] fn direct_u8_format_c_too_long()      { assert_eq!(from_bytes::<u8>(b"$a\0a1\x04").unwrap(), 49) }
+    #[test] fn direct_u8_format_c_much_too_long() { assert_eq!(from_bytes::<u8>(b"$a\0a\0a\0a\0a\0a\0a\0a\0a\0a\0a\0a1\x04").unwrap(), 49) }
+
+    #[test] fn direct_i16_format_a()              { assert_eq!(from_bytes::<i16>(b">").unwrap(), -2) }
+    #[test] fn direct_i16_format_b()              { assert_eq!(from_bytes::<i16>(b"B\xfe\xff").unwrap(), -257) }
+
+    #[test] fn direct_u8_wrong_format() {
+        expect_expected(ExpectedKind::SignedInteger, from_bytes::<u8>(b"Ubogus"))
+    }
+
+    #[test] fn direct_u8_format_b_too_large() {
+        expect_number_out_of_range(from_bytes::<u8>(b"D\0\011"))
+    }
+
+    #[test] fn direct_u8_format_c_too_large() {
+        expect_number_out_of_range(from_bytes::<u8>(b"$a1a1\x04"))
+    }
+
+    #[test] fn direct_i8_format_b_too_large() {
+        expect_number_out_of_range(from_bytes::<i8>(b"B\xfe\xff"))
+    }
+
+    #[test] fn direct_i8_format_c_too_large() {
+        expect_number_out_of_range(from_bytes::<u8>(b"$a\xfea\xff\x04"))
+    }
+
+    #[test] fn direct_i16_format_b_too_large() {
+        expect_number_out_of_range(from_bytes::<i16>(b"C\xfe\xff\xff"));
+    }
+
+    #[test] fn direct_i32_format_b_ok() {
+        assert_eq!(from_bytes::<i32>(b"C\xfe\xff\xff").unwrap(), -65537);
+    }
+
+    #[test] fn direct_i32_format_b_ok_2() {
+        assert_eq!(from_bytes::<i32>(b"D\xfe\xff\xff\xff").unwrap(), -16777217);
+    }
+
+    #[test] fn direct_i64_format_b() {
+        assert_eq!(from_bytes::<i64>(b"A\xff").unwrap(), -1);
+        assert_eq!(from_bytes::<i64>(b"C\xff\xff\xff").unwrap(), -1);
+        assert_eq!(from_bytes::<i64>(b"J\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff").unwrap(), -1);
+        assert_eq!(from_bytes::<i64>(b"A\xfe").unwrap(), -2);
+        assert_eq!(from_bytes::<i64>(b"C\xff\xfe\xff").unwrap(), -257);
+        assert_eq!(from_bytes::<i64>(b"C\xfe\xff\xff").unwrap(), -65537);
+        assert_eq!(from_bytes::<i64>(b"J\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff").unwrap(), -16777217);
+        assert_eq!(from_bytes::<i64>(b"J\xff\xff\xfe\xff\xff\xff\xff\xff\xff\xff").unwrap(), -72057594037927937);
+        expect_number_out_of_range(from_bytes::<i64>(b"J\xff\xff\x0e\xff\xff\xff\xff\xff\xff\xff"));
+        expect_number_out_of_range(from_bytes::<i64>(b"I\xff\x0e\xff\xff\xff\xff\xff\xff\xff"));
+        expect_number_out_of_range(from_bytes::<i64>(b"I\x80\x0e\xff\xff\xff\xff\xff\xff\xff"));
+        expect_number_out_of_range(from_bytes::<i64>(b"J\xff\x00\x0e\xff\xff\xff\xff\xff\xff\xff"));
+        assert_eq!(from_bytes::<i64>(b"H\xfe\xff\xff\xff\xff\xff\xff\xff").unwrap(), -72057594037927937);
+        assert_eq!(from_bytes::<i64>(b"H\x0e\xff\xff\xff\xff\xff\xff\xff").unwrap(), 1080863910568919039);
+        assert_eq!(from_bytes::<i64>(b"H\x80\0\0\0\0\0\0\0").unwrap(), -9223372036854775808);
+        assert_eq!(from_bytes::<i64>(b"H\0\0\0\0\0\0\0\0").unwrap(), 0);
+        assert_eq!(from_bytes::<i64>(b"@").unwrap(), 0);
+        assert_eq!(from_bytes::<i64>(b"H\x7f\xff\xff\xff\xff\xff\xff\xff").unwrap(), 9223372036854775807);
+    }
+
+    #[test] fn direct_u64_format_b() {
+        expect_number_out_of_range(from_bytes::<u64>(b"A\xff"));
+        assert_eq!(from_bytes::<u64>(b"B\0\xff").unwrap(), 255);
+        expect_number_out_of_range(from_bytes::<u64>(b"C\xff\xff\xff"));
+        assert_eq!(from_bytes::<u64>(b"D\0\xff\xff\xff").unwrap(), 0xffffff);
+        expect_number_out_of_range(from_bytes::<u64>(b"J\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff"));
+        assert_eq!(from_bytes::<u64>(b"A\x02").unwrap(), 2);
+        assert_eq!(from_bytes::<u64>(b"C\x00\x01\x00").unwrap(), 256);
+        assert_eq!(from_bytes::<u64>(b"C\x01\x00\x00").unwrap(), 65536);
+        assert_eq!(from_bytes::<u64>(b"J\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00").unwrap(), 16777216);
+        assert_eq!(from_bytes::<u64>(b"J\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00").unwrap(), 72057594037927936);
+        assert_eq!(from_bytes::<u64>(b"J\x00\x00\xf2\x00\x00\x00\x00\x00\x00\x00").unwrap(), 0xf200000000000000);
+        assert_eq!(from_bytes::<u64>(b"J\x00\x00\x72\x00\x00\x00\x00\x00\x00\x00").unwrap(), 0x7200000000000000);
+        expect_number_out_of_range(from_bytes::<u64>(b"J\x00\xf2\x00\x00\x00\x00\x00\x00\x00\x00"));
+        assert_eq!(from_bytes::<u64>(b"I\x00\xf2\x00\x00\x00\x00\x00\x00\x00").unwrap(), 0xf200000000000000);
+        expect_number_out_of_range(from_bytes::<u64>(b"I\x7f\xf2\x00\x00\x00\x00\x00\x00\x00"));
+        expect_number_out_of_range(from_bytes::<u64>(b"J\x00\xff\xf2\x00\x00\x00\x00\x00\x00\x00"));
+        assert_eq!(from_bytes::<u64>(b"H\x01\x00\x00\x00\x00\x00\x00\x00").unwrap(), 72057594037927936);
+        assert_eq!(from_bytes::<u64>(b"H\x0e\xff\xff\xff\xff\xff\xff\xff").unwrap(), 1080863910568919039);
+        expect_number_out_of_range(from_bytes::<u64>(b"H\x80\0\0\0\0\0\0\0"));
+        assert_eq!(from_bytes::<u64>(b"I\0\x80\0\0\0\0\0\0\0").unwrap(), 9223372036854775808);
+        assert_eq!(from_bytes::<u64>(b"H\0\0\0\0\0\0\0\0").unwrap(), 0);
+        assert_eq!(from_bytes::<u64>(b"@").unwrap(), 0);
+        assert_eq!(from_bytes::<u64>(b"H\x7f\xff\xff\xff\xff\xff\xff\xff").unwrap(), 9223372036854775807);
+    }
+}
+
+#[cfg(test)]
+mod serde_tests {
+    use crate::symbol::Symbol;
+    use crate::de::from_bytes as deserialize_from_bytes;
+    use crate::value::de::from_value as deserialize_from_value;
+    use crate::value::encoder::encode_bytes;
+    use crate::value::to_value;
+    use crate::value::{Value, IOValue, Map, Set};
+
+    #[test] fn simple_to_value() {
+        use serde::Serialize;
+        #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+        struct Colour{ red: u8, green: u8, blue: u8 }
+        #[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+        struct SimpleValue<'a>(String,
+                               #[serde(with = "crate::symbol")] String,
+                               Symbol,
+                               #[serde(with = "crate::symbol")] String,
+                               Symbol,
+                               &'a str,
+                               #[serde(with = "serde_bytes")] &'a [u8],
+                               #[serde(with = "serde_bytes")] Vec<u8>,
+                               Vec<bool>,
+                               #[serde(with = "crate::set")] Set<String>,
+                               i16,
+                               IOValue,
+                               Map<String, Colour>,
+                               f32,
+                               f64);
+        let mut str_set = Set::new();
+        str_set.insert("one".to_owned());
+        str_set.insert("two".to_owned());
+        str_set.insert("three".to_owned());
+        let mut colours = Map::new();
+        colours.insert("red".to_owned(), Colour { red: 255, green: 0, blue: 0 });
+        colours.insert("green".to_owned(), Colour { red: 0, green: 255, blue: 0 });
+        colours.insert("blue".to_owned(), Colour { red: 0, green: 0, blue: 255 });
+        let v = SimpleValue("hello".to_string(),
+                            "sym1".to_string(),
+                            Symbol("sym2".to_string()),
+                            "sym3".to_string(),
+                            Symbol("sym4".to_string()),
+                            "world",
+                            &b"slice"[..],
+                            b"vec".to_vec(),
+                            vec![false, true, false, true],
+                            str_set,
+                            12345,
+                            Value::from("hi").wrap(),
+                            colours,
+                            12.345,
+                            12.3456789);
+        println!("== v: {:#?}", v);
+        let w: IOValue = to_value(&v);
+        println!("== w: {:#?}", w);
+        let x = deserialize_from_value(&w).unwrap();
+        println!("== x: {:#?}", &x);
+        assert_eq!(v, x);
+
+        let expected_bytes = vec![
+            0x8f, 0x10, // Struct, 15 members + 1 label
+              0x7b, 0x53, 0x69, 0x6d, 0x70, 0x6c, 0x65, 0x56, 0x61, 0x6c, 0x75, 0x65, // SimpleValue
+              0x55, 0x68, 0x65, 0x6c, 0x6c, 0x6f, // "hello"
+              0x74, 0x73, 0x79, 0x6d, 0x31, // sym1
+              0x74, 0x73, 0x79, 0x6d, 0x32, // sym2
+              0x74, 0x73, 0x79, 0x6d, 0x33, // sym3
+              0x74, 0x73, 0x79, 0x6d, 0x34, // sym4
+              0x55, 0x77, 0x6f, 0x72, 0x6c, 0x64, // "world"
+              0x65, 0x73, 0x6c, 0x69, 0x63, 0x65, // #"slice"
+              0x63, 0x76, 0x65, 0x63, // #"vec"
+              0x94, // Sequence, 4 items
+                0x0, // false
+                0x1, // true
+                0x0, // false
+                0x1, // true
+              0xa3, // Set, 3 items
+                0x53, 0x6f, 0x6e, 0x65,
+                0x55, 0x74, 0x68, 0x72, 0x65, 0x65,
+                0x53, 0x74, 0x77, 0x6f,
+              0x42, 0x30, 0x39, // 12345
+              0x52, 0x68, 0x69, // "hi"
+              0xb6, // Dictionary, 6 items = 3 key/value pairs
+                0x54, 0x62, 0x6c, 0x75, 0x65, // "blue"
+                  0x84, 0x76, 0x43, 0x6f, 0x6c, 0x6f, 0x75, 0x72,  0x30, 0x30, 0x42, 0x00, 0xff,
+                0x55, 0x67, 0x72, 0x65, 0x65, 0x6e, // "green"
+                  0x84, 0x76, 0x43, 0x6f, 0x6c, 0x6f, 0x75, 0x72,  0x30, 0x42, 0x00, 0xff, 0x30,
+                0x53, 0x72, 0x65, 0x64, // "red"
+                  0x84, 0x76, 0x43, 0x6f, 0x6c, 0x6f, 0x75, 0x72,  0x42, 0x00, 0xff, 0x30, 0x30,
+
+              0x2, 0x41, 0x45, 0x85, 0x1f, // 12.345,
+              0x3, 0x40, 0x28, 0xb0, 0xfc, 0xd3, 0x24, 0xd5, 0xa2, // 12.3456789
+        ];
+
+        let v_bytes_1 = encode_bytes(&w).unwrap();
+        println!("== w bytes = {:?}", v_bytes_1);
+        assert_eq!(expected_bytes, v_bytes_1);
+
+        let mut v_bytes_2 = Vec::new();
+        v.serialize(&mut crate::ser::Serializer::new(&mut v_bytes_2)).unwrap();
+        println!("== v bytes = {:?}", v_bytes_2);
+        assert_eq!(v_bytes_1, v_bytes_2);
+
+        let y = deserialize_from_bytes(&v_bytes_1).unwrap();
+        println!("== y: {:#?}", &y);
+        assert_eq!(v, y);
     }
 }
 
 #[cfg(test)]
 mod samples_tests {
     use crate::symbol::Symbol;
-    use crate::value::{Codec, Decoder, BinaryReader};
-    use crate::value::reader::is_syntax_error;
-    use crate::value::{Value, IOValue, Map};
-    use crate::value::DecodePlaceholderMap;
-    use crate::value::to_value;
-    use crate::value::from_value;
-
-    #[derive(Debug, serde::Serialize, serde::Deserialize)]
-    struct ExpectedPlaceholderMapping(DecodePlaceholderMap);
+    use crate::error::{is_eof_io_error, is_syntax_io_error};
+    use crate::value::de::from_value as deserialize_from_value;
+    use crate::value::decoder;
+    use crate::value::encoder::encode_bytes;
+    use crate::value::{IOValue, Map};
+    use std::iter::Iterator;
 
     #[derive(Debug, serde::Serialize, serde::Deserialize)]
     struct TestCases {
-        decode_placeholders: ExpectedPlaceholderMapping,
         tests: Map<Symbol, TestCase>
     }
 
@@ -301,49 +516,55 @@ mod samples_tests {
         DecodeTest(#[serde(with = "serde_bytes")] Vec<u8>, IOValue),
         ParseError(String),
         ParseShort(String),
+        ParseEOF(String),
         DecodeError(#[serde(with = "serde_bytes")] Vec<u8>),
         DecodeShort(#[serde(with = "serde_bytes")] Vec<u8>),
+        DecodeEOF(#[serde(with = "serde_bytes")] Vec<u8>),
+    }
+
+    fn decode_all<'de>(bytes: &'de [u8]) -> Result<Vec<IOValue>, std::io::Error> {
+        let d = decoder::from_bytes(bytes);
+        d.collect()
     }
 
     #[test] fn run() -> std::io::Result<()> {
         let mut fh = std::fs::File::open("../../tests/samples.bin").unwrap();
-        let r = BinaryReader::new(&mut fh);
-        let mut d = Decoder::new(r, None);
-        let tests: TestCases = from_value(&d.next_or_err().unwrap()).unwrap();
+        let mut d = decoder::from_read(&mut fh);
+        let tests: TestCases = deserialize_from_value(&d.next().unwrap().unwrap()).unwrap();
         // println!("{:#?}", tests);
 
-        let codec = Codec::new(tests.decode_placeholders.0);
         for (Symbol(ref name), ref case) in tests.tests {
             println!("{:?} ==> {:?}", name, case);
             match case {
                 TestCase::Test(ref bin, ref val) => {
-                    assert_eq!(&codec.decode_all(&mut &codec.encode_bytes(val)?[..])?, &[val.clone()]);
-                    assert_eq!(&codec.decode_all(&mut &bin[..])?, &[val.clone()]);
-                    assert_eq!(&codec.encode_bytes(val)?, bin);
+                    assert_eq!(&decode_all(&encode_bytes(val)?[..])?, &[val.clone()]);
+                    assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
+                    assert_eq!(&encode_bytes(val)?, bin);
                 }
                 TestCase::NondeterministicTest(ref bin, ref val) => {
                     // The test cases in samples.txt are carefully
                     // written so that while strictly
                     // "nondeterministic", the order of keys in
                     // dictionaries follows Preserves order.
-                    assert_eq!(&codec.decode_all(&mut &codec.encode_bytes(val)?[..])?, &[val.clone()]);
-                    assert_eq!(&codec.decode_all(&mut &bin[..])?, &[val.clone()]);
-                    assert_eq!(&codec.encode_bytes(val)?, bin);
+                    assert_eq!(&decode_all(&encode_bytes(val)?[..])?, &[val.clone()]);
+                    assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
+                    assert_eq!(&encode_bytes(val)?, bin);
                 }
                 TestCase::StreamingTest(ref bin, ref val) => {
-                    assert_eq!(&codec.decode_all(&mut &codec.encode_bytes(val)?[..])?, &[val.clone()]);
-                    assert_eq!(&codec.decode_all(&mut &bin[..])?, &[val.clone()]);
+                    assert_eq!(&decode_all(&encode_bytes(val)?[..])?, &[val.clone()]);
+                    assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
                 }
                 TestCase::DecodeTest(ref bin, ref val) => {
-                    assert_eq!(&codec.decode_all(&mut &codec.encode_bytes(val)?[..])?, &[val.clone()]);
-                    assert_eq!(&codec.decode_all(&mut &bin[..])?, &[val.clone()]);
+                    assert_eq!(&decode_all(&encode_bytes(val)?[..])?, &[val.clone()]);
+                    assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
                 }
                 TestCase::ParseError(_) => (),
                 TestCase::ParseShort(_) => (),
+                TestCase::ParseEOF(_) => (),
                 TestCase::DecodeError(ref bin) => {
-                    match codec.decode_all(&mut &bin[..]) {
+                    match decode_all(&bin[..]) {
                         Ok(_) => panic!("Unexpected success"),
-                        Err(e) => if is_syntax_error(&e) {
+                        Err(e) => if is_syntax_io_error(&e) {
                             ()
                         } else {
                             panic!("Unexpected error {:?}", e)
@@ -351,51 +572,17 @@ mod samples_tests {
                     }
                 }
                 TestCase::DecodeShort(ref bin) => {
-                    assert_eq!(codec.decode_all(&mut &bin[..])?.len(), 0);
+                    assert!(if let Err(e) = decoder::from_bytes(bin).next().unwrap() {
+                        is_eof_io_error(&e)
+                    } else {
+                        false
+                    })
+                }
+                TestCase::DecodeEOF(ref bin) => {
+                    assert!(if let None = decoder::from_bytes(bin).next() { true } else { false })
                 }
             }
         }
         Ok(())
-    }
-
-    #[test] fn simple_to_value() {
-        use serde::Serialize;
-        #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-        struct SimpleValue<'a>(String,
-                               #[serde(with = "crate::symbol")] String,
-                               Symbol,
-                               #[serde(with = "crate::symbol")] String,
-                               Symbol,
-                               &'a str,
-                               #[serde(with = "serde_bytes")] &'a [u8],
-                               #[serde(with = "serde_bytes")] Vec<u8>,
-                               i16,
-                               IOValue);
-        let v = SimpleValue("hello".to_string(),
-                            "sym1".to_string(),
-                            Symbol("sym2".to_string()),
-                            "sym3".to_string(),
-                            Symbol("sym4".to_string()),
-                            "world",
-                            &b"slice"[..],
-                            b"vec".to_vec(),
-                            12345,
-                            Value::from("hi").wrap());
-        println!("== v: {:#?}", v);
-        let w: IOValue = to_value(&v);
-        println!("== w: {:#?}", w);
-        let x = from_value(&w).unwrap();
-        println!("== x: {:#?}", &x);
-        assert_eq!(v, x);
-        let mut placeholders = Map::new();
-        placeholders.insert(5, Value::symbol("sym1"));
-        placeholders.insert(500, Value::symbol("sym2"));
-        placeholders.insert(0, Value::symbol("SimpleValue"));
-        let v_bytes_1 = Codec::new(placeholders.clone()).encode_bytes(&w).unwrap();
-        let mut v_bytes_2 = Vec::new();
-        v.serialize(&mut crate::ser::Serializer::new(&mut v_bytes_2, Some(&crate::value::invert_map(&placeholders)))).unwrap();
-        println!("== w bytes = {:?}", v_bytes_1);
-        println!("== v bytes = {:?}", v_bytes_2);
-        assert_eq!(v_bytes_1, v_bytes_2);
     }
 }

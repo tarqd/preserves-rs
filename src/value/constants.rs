@@ -19,6 +19,12 @@ impl From<InvalidOp> for std::io::Error {
     }
 }
 
+impl From<InvalidOp> for crate::error::Error {
+    fn from(v: InvalidOp) -> Self {
+        crate::error::Error::Io(v.into())
+    }
+}
+
 impl TryFrom<u8> for Op {
     type Error = InvalidOp;
     fn try_from(v: u8) -> Result<Self, Self::Error> {

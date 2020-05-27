@@ -1,8 +1,9 @@
 use num::bigint::BigInt;
 use num::traits::cast::ToPrimitive;
-use std::cmp::{Ordering};
+use std::cmp::Ordering;
+use std::convert::TryFrom;
 use std::fmt::Debug;
-use std::hash::{Hash,Hasher};
+use std::hash::{Hash, Hasher};
 use std::ops::Index;
 use std::ops::IndexMut;
 use std::string::String;
@@ -10,6 +11,8 @@ use std::vec::Vec;
 
 pub use std::collections::BTreeSet as Set;
 pub use std::collections::BTreeMap as Map;
+
+use crate::error::{Error, ExpectedKind, Received};
 
 pub trait Domain: Sized + Debug + Clone + Eq + Hash + Ord {
     fn as_preserves(&self) -> Result<IOValue, std::io::Error> {
@@ -30,6 +33,7 @@ pub trait NestedValue<D: Domain>: Sized + Debug + Clone + Eq + Hash + Ord {
 
     fn annotations(&self) -> &[Self];
     fn value(&self) -> &Value<Self, D>;
+    fn pieces(self) -> (Vec<Self>, Value<Self, D>);
     fn value_owned(self) -> Value<Self, D>;
 
     fn debug_fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -45,10 +49,6 @@ pub trait NestedValue<D: Domain>: Sized + Debug + Clone + Eq + Hash + Ord {
     {
         M::wrap_ann(self.annotations().iter().map(|a| a.copy_via(f)).collect(),
                     self.value().copy_via(f))
-    }
-
-    fn copy_via_id<M: NestedValue<D>>(&self) -> M {
-        self.copy_via(&|d| Value::Domain(d.clone()))
     }
 
     fn to_io_value(&self) -> IOValue {
@@ -250,6 +250,10 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         N::wrap(self)
     }
 
+    fn expected(&self, k: ExpectedKind) -> Error {
+        Error::Expected(k, Received::ReceivedOtherValue(self.clone().wrap().to_io_value()))
+    }
+
     pub fn is_boolean(&self) -> bool {
         self.as_boolean().is_some()
     }
@@ -268,6 +272,10 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         } else {
             None
         }
+    }
+
+    pub fn to_boolean(&self) -> Result<bool, Error> {
+        self.as_boolean().ok_or_else(|| self.expected(ExpectedKind::Boolean))
     }
 
     pub fn is_float(&self) -> bool {
@@ -290,6 +298,10 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         }
     }
 
+    pub fn to_float(&self) -> Result<f32, Error> {
+        self.as_float().ok_or_else(|| self.expected(ExpectedKind::Float))
+    }
+
     pub fn is_double(&self) -> bool {
         self.as_double().is_some()
     }
@@ -308,6 +320,10 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         } else {
             None
         }
+    }
+
+    pub fn to_double(&self) -> Result<f64, Error> {
+        self.as_double().ok_or_else(|| self.expected(ExpectedKind::Double))
     }
 
     pub fn is_signedinteger(&self) -> bool {
@@ -330,6 +346,10 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         }
     }
 
+    pub fn to_signedinteger(&self) -> Result<&BigInt, Error> {
+        self.as_signedinteger().ok_or_else(|| self.expected(ExpectedKind::SignedInteger))
+    }
+
     pub fn as_u8(&self) -> Option<u8> { self.as_signedinteger().and_then(|i| i.to_u8()) }
     pub fn as_i8(&self) -> Option<i8> { self.as_signedinteger().and_then(|i| i.to_i8()) }
     pub fn as_u16(&self) -> Option<u16> { self.as_signedinteger().and_then(|i| i.to_u16()) }
@@ -338,6 +358,52 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     pub fn as_i32(&self) -> Option<i32> { self.as_signedinteger().and_then(|i| i.to_i32()) }
     pub fn as_u64(&self) -> Option<u64> { self.as_signedinteger().and_then(|i| i.to_u64()) }
     pub fn as_i64(&self) -> Option<i64> { self.as_signedinteger().and_then(|i| i.to_i64()) }
+
+    pub fn to_i8(&self) -> Result<i8, Error> {
+        let i = self.to_signedinteger()?;
+        i.to_i8().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
+    }
+
+    pub fn to_u8(&self) -> Result<u8, Error> {
+        let i = self.to_signedinteger()?;
+        i.to_u8().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
+    }
+
+    pub fn to_u16(&self) -> Result<u16, Error> {
+        let i = self.to_signedinteger()?;
+        i.to_u16().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
+    }
+
+    pub fn to_i16(&self) -> Result<i16, Error> {
+        let i = self.to_signedinteger()?;
+        i.to_i16().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
+    }
+
+    pub fn to_u32(&self) -> Result<u32, Error> {
+        let i = self.to_signedinteger()?;
+        i.to_u32().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
+    }
+
+    pub fn to_i32(&self) -> Result<i32, Error> {
+        let i = self.to_signedinteger()?;
+        i.to_i32().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
+    }
+
+    pub fn to_u64(&self) -> Result<u64, Error> {
+        let i = self.to_signedinteger()?;
+        i.to_u64().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
+    }
+
+    pub fn to_i64(&self) -> Result<i64, Error> {
+        let i = self.to_signedinteger()?;
+        i.to_i64().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
+    }
+
+    pub fn to_char(&self) -> Result<char, Error> {
+        let fs = self.to_simple_record("UnicodeScalar", Some(1))?;
+        let c = fs[0].value().to_u32()?;
+        char::try_from(c).or_else(|_| Err(Error::InvalidUnicodeScalar(c)))
+    }
 
     pub fn is_string(&self) -> bool {
         self.as_string().is_some()
@@ -359,6 +425,10 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         }
     }
 
+    pub fn to_string(&self) -> Result<&String, Error> {
+        self.as_string().ok_or_else(|| self.expected(ExpectedKind::String))
+    }
+
     pub fn is_bytestring(&self) -> bool {
         self.as_bytestring().is_some()
     }
@@ -377,6 +447,10 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         } else {
             None
         }
+    }
+
+    pub fn to_bytestring(&self) -> Result<&Vec<u8>, Error> {
+        self.as_bytestring().ok_or_else(|| self.expected(ExpectedKind::ByteString))
     }
 
     pub fn symbol(s: &str) -> Value<N, D> {
@@ -401,6 +475,10 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         } else {
             None
         }
+    }
+
+    pub fn to_symbol(&self) -> Result<&String, Error> {
+        self.as_symbol().ok_or_else(|| self.expected(ExpectedKind::Symbol))
     }
 
     pub fn record(label: N, fields: Vec<N>) -> Value<N, D> {
@@ -435,6 +513,10 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         }
     }
 
+    pub fn to_record(&self, arity: Option<usize>) -> Result<&Record<N, D>, Error> {
+        self.as_record(arity).ok_or_else(|| self.expected(ExpectedKind::Record(arity)))
+    }
+
     pub fn simple_record(label: &str, fields: Vec<N>) -> Value<N, D> {
         Value::record(Value::symbol(label).wrap(), fields)
     }
@@ -450,6 +532,23 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
                 _ => None
             }
         })
+    }
+
+    pub fn to_simple_record(&self, label: &'static str, arity: Option<usize>) ->
+        Result<&Vec<N>, Error>
+    {
+        self.as_simple_record(label, arity)
+            .ok_or_else(|| self.expected(ExpectedKind::SimpleRecord(label, arity)))
+    }
+
+    pub fn to_option(&self) -> Result<Option<&N>, Error> {
+        match self.as_simple_record("None", Some(0)) {
+            Some(_fs) => Ok(None),
+            None => match self.as_simple_record("Some", Some(1)) {
+                Some(fs) => Ok(Some(&fs[0])),
+                None => Err(self.expected(ExpectedKind::Option))
+            }
+        }
     }
 
     pub fn is_sequence(&self) -> bool {
@@ -472,6 +571,10 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         }
     }
 
+    pub fn to_sequence(&self) -> Result<&Vec<N>, Error> {
+        self.as_sequence().ok_or_else(|| self.expected(ExpectedKind::Sequence))
+    }
+
     pub fn is_set(&self) -> bool {
         self.as_set().is_some()
     }
@@ -492,6 +595,10 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         }
     }
 
+    pub fn to_set(&self) -> Result<&Set<N>, Error> {
+        self.as_set().ok_or_else(|| self.expected(ExpectedKind::Set))
+    }
+
     pub fn is_dictionary(&self) -> bool {
         self.as_dictionary().is_some()
     }
@@ -510,6 +617,10 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         } else {
             None
         }
+    }
+
+    pub fn to_dictionary(&self) -> Result<&Map<N, N>, Error> {
+        self.as_dictionary().ok_or_else(|| self.expected(ExpectedKind::Dictionary))
     }
 
     pub fn copy_via<M: NestedValue<E>, E: Domain, F>(&self, f: &F) -> Value<M, E>
@@ -660,6 +771,11 @@ impl<D: Domain> NestedValue<D> for PlainValue<D> {
         &(self.0).1
     }
 
+    fn pieces(self) -> (Vec<Self>, Value<Self, D>) {
+        let AnnotatedValue(anns, v) = self.0;
+        (anns, v)
+    }
+
     fn value_owned(self) -> Value<Self, D> {
         (self.0).1
     }
@@ -715,6 +831,13 @@ impl<D: Domain> NestedValue<D> for RcValue<D> {
 
     fn value(&self) -> &Value<Self, D> {
         &(self.0).1
+    }
+
+    fn pieces(self) -> (Vec<Self>, Value<Self, D>) {
+        match Rc::try_unwrap(self.0) {
+            Ok(AnnotatedValue(anns, v)) => (anns, v),
+            Err(r) => (r.0.clone(), r.1.clone()),
+        }
     }
 
     fn value_owned(self) -> Value<Self, D> {
@@ -774,6 +897,13 @@ impl<D: Domain> NestedValue<D> for ArcValue<D> {
         &(self.0).1
     }
 
+    fn pieces(self) -> (Vec<Self>, Value<Self, D>) {
+        match Arc::try_unwrap(self.0) {
+            Ok(AnnotatedValue(anns, v)) => (anns, v),
+            Err(r) => (r.0.clone(), r.1.clone()),
+        }
+    }
+
     fn value_owned(self) -> Value<Self, D> {
         Arc::try_unwrap(self.0).unwrap_or_else(|_| panic!("value_owned on ArcValue with refcount greater than one")).1
     }
@@ -807,6 +937,12 @@ impl Domain for NullDomain {}
 pub struct IOValue(Arc<AnnotatedValue<IOValue, NullDomain>>);
 pub type UnwrappedIOValue = Value<IOValue, NullDomain>;
 
+lazy_static! {
+    pub static ref FALSE: IOValue = IOValue(Arc::new(AnnotatedValue(Vec::new(), Value::Boolean(false))));
+    pub static ref TRUE: IOValue = IOValue(Arc::new(AnnotatedValue(Vec::new(), Value::Boolean(true))));
+    pub static ref EMPTY_SEQ: IOValue = IOValue(Arc::new(AnnotatedValue(Vec::new(), Value::Sequence(Vec::new()))));
+}
+
 impl NestedValue<NullDomain> for IOValue {
     type BoxType = Self;
 
@@ -832,6 +968,13 @@ impl NestedValue<NullDomain> for IOValue {
 
     fn value(&self) -> &Value<Self, NullDomain> {
         &(self.0).1
+    }
+
+    fn pieces(self) -> (Vec<Self>, Value<Self, NullDomain>) {
+        match Arc::try_unwrap(self.0) {
+            Ok(AnnotatedValue(anns, v)) => (anns, v),
+            Err(r) => (r.0.clone(), r.1.clone()),
+        }
     }
 
     fn value_owned(self) -> Value<Self, NullDomain> {
