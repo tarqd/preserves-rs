@@ -78,6 +78,15 @@ impl CompoundBody {
         Ok(result)
     }
 
+    pub fn skip_remainder<'de, R: Reader<'de>>(&mut self, read: &mut R) ->
+        ReaderResult<()>
+    {
+        while let true = self.more_expected(read)? {
+            read.skip_value()?;
+        }
+        Ok(())
+    }
+
     pub fn ensure_more_expected<'de, R: Reader<'de>>(&mut self, read: &mut R) -> ReaderResult<()> {
         if self.more_expected(read)? {
             Ok(())
