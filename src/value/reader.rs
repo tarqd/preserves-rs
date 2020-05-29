@@ -701,12 +701,22 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for BinaryReader<'de, S> {
                 let bs: &[u8] = &self.readbytes(4)?;
                 Ok(f32::from_bits(u32::from_be_bytes(bs.try_into().unwrap())))
             },
+            (Op::Misc(0), 3) => {
+                self.skip()?;
+                let bs: &[u8] = &self.readbytes(8)?;
+                Ok(f64::from_bits(u64::from_be_bytes(bs.try_into().unwrap())) as f32)
+            },
             _ => Err(self.expected(ExpectedKind::Float)),
         }
     }
 
     fn next_double(&mut self) -> ReaderResult<f64> {
         match self.peek_next_nonannotation_op()? {
+            (Op::Misc(0), 2) => {
+                self.skip()?;
+                let bs: &[u8] = &self.readbytes(4)?;
+                Ok(f32::from_bits(u32::from_be_bytes(bs.try_into().unwrap())) as f64)
+            },
             (Op::Misc(0), 3) => {
                 self.skip()?;
                 let bs: &[u8] = &self.readbytes(8)?;
