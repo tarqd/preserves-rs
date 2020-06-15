@@ -27,13 +27,15 @@ pub enum ExpectedKind {
     Float,
     Double,
 
+    SignedIntegerI128,
+    SignedIntegerU128,
     SignedInteger,
     String,
     ByteString,
     Symbol,
 
     Record(Option<usize>),
-    SimpleRecord(&'static str, Option<usize>),
+    SimpleRecord(String, Option<usize>),
     Sequence,
     Set,
     Dictionary,

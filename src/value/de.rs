@@ -1,7 +1,6 @@
 use crate::value::value::{Float, Double};
 use crate::value::{Value, NestedValue, IOValue, UnwrappedIOValue, Map};
 use crate::error::{Error, ExpectedKind, Received};
-use num::traits::cast::ToPrimitive;
 use serde::Deserialize;
 use serde::de::{Visitor, SeqAccess, MapAccess, EnumAccess, VariantAccess, DeserializeSeed};
 use std::iter::Iterator;
@@ -43,14 +42,6 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer<'de>
             Value::Boolean(b) => visitor.visit_bool(*b),
             Value::Float(Float(f)) => visitor.visit_f32(*f),
             Value::Double(Double(d)) => visitor.visit_f64(*d),
-            Value::SignedInteger(ref i) =>
-                match i.to_i64() {
-                    None => match i.to_u64() {
-                        None => Err(Error::NumberOutOfRange(i.clone())),
-                        Some(n) => visitor.visit_u64(n),
-                    }
-                    Some(n) => visitor.visit_i64(n),
-                }
             Value::String(ref s) => visitor.visit_str(&s),
             Value::ByteString(_) => self.deserialize_bytes(visitor),
             Value::Record(_) =>
@@ -67,7 +58,16 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer<'de>
                 }
             Value::Sequence(ref v) => visitor.visit_seq(VecSeq::new(self, v.iter())),
             Value::Dictionary(ref d) => visitor.visit_map(DictMap::new(self, d)),
-            _ => Err(Error::CannotDeserializeAny),
+            _ => match v.as_i64() {
+                Some(i) => visitor.visit_i64(i),
+                None => match v.as_u64() {
+                    Some(u) => visitor.visit_u64(u),
+                    None => match v.as_signedinteger() {
+                        Some(n) => Err(Error::NumberOutOfRange(n.into())),
+                        None => Err(Error::CannotDeserializeAny),
+                    }
+                }
+            }
         }
     }
 
@@ -328,9 +328,9 @@ impl<'a, 'de> EnumAccess<'de> for &'a mut Deserializer<'de> {
     fn variant_seed<V>(self, seed: V)
                        -> Result<(V::Value, Self::Variant)> where V: DeserializeSeed<'de>
     {
-        let (lp, _) = self.check(|v| v.as_record(None), ExpectedKind::Record(None))?;
+        let r = self.check(|v| v.as_record(None), ExpectedKind::Record(None))?;
         let v = self.input;
-        self.input = IOValue::boxunwrap(lp);
+        self.input = r.label();
         let variant = seed.deserialize(&mut *self)?;
         self.input = v;
         Ok((variant, self))
@@ -345,18 +345,18 @@ impl<'a, 'de> VariantAccess<'de> for &'a mut Deserializer<'de> {
     }
 
     fn newtype_variant_seed<T>(self, seed: T) -> Result<T::Value> where T: DeserializeSeed<'de> {
-        let (_, fs) = self.check(|v| v.as_record(Some(1)), ExpectedKind::Record(Some(1)))?;
-        self.input = &fs[0];
+        let r = self.check(|v| v.as_record(Some(1)), ExpectedKind::Record(Some(1)))?;
+        self.input = &r.fields()[0];
         seed.deserialize(&mut *self)
     }
 
     fn tuple_variant<V>(self, _len: usize, visitor: V) -> Result<V::Value> where V: Visitor<'de> {
-        visitor.visit_seq(VecSeq::new(self, self.input.value().as_record(None).unwrap().1.iter()))
+        visitor.visit_seq(VecSeq::new(self, self.input.value().as_record(None).unwrap().fields().iter()))
     }
 
     fn struct_variant<V>(self, fields: &'static [&'static str], visitor: V)
                          -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_seq(VecSeq::new(self, self.input.value().as_record(Some(fields.len())).unwrap().1.iter()))
+        visitor.visit_seq(VecSeq::new(self, self.input.value().as_record(Some(fields.len())).unwrap().fields().iter()))
     }
 }

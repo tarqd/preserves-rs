@@ -147,8 +147,7 @@ mod ieee754_section_5_10_total_order_tests {
 
 #[cfg(test)]
 mod value_tests {
-    use crate::value::{Value, PlainValue};
-    use num::bigint::BigInt;
+    use crate::value::{Value, PlainValue, value::Record, signed_integer::SignedInteger};
     use super::dom::Dom;
 
     type VV = Value<PlainValue<Dom>, Dom>;
@@ -179,11 +178,9 @@ mod value_tests {
     #[test] fn signedinteger_mut() {
         let mut i = VV::from(123);
         assert!(i.is_signedinteger());
-        *(i.as_signedinteger_mut().unwrap()) = BigInt::from(234);
+        *(i.as_signedinteger_mut().unwrap()) = SignedInteger::from(234i128);
         assert_eq!(i, VV::from(234));
-
-        use num::traits::cast::ToPrimitive;
-        assert_eq!(i.as_signedinteger().unwrap().to_i64().unwrap(), 234);
+        assert_eq!(i.as_i().unwrap(), 234);
     }
 
     #[test] fn string_mut() {
@@ -209,13 +206,13 @@ mod value_tests {
 
     #[test] fn record_mut() {
         let says = VV::symbol("says").wrap();
-        let mut r = VV::record(says.clone(), vec![VV::from("Tony").wrap(), VV::from("Hello!").wrap()]);
+        let mut r = VV::Record(Record(vec![says.clone(), VV::from("Tony").wrap(), VV::from("Hello!").wrap()]));
         assert_eq!(r.as_record_mut(Some(0)), None);
         assert_eq!(r.as_record_mut(Some(1)), None);
         assert!(r.as_record_mut(Some(2)).is_some());
         assert_eq!(r.as_record_mut(Some(3)), None);
-        r.as_record_mut(None).unwrap().1[0] = VV::from("Alice").wrap();
-        assert_eq!(r, VV::record(says, vec![VV::from("Alice").wrap(), VV::from("Hello!").wrap()]));
+        r.as_record_mut(None).unwrap().fields_mut()[0] = VV::from("Alice").wrap();
+        assert_eq!(r, VV::Record(Record(vec![says, VV::from("Alice").wrap(), VV::from("Hello!").wrap()])));
     }
 
     #[test] fn sequence_mut() {
@@ -275,9 +272,9 @@ mod decoder_tests {
         assert_eq!(buf.len(), 12);
         let mut d = decoder::from_bytes(&mut buf);
         assert_eq!(d.read.source.index, 0);
-        assert_eq!(d.demand_next().unwrap().value(), &Value::simple_record("Ping", vec![]));
+        assert_eq!(d.demand_next().unwrap().value(), &Value::simple_record0("Ping"));
         assert_eq!(d.read.source.index, 6);
-        assert_eq!(d.demand_next().unwrap().value(), &Value::simple_record("Pong", vec![]));
+        assert_eq!(d.demand_next().unwrap().value(), &Value::simple_record0("Pong"));
         assert_eq!(d.read.source.index, 12);
         assert!(d.next().is_none());
         assert!(if let Err(e) = d.demand_next() { is_eof_io_error(&e) } else { false });

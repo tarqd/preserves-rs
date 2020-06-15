@@ -1,7 +1,9 @@
 use num::bigint::BigInt;
 use num::traits::cast::ToPrimitive;
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::convert::TryFrom;
+use std::convert::TryInto;
 use std::fmt::Debug;
 use std::hash::{Hash, Hasher};
 use std::ops::Index;
@@ -12,6 +14,7 @@ use std::vec::Vec;
 pub use std::collections::BTreeSet as Set;
 pub use std::collections::BTreeMap as Map;
 
+use super::signed_integer::SignedInteger;
 use crate::error::{Error, ExpectedKind, Received};
 
 pub trait Domain: Sized + Debug + Clone + Eq + Hash + Ord {
@@ -23,13 +26,8 @@ pub trait Domain: Sized + Debug + Clone + Eq + Hash + Ord {
 }
 
 pub trait NestedValue<D: Domain>: Sized + Debug + Clone + Eq + Hash + Ord {
-    type BoxType: Sized + Debug + Clone + Eq + Hash + Ord;
-
     fn wrap(v: Value<Self, D>) -> Self;
     fn wrap_ann(anns: Vec<Self>, v: Value<Self, D>) -> Self;
-
-    fn boxwrap(self) -> Self::BoxType;
-    fn boxunwrap(b: &Self::BoxType) -> &Self;
 
     fn annotations(&self) -> &[Self];
     fn value(&self) -> &Value<Self, D>;
@@ -66,11 +64,11 @@ pub enum Value<N, D> where N: NestedValue<D>, D: Domain {
     Boolean(bool),
     Float(Float),
     Double(Double),
-    SignedInteger(BigInt),
+    SignedInteger(SignedInteger),
     String(String),
     ByteString(Vec<u8>),
     Symbol(String),
-    Record(Record<N, D>),
+    Record(Record<N>),
     Sequence(Vec<N>),
     Set(Set<N>),
     Dictionary(Map<N, N>),
@@ -85,8 +83,43 @@ pub struct Float(pub f32);
 #[derive(Clone, Debug)]
 pub struct Double(pub f64);
 
-/// A Record `Value`
-pub type Record<N, D> = (<N as NestedValue<D>>::BoxType, Vec<N>);
+/// A Record `Value` -- INVARIANT: length always non-zero
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Record<N>(pub Vec<N>);
+
+impl<N> Record<N> {
+    pub fn label(&self) -> &N {
+        &self.0[0]
+    }
+
+    pub fn label_mut(&mut self) -> &mut N {
+        &mut self.0[0]
+    }
+
+    pub fn arity(&self) -> usize {
+        self.0.len() - 1
+    }
+
+    pub fn fields(&self) -> &[N] {
+        &self.0[1..]
+    }
+
+    pub fn fields_mut(&mut self) -> &mut [N] {
+        &mut self.0[1..]
+    }
+
+    pub fn fields_vec(&self) -> &Vec<N> {
+        &self.0
+    }
+
+    pub fn fields_vec_mut(&mut self) -> &mut Vec<N> {
+        &mut self.0
+    }
+
+    pub fn finish<D: Domain>(self) -> Value<N, D> where N: NestedValue<D> {
+        Value::Record(self)
+    }
+}
 
 impl From<f32> for Float {
     fn from(v: f32) -> Self {
@@ -185,9 +218,9 @@ impl<N: NestedValue<D>, D: Domain> From<u32> for Value<N, D> { fn from(v: u32) -
 impl<N: NestedValue<D>, D: Domain> From<i32> for Value<N, D> { fn from(v: i32) -> Self { Value::from(i128::from(v)) } }
 impl<N: NestedValue<D>, D: Domain> From<u64> for Value<N, D> { fn from(v: u64) -> Self { Value::from(i128::from(v)) } }
 impl<N: NestedValue<D>, D: Domain> From<i64> for Value<N, D> { fn from(v: i64) -> Self { Value::from(i128::from(v)) } }
-impl<N: NestedValue<D>, D: Domain> From<u128> for Value<N, D> { fn from(v: u128) -> Self { Value::SignedInteger(BigInt::from(v)) } }
-impl<N: NestedValue<D>, D: Domain> From<i128> for Value<N, D> { fn from(v: i128) -> Self { Value::SignedInteger(BigInt::from(v)) } }
-impl<N: NestedValue<D>, D: Domain> From<BigInt> for Value<N, D> { fn from(v: BigInt) -> Self { Value::SignedInteger(v) } }
+impl<N: NestedValue<D>, D: Domain> From<u128> for Value<N, D> { fn from(v: u128) -> Self { Value::SignedInteger(SignedInteger::from(v)) } }
+impl<N: NestedValue<D>, D: Domain> From<i128> for Value<N, D> { fn from(v: i128) -> Self { Value::SignedInteger(SignedInteger::from(v)) } }
+impl<N: NestedValue<D>, D: Domain> From<&BigInt> for Value<N, D> { fn from(v: &BigInt) -> Self { Value::SignedInteger(SignedInteger::from(Cow::Borrowed(v))) } }
 
 impl<N: NestedValue<D>, D: Domain> From<&str> for Value<N, D> { fn from(v: &str) -> Self { Value::String(String::from(v)) } }
 impl<N: NestedValue<D>, D: Domain> From<String> for Value<N, D> { fn from(v: String) -> Self { Value::String(v) } }
@@ -223,10 +256,10 @@ impl<N: NestedValue<D>, D: Domain> Debug for Value<N, D> {
                     write!(f, "{}", v)
                 }
             }
-            Value::Record((ref l, ref fs)) => {
+            Value::Record(ref r) => {
                 f.write_str("<")?;
-                l.fmt(f)?;
-                for v in fs {
+                r.label().fmt(f)?;
+                for v in r.fields() {
                     f.write_str(" ")?;
                     v.fmt(f)?;
                 }
@@ -330,73 +363,129 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         self.as_signedinteger().is_some()
     }
 
-    pub fn as_signedinteger(&self) -> Option<&BigInt> {
-        if let Value::SignedInteger(ref i) = *self {
-            Some(i)
+    pub fn as_signedinteger(&self) -> Option<&SignedInteger> {
+        if let Value::SignedInteger(ref n) = *self {
+            Some(n)
         } else {
             None
         }
     }
 
-    pub fn as_signedinteger_mut(&mut self) -> Option<&mut BigInt> {
-        if let Value::SignedInteger(ref mut i) = *self {
-            Some(i)
+    pub fn as_signedinteger_mut(&mut self) -> Option<&mut SignedInteger> {
+        if let Value::SignedInteger(ref mut n) = *self {
+            Some(n)
         } else {
             None
         }
     }
 
-    pub fn to_signedinteger(&self) -> Result<&BigInt, Error> {
+    pub fn to_signedinteger(&self) -> Result<&SignedInteger, Error> {
         self.as_signedinteger().ok_or_else(|| self.expected(ExpectedKind::SignedInteger))
     }
 
-    pub fn as_u8(&self) -> Option<u8> { self.as_signedinteger().and_then(|i| i.to_u8()) }
-    pub fn as_i8(&self) -> Option<i8> { self.as_signedinteger().and_then(|i| i.to_i8()) }
-    pub fn as_u16(&self) -> Option<u16> { self.as_signedinteger().and_then(|i| i.to_u16()) }
-    pub fn as_i16(&self) -> Option<i16> { self.as_signedinteger().and_then(|i| i.to_i16()) }
-    pub fn as_u32(&self) -> Option<u32> { self.as_signedinteger().and_then(|i| i.to_u32()) }
-    pub fn as_i32(&self) -> Option<i32> { self.as_signedinteger().and_then(|i| i.to_i32()) }
-    pub fn as_u64(&self) -> Option<u64> { self.as_signedinteger().and_then(|i| i.to_u64()) }
-    pub fn as_i64(&self) -> Option<i64> { self.as_signedinteger().and_then(|i| i.to_i64()) }
+    pub fn is_i(&self) -> bool {
+        self.as_i().is_some()
+    }
+
+    pub fn as_i(&self) -> Option<i128> {
+        self.as_signedinteger().and_then(|n| n.try_into().ok())
+    }
+
+    pub fn to_i(&self) -> Result<i128, Error> {
+        self.as_i().ok_or_else(|| self.expected(ExpectedKind::SignedIntegerI128))
+    }
+
+    pub fn is_u(&self) -> bool {
+        self.as_u().is_some()
+    }
+
+    pub fn as_u(&self) -> Option<u128> {
+        self.as_signedinteger().and_then(|n| n.try_into().ok())
+    }
+
+    pub fn to_u(&self) -> Result<u128, Error> {
+        self.as_u().ok_or_else(|| self.expected(ExpectedKind::SignedIntegerU128))
+    }
+
+    pub fn as_u8(&self) -> Option<u8> { self.as_u().and_then(|i| i.to_u8()) }
+    pub fn as_i8(&self) -> Option<i8> { self.as_i().and_then(|i| i.to_i8()) }
+    pub fn as_u16(&self) -> Option<u16> { self.as_u().and_then(|i| i.to_u16()) }
+    pub fn as_i16(&self) -> Option<i16> { self.as_i().and_then(|i| i.to_i16()) }
+    pub fn as_u32(&self) -> Option<u32> { self.as_u().and_then(|i| i.to_u32()) }
+    pub fn as_i32(&self) -> Option<i32> { self.as_i().and_then(|i| i.to_i32()) }
+    pub fn as_u64(&self) -> Option<u64> { self.as_u().and_then(|i| i.to_u64()) }
+    pub fn as_i64(&self) -> Option<i64> { self.as_i().and_then(|i| i.to_i64()) }
+    pub fn as_u128(&self) -> Option<u128> { self.as_u().and_then(|i| i.to_u128()) }
+    pub fn as_i128(&self) -> Option<i128> { self.as_i().and_then(|i| i.to_i128()) }
 
     pub fn to_i8(&self) -> Result<i8, Error> {
-        let i = self.to_signedinteger()?;
-        i.to_i8().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
+        match self.as_i() {
+            Some(i) => i.to_i8().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
+            None => Err(self.expected(ExpectedKind::SignedInteger)),
+        }
     }
 
     pub fn to_u8(&self) -> Result<u8, Error> {
-        let i = self.to_signedinteger()?;
-        i.to_u8().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
-    }
-
-    pub fn to_u16(&self) -> Result<u16, Error> {
-        let i = self.to_signedinteger()?;
-        i.to_u16().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
+        match self.as_u() {
+            Some(i) => i.to_u8().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
+            None => Err(self.expected(ExpectedKind::SignedInteger)),
+        }
     }
 
     pub fn to_i16(&self) -> Result<i16, Error> {
-        let i = self.to_signedinteger()?;
-        i.to_i16().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
+        match self.as_i() {
+            Some(i) => i.to_i16().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
+            None => Err(self.expected(ExpectedKind::SignedInteger)),
+        }
     }
 
-    pub fn to_u32(&self) -> Result<u32, Error> {
-        let i = self.to_signedinteger()?;
-        i.to_u32().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
+    pub fn to_u16(&self) -> Result<u16, Error> {
+        match self.as_u() {
+            Some(i) => i.to_u16().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
+            None => Err(self.expected(ExpectedKind::SignedInteger)),
+        }
     }
 
     pub fn to_i32(&self) -> Result<i32, Error> {
-        let i = self.to_signedinteger()?;
-        i.to_i32().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
+        match self.as_i() {
+            Some(i) => i.to_i32().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
+            None => Err(self.expected(ExpectedKind::SignedInteger)),
+        }
     }
 
-    pub fn to_u64(&self) -> Result<u64, Error> {
-        let i = self.to_signedinteger()?;
-        i.to_u64().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
+    pub fn to_u32(&self) -> Result<u32, Error> {
+        match self.as_u() {
+            Some(i) => i.to_u32().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
+            None => Err(self.expected(ExpectedKind::SignedInteger)),
+        }
     }
 
     pub fn to_i64(&self) -> Result<i64, Error> {
-        let i = self.to_signedinteger()?;
-        i.to_i64().ok_or_else(|| Error::NumberOutOfRange(i.clone()))
+        match self.as_i() {
+            Some(i) => i.to_i64().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
+            None => Err(self.expected(ExpectedKind::SignedInteger)),
+        }
+    }
+
+    pub fn to_u64(&self) -> Result<u64, Error> {
+        match self.as_u() {
+            Some(i) => i.to_u64().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
+            None => Err(self.expected(ExpectedKind::SignedInteger)),
+        }
+    }
+
+    pub fn to_i128(&self) -> Result<i128, Error> {
+        match self.as_i() {
+            Some(i) => i.to_i128().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
+            None => Err(self.expected(ExpectedKind::SignedInteger)),
+        }
+    }
+
+    pub fn to_u128(&self) -> Result<u128, Error> {
+        match self.as_u() {
+            Some(i) => i.to_u128().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
+            None => Err(self.expected(ExpectedKind::SignedInteger)),
+        }
     }
 
     pub fn to_char(&self) -> Result<char, Error> {
@@ -481,18 +570,24 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         self.as_symbol().ok_or_else(|| self.expected(ExpectedKind::Symbol))
     }
 
-    pub fn record(label: N, fields: Vec<N>) -> Value<N, D> {
-        Value::Record((label.boxwrap(), fields))
+    pub fn record(label: N, expected_arity: usize) -> Record<N> {
+        let mut v = Vec::with_capacity(expected_arity + 1);
+        v.push(label);
+        Record(v)
     }
 
     pub fn is_record(&self) -> bool {
-        self.as_record(None).is_some()
+        if let Value::Record(_) = *self {
+            true
+        } else {
+            false
+        }
     }
 
-    pub fn as_record(&self, arity: Option<usize>) -> Option<&Record<N, D>> {
+    pub fn as_record(&self, arity: Option<usize>) -> Option<&Record<N>> {
         if let Value::Record(ref r) = *self {
             match arity {
-                Some(expected) if r.1.len() == expected => Some(r),
+                Some(expected) if r.arity() == expected => Some(r),
                 Some(_other) => None,
                 None => Some(r)
             }
@@ -501,10 +596,10 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         }
     }
 
-    pub fn as_record_mut(&mut self, arity: Option<usize>) -> Option<&mut Record<N, D>> {
+    pub fn as_record_mut(&mut self, arity: Option<usize>) -> Option<&mut Record<N>> {
         if let Value::Record(ref mut r) = *self {
             match arity {
-                Some(expected) if r.1.len() == expected => Some(r),
+                Some(expected) if r.arity() == expected => Some(r),
                 Some(_other) => None,
                 None => Some(r)
             }
@@ -513,32 +608,42 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         }
     }
 
-    pub fn to_record(&self, arity: Option<usize>) -> Result<&Record<N, D>, Error> {
+    pub fn to_record(&self, arity: Option<usize>) -> Result<&Record<N>, Error> {
         self.as_record(arity).ok_or_else(|| self.expected(ExpectedKind::Record(arity)))
     }
 
-    pub fn simple_record(label: &str, fields: Vec<N>) -> Value<N, D> {
-        Value::record(Value::symbol(label).wrap(), fields)
+    pub fn simple_record(label: &str, expected_arity: usize) -> Record<N> {
+        Self::record(Value::symbol(label).wrap(), expected_arity)
+    }
+
+    pub fn simple_record0(label: &str) -> Value<N, D> {
+        Self::simple_record(label, 0).finish()
+    }
+
+    pub fn simple_record1(label: &str, field: N) -> Value<N, D> {
+        let mut r = Self::simple_record(label, 1);
+        r.fields_vec_mut().push(field);
+        r.finish()
     }
 
     pub fn is_simple_record(&self, label: &str, arity: Option<usize>) -> bool {
         self.as_simple_record(label, arity).is_some()
     }
 
-    pub fn as_simple_record(&self, label: &str, arity: Option<usize>) -> Option<&Vec<N>> {
-        self.as_record(arity).and_then(|(lp,fs)| {
-            match N::boxunwrap(lp).value() {
-                Value::Symbol(ref s) if s == label => Some(fs),
+    pub fn as_simple_record(&self, label: &str, arity: Option<usize>) -> Option<&[N]> {
+        self.as_record(arity).and_then(|r| {
+            match r.label().value() {
+                Value::Symbol(ref s) if s == label => Some(r.fields()),
                 _ => None
             }
         })
     }
 
-    pub fn to_simple_record(&self, label: &'static str, arity: Option<usize>) ->
-        Result<&Vec<N>, Error>
+    pub fn to_simple_record(&self, label: &str, arity: Option<usize>) ->
+        Result<&[N], Error>
     {
         self.as_simple_record(label, arity)
-            .ok_or_else(|| self.expected(ExpectedKind::SimpleRecord(label, arity)))
+            .ok_or_else(|| self.expected(ExpectedKind::SimpleRecord(label.to_owned(), arity)))
     }
 
     pub fn to_option(&self) -> Result<Option<&N>, Error> {
@@ -631,13 +736,12 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
             Value::Boolean(b) => Value::Boolean(*b),
             Value::Float(f) => Value::Float(f.clone()),
             Value::Double(d) => Value::Double(d.clone()),
-            Value::SignedInteger(i) => Value::SignedInteger(i.clone()),
+            Value::SignedInteger(ref n) => Value::SignedInteger(n.clone()),
             Value::String(ref s) => Value::String(s.clone()),
             Value::ByteString(ref v) => Value::ByteString(v.clone()),
             Value::Symbol(ref v) => Value::Symbol(v.clone()),
-            Value::Record((ref l, ref fs)) =>
-                Value::Record((N::boxunwrap(l).copy_via::<M,E,F>(f).boxwrap(),
-                               fs.iter().map(|a| a.copy_via(f)).collect())),
+            Value::Record(ref r) =>
+                Value::Record(Record(r.fields_vec().iter().map(|a| a.copy_via(f)).collect())),
             Value::Sequence(ref v) => Value::Sequence(v.iter().map(|a| a.copy_via(f)).collect()),
             Value::Set(ref v) => Value::Set(v.iter().map(|a| a.copy_via(f)).collect()),
             Value::Dictionary(ref v) =>
@@ -745,22 +849,12 @@ impl<D: Domain> PlainValue<D> {
 }
 
 impl<D: Domain> NestedValue<D> for PlainValue<D> {
-    type BoxType = Box<Self>;
-
     fn wrap(v: Value<Self, D>) -> Self {
         Self::wrap_ann(Vec::new(), v)
     }
 
     fn wrap_ann(anns: Vec<Self>, v: Value<Self, D>) -> Self {
         PlainValue(AnnotatedValue(anns, v))
-    }
-
-    fn boxwrap(self) -> Self::BoxType {
-        Box::new(self)
-    }
-
-    fn boxunwrap(b: &Self::BoxType) -> &Self {
-        &**b
     }
 
     fn annotations(&self) -> &[Self] {
@@ -807,22 +901,12 @@ use std::rc::Rc;
 pub struct RcValue<D: Domain>(Rc<AnnotatedValue<RcValue<D>, D>>);
 
 impl<D: Domain> NestedValue<D> for RcValue<D> {
-    type BoxType = Self;
-
     fn wrap(v: Value<Self, D>) -> Self {
         Self::wrap_ann(Vec::new(), v)
     }
 
     fn wrap_ann(anns: Vec<Self>, v: Value<Self, D>) -> Self {
         RcValue(Rc::new(AnnotatedValue(anns, v)))
-    }
-
-    fn boxwrap(self) -> Self::BoxType {
-        self
-    }
-
-    fn boxunwrap(b: &Self::BoxType) -> &Self {
-        b
     }
 
     fn annotations(&self) -> &[Self] {
@@ -871,22 +955,12 @@ use std::sync::Arc;
 pub struct ArcValue<D: Domain>(Arc<AnnotatedValue<ArcValue<D>, D>>);
 
 impl<D: Domain> NestedValue<D> for ArcValue<D> {
-    type BoxType = Self;
-
     fn wrap(v: Value<Self, D>) -> Self {
         Self::wrap_ann(Vec::new(), v)
     }
 
     fn wrap_ann(anns: Vec<Self>, v: Value<Self, D>) -> Self {
         ArcValue(Arc::new(AnnotatedValue(anns, v)))
-    }
-
-    fn boxwrap(self) -> Self::BoxType {
-        self
-    }
-
-    fn boxunwrap(b: &Self::BoxType) -> &Self {
-        b
     }
 
     fn annotations(&self) -> &[Self] {
@@ -944,22 +1018,12 @@ lazy_static! {
 }
 
 impl NestedValue<NullDomain> for IOValue {
-    type BoxType = Self;
-
     fn wrap(v: Value<Self, NullDomain>) -> Self {
         Self::wrap_ann(Vec::new(), v)
     }
 
     fn wrap_ann(anns: Vec<Self>, v: Value<Self, NullDomain>) -> Self {
         IOValue(Arc::new(AnnotatedValue(anns, v)))
-    }
-
-    fn boxwrap(self) -> Self::BoxType {
-        self
-    }
-
-    fn boxunwrap(b: &Self::BoxType) -> &Self {
-        b
     }
 
     fn annotations(&self) -> &[Self] {

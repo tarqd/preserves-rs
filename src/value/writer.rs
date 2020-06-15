@@ -1,3 +1,4 @@
+use num;
 use num::bigint::BigInt;
 use num::cast::ToPrimitive;
 use std::convert::TryInto;
@@ -23,6 +24,8 @@ pub trait Writer {
     fn write_u32(&mut self, v: u32) -> Result;
     fn write_i64(&mut self, v: i64) -> Result;
     fn write_u64(&mut self, v: u64) -> Result;
+    fn write_i128(&mut self, v: i128) -> Result;
+    fn write_u128(&mut self, v: u128) -> Result;
     fn write_int(&mut self, v: &BigInt) -> Result;
 
     fn write_string(&mut self, v: &str) -> Result;
@@ -80,6 +83,13 @@ pub fn write_atom<W: std::io::Write>(w: &mut W, minor: AtomMinor, bs: &[u8]) -> 
     w.write_all(bs)
 }
 
+macro_rules! fits_in_bytes {
+    ($v:ident, $limit:literal) => ({
+        let bits = $limit * 8 - 1;
+        $v >= -(2 << bits) && $v < (2 << bits)
+    })
+}
+
 impl<W: std::io::Write> Writer for W {
     fn write_annotation_prefix(&mut self) -> Result {
         write_header(self, Op::Misc(0), 5)
@@ -126,7 +136,7 @@ impl<W: std::io::Write> Writer for W {
 
     fn write_i32(&mut self, v: i32) -> Result {
         if let Ok(w) = v.try_into() { return self.write_i16(w) }
-        if v >= -(2 << 23) && v < (2 << 23) {
+        if fits_in_bytes!(v, 3) {
             return write_atom(self, AtomMinor::SignedInteger, &[(v >> 16) as u8,
                                                                 (v >> 8) as u8,
                                                                 (v & 255) as u8]);
@@ -148,14 +158,14 @@ impl<W: std::io::Write> Writer for W {
 
     fn write_i64(&mut self, v: i64) -> Result {
         if let Ok(w) = v.try_into() { return self.write_i32(w) }
-        if v >= -(2 << 39) && v < (2 << 39) {
+        if fits_in_bytes!(v, 5) {
             return write_atom(self, AtomMinor::SignedInteger, &[(v >> 32) as u8,
                                                                 (v >> 24) as u8,
                                                                 (v >> 16) as u8,
                                                                 (v >> 8) as u8,
                                                                 (v & 255) as u8]);
         }
-        if v >= -(2 << 47) && v < (2 << 47) {
+        if fits_in_bytes!(v, 6) {
             return write_atom(self, AtomMinor::SignedInteger, &[(v >> 40) as u8,
                                                                 (v >> 32) as u8,
                                                                 (v >> 24) as u8,
@@ -163,7 +173,7 @@ impl<W: std::io::Write> Writer for W {
                                                                 (v >> 8) as u8,
                                                                 (v & 255) as u8]);
         }
-        if v >= -(2 << 55) && v < (2 << 55) {
+        if fits_in_bytes!(v, 7) {
             return write_atom(self, AtomMinor::SignedInteger, &[(v >> 48) as u8,
                                                                 (v >> 40) as u8,
                                                                 (v >> 32) as u8,
@@ -193,6 +203,27 @@ impl<W: std::io::Write> Writer for W {
                                                             (v >> 16) as u8,
                                                             (v >> 8) as u8,
                                                             (v & 255) as u8]);
+    }
+
+    fn write_i128(&mut self, v: i128) -> Result {
+        if let Ok(w) = v.try_into() { return self.write_i64(w) }
+        let bs: [u8; 16] = v.to_be_bytes();
+        if fits_in_bytes!(v, 9) { return write_atom(self, AtomMinor::SignedInteger, &bs[7..]); }
+        if fits_in_bytes!(v, 10) { return write_atom(self, AtomMinor::SignedInteger, &bs[6..]); }
+        if fits_in_bytes!(v, 11) { return write_atom(self, AtomMinor::SignedInteger, &bs[5..]); }
+        if fits_in_bytes!(v, 12) { return write_atom(self, AtomMinor::SignedInteger, &bs[4..]); }
+        if fits_in_bytes!(v, 13) { return write_atom(self, AtomMinor::SignedInteger, &bs[3..]); }
+        if fits_in_bytes!(v, 14) { return write_atom(self, AtomMinor::SignedInteger, &bs[2..]); }
+        if fits_in_bytes!(v, 15) { return write_atom(self, AtomMinor::SignedInteger, &bs[1..]); }
+        return write_atom(self, AtomMinor::SignedInteger, &bs);
+    }
+
+    fn write_u128(&mut self, v: u128) -> Result {
+        if let Ok(w) = v.try_into() { return self.write_i128(w) }
+        let bs: [u8; 16] = v.to_be_bytes();
+        write_header(self, Op::Atom(AtomMinor::SignedInteger), bs.len() + 1)?;
+        self.write_all(&[0])?;
+        self.write_all(&bs)
     }
 
     fn write_int(&mut self, v: &BigInt) -> Result {

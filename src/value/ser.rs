@@ -1,4 +1,4 @@
-use crate::value::{Value, Map, IOValue};
+use crate::value::{Value, value::Record, Map, IOValue};
 use serde::Serialize;
 
 #[derive(Debug)]
@@ -25,8 +25,7 @@ pub struct SerializeDictionary {
 }
 
 pub struct SerializeRecord {
-    name: &'static str,
-    vec: Vec<IOValue>,
+    r: Record<IOValue>,
 }
 
 pub struct SerializeSequence {
@@ -89,7 +88,7 @@ impl serde::Serializer for Serializer {
     }
 
     fn serialize_char(self, v: char) -> Result<Self::Ok> {
-        Ok(Value::simple_record("UnicodeScalar", vec![Value::from(v as u32).wrap()]).wrap())
+        Ok(Value::simple_record1("UnicodeScalar", Value::from(v as u32).wrap()).wrap())
     }
 
     fn serialize_str(self, v: &str) -> Result<Self::Ok> {
@@ -101,19 +100,19 @@ impl serde::Serializer for Serializer {
     }
 
     fn serialize_none(self) -> Result<Self::Ok> {
-        Ok(Value::simple_record("None", vec![]).wrap())
+        Ok(Value::simple_record0("None").wrap())
     }
 
     fn serialize_some<T: ?Sized>(self, v: &T) -> Result<Self::Ok> where T: Serialize {
-        Ok(Value::simple_record("Some", vec![to_value(v)]).wrap())
+        Ok(Value::simple_record1("Some", to_value(v)).wrap())
     }
 
     fn serialize_unit(self) -> Result<Self::Ok> {
-        Ok(Value::simple_record("tuple", vec![]).wrap())
+        Ok(Value::simple_record0("tuple").wrap())
     }
 
     fn serialize_unit_struct(self, name: &'static str) -> Result<Self::Ok> {
-        Ok(Value::simple_record(name, vec![]).wrap())
+        Ok(Value::simple_record0(name).wrap())
     }
 
     fn serialize_unit_variant(self,
@@ -122,7 +121,7 @@ impl serde::Serializer for Serializer {
                               variant_name: &'static str) ->
         Result<Self::Ok>
     {
-        Ok(Value::simple_record(variant_name, vec![]).wrap())
+        Ok(Value::simple_record0(variant_name).wrap())
     }
 
     fn serialize_newtype_struct<T: ?Sized>(self, name: &'static str, value: &T) ->
@@ -132,7 +131,7 @@ impl serde::Serializer for Serializer {
             Some(v) => Ok(v),
             None => {
                 // TODO: This is apparently discouraged, and we should apparently just serialize `value`?
-                Ok(Value::simple_record(name, vec![to_value(value)]).wrap())
+                Ok(Value::simple_record1(name, to_value(value)).wrap())
             }
         }
     }
@@ -144,7 +143,7 @@ impl serde::Serializer for Serializer {
                                             value: &T) ->
         Result<Self::Ok> where T: Serialize
     {
-        Ok(Value::simple_record(variant_name, vec![to_value(value)]).wrap())
+        Ok(Value::simple_record1(variant_name, to_value(value)).wrap())
     }
 
     fn serialize_seq(self, count: Option<usize>) -> Result<Self::SerializeSeq> {
@@ -153,13 +152,13 @@ impl serde::Serializer for Serializer {
     }
 
     fn serialize_tuple(self, count: usize) -> Result<Self::SerializeTuple> {
-        Ok(SerializeRecord { name: "tuple", vec: Vec::with_capacity(count) })
+        Ok(SerializeRecord { r: Value::simple_record("tuple", count) })
     }
 
     fn serialize_tuple_struct(self, name: &'static str, count: usize) ->
         Result<Self::SerializeTupleStruct>
     {
-        Ok(SerializeRecord { name, vec: Vec::with_capacity(count) })
+        Ok(SerializeRecord { r: Value::simple_record(name, count) })
     }
 
     fn serialize_tuple_variant(self,
@@ -169,7 +168,7 @@ impl serde::Serializer for Serializer {
                                count: usize) ->
         Result<Self::SerializeTupleVariant>
     {
-        Ok(SerializeRecord { name: variant_name, vec: Vec::with_capacity(count) })
+        Ok(SerializeRecord { r: Value::simple_record(variant_name, count) })
     }
 
     fn serialize_map(self, _count: Option<usize>) -> Result<Self::SerializeMap> {
@@ -177,7 +176,7 @@ impl serde::Serializer for Serializer {
     }
 
     fn serialize_struct(self, name: &'static str, count: usize) -> Result<Self::SerializeStruct> {
-        Ok(SerializeRecord { name, vec: Vec::with_capacity(count) })
+        Ok(SerializeRecord { r: Value::simple_record(name, count) })
     }
 
     fn serialize_struct_variant(self,
@@ -187,7 +186,7 @@ impl serde::Serializer for Serializer {
                                 count: usize) ->
         Result<Self::SerializeStructVariant>
     {
-        Ok(SerializeRecord { name: variant_name, vec: Vec::with_capacity(count) })
+        Ok(SerializeRecord { r: Value::simple_record(variant_name, count) })
     }
 }
 
@@ -213,12 +212,12 @@ impl serde::ser::SerializeMap for SerializeDictionary {
 
 impl SerializeRecord {
     fn push(&mut self, value: IOValue) -> Result<()> {
-        self.vec.push(value);
+        self.r.fields_vec_mut().push(value);
         Ok(())
     }
 
     fn finish(self) -> Result<IOValue> {
-        Ok(Value::simple_record(self.name, self.vec).wrap())
+        Ok(self.r.finish().wrap())
     }
 }
 

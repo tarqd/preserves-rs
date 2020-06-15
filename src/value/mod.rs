@@ -4,6 +4,7 @@ pub mod decoder;
 pub mod encoder;
 pub mod reader;
 pub mod ser;
+pub mod signed_integer;
 pub mod value;
 pub mod writer;
 

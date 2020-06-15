@@ -6,7 +6,8 @@ use std::convert::TryInto;
 use std::io::{Read, Error};
 use std::marker::PhantomData;
 use super::constants::{Op, InvalidOp, AtomMinor, CompoundMinor};
-use super::value::{Value, NestedValue, IOValue, FALSE, TRUE, Map, Set};
+use super::signed_integer::SignedInteger;
+use super::value::{Value, NestedValue, IOValue, FALSE, TRUE, Map, Set, Record};
 use crate::error::{self, ExpectedKind, Received, is_eof_io_error, io_eof, io_syntax_error};
 
 pub type IOResult<T> = std::result::Result<T, Error>;
@@ -138,6 +139,8 @@ pub trait Reader<'de> {
     fn next_u32(&mut self) -> ReaderResult<u32> { self.demand_next(false)?.value().to_u32() }
     fn next_i64(&mut self) -> ReaderResult<i64> { self.demand_next(false)?.value().to_i64() }
     fn next_u64(&mut self) -> ReaderResult<u64> { self.demand_next(false)?.value().to_u64() }
+    fn next_i128(&mut self) -> ReaderResult<i128> { self.demand_next(false)?.value().to_i128() }
+    fn next_u128(&mut self) -> ReaderResult<u128> { self.demand_next(false)?.value().to_u128() }
     fn next_float(&mut self) -> ReaderResult<f32> { self.demand_next(false)?.value().to_float() }
     fn next_double(&mut self) -> ReaderResult<f64> { self.demand_next(false)?.value().to_double() }
     fn next_char(&mut self) -> ReaderResult<char> { self.demand_next(false)?.value().to_char() }
@@ -169,7 +172,7 @@ pub trait Reader<'de> {
         }
     }
 
-    fn open_simple_record(&mut self, name: &'static str, arity: Option<usize>) ->
+    fn open_simple_record(&mut self, name: &str, arity: Option<usize>) ->
         ReaderResult<CompoundBody>
     where
         Self: Sized
@@ -179,7 +182,7 @@ pub trait Reader<'de> {
         if label == name {
             Ok(compound_body)
         } else {
-            Err(error::Error::Expected(ExpectedKind::SimpleRecord(name, arity),
+            Err(error::Error::Expected(ExpectedKind::SimpleRecord(name.to_owned(), arity),
                                        Received::ReceivedRecordWithLabel(label.to_owned())))
         }
     }
@@ -354,6 +357,10 @@ pub fn from_read<'de, 'a, IOR: std::io::Read>(read: &'a mut IOR) ->
     BinaryReader::new(IOBinarySource::new(read))
 }
 
+fn out_of_range<I: Into<BigInt>>(i: I) -> error::Error {
+    error::Error::NumberOutOfRange(i.into())
+}
+
 impl<'de, S: BinarySource<'de>> BinaryReader<'de, S> {
     pub fn new(source: S) -> Self {
         BinaryReader { source, phantom: PhantomData }
@@ -462,97 +469,94 @@ impl<'de, S: BinarySource<'de>> BinaryReader<'de, S> {
         }
     }
 
+    fn read_number_format_b(&mut self, count: usize) -> IOResult<SignedInteger> {
+        if count == 0 {
+            return Ok(SignedInteger::from(0 as i128));
+        }
+
+        if count > 16 {
+            let bs = self.readbytes(count)?;
+            if (bs[0] & 0x80) == 0 {
+                // Positive or zero.
+                let mut i = 0;
+                while i < count && bs[i] == 0 { i = i + 1; }
+                if count - i <= 16 {
+                    Ok(SignedInteger::from(u128::from_be_bytes(bs[bs.len() - 16..].try_into().unwrap())))
+                } else {
+                    Ok(SignedInteger::from(Cow::Owned(BigInt::from_bytes_be(num::bigint::Sign::Plus, &bs[i..]))))
+                }
+            } else {
+                // Negative.
+                let mut i = 0;
+                while i < count && bs[i] == 0xff { i = i + 1; }
+                if count - i <= 16 {
+                    Ok(SignedInteger::from(i128::from_be_bytes(bs[bs.len() - 16..].try_into().unwrap())))
+                } else {
+                    Ok(SignedInteger::from(Cow::Owned(BigInt::from_signed_bytes_be(&bs))))
+                }
+            }
+        } else {
+            let first_byte = self.read()?;
+            let prefix_byte = if (first_byte & 0x80) == 0 { 0x00 } else { 0xff };
+            let mut bs = [prefix_byte; 16];
+            bs[16 - count] = first_byte;
+            self.readbytes_into(&mut bs[16 - (count - 1)..])?;
+            Ok(SignedInteger::from(i128::from_be_bytes(bs)))
+        }
+    }
+
     fn next_unsigned<T: FromPrimitive, F>(&mut self, f: F) -> ReaderResult<T>
     where
-        F: FnOnce(u64) -> Option<T>
+        F: FnOnce(u128) -> Option<T>
     {
         match self.peek_next_nonannotation_op()? {
             (Op::Misc(3), arg) => {
                 self.skip()?;
                 if arg > 12 {
-                    Err(error::Error::NumberOutOfRange(decodeint(&[((arg as i8) - 16) as u8])))
+                    Err(out_of_range((arg as i8) - 16))
                 } else {
-                    f(arg as u64).ok_or_else(|| error::Error::NumberOutOfRange(decodeint(&[arg])))
+                    f(arg as u128).ok_or_else(|| out_of_range(arg))
                 }
             }
             (Op::Atom(AtomMinor::SignedInteger), arg) => {
                 self.skip()?;
-                let mut count = self.wirelength(arg)?;
-                if count == 0 {
-                    return f(0).ok_or_else(|| error::Error::NumberOutOfRange(BigInt::from(0)));
-                }
-                if count > 8 {
-                    let prefix = self.readbytes(count - 8)?;
-                    if !(&prefix).iter().all(|b| *b == 0x00) {
-                        let mut total = prefix.into_owned();
-                        total.extend_from_slice(&self.readbytes(8)?);
-                        return Err(error::Error::NumberOutOfRange(decodeint(&total)));
-                    }
-                    count = 8;
-                } else {
-                    if (self.peek()? & 0x80) != 0 {
-                        return Err(error::Error::NumberOutOfRange(decodeint(&self.readbytes(count)?)))
-                    }
-                }
-                let mut bs = [0; 8];
-                self.readbytes_into(&mut bs[8 - count..])?;
-                f(u64::from_be_bytes(bs))
-                    .ok_or_else(|| error::Error::NumberOutOfRange(decodeint(&bs)))
+                let count = self.wirelength(arg)?;
+                let n = &self.read_number_format_b(count)?;
+                let i = n.try_into().or_else(|_| Err(out_of_range(n)))?;
+                f(i).ok_or_else(|| out_of_range(i))
             }
             _ => {
-                let i_value = self.demand_next(false)?;
-                let i = i_value.value().to_signedinteger()?;
-                let n = i.to_u64().ok_or_else(|| error::Error::NumberOutOfRange(i.clone()))?;
-                f(n).ok_or_else(|| error::Error::NumberOutOfRange(i.clone()))
+                let n_value = self.demand_next(false)?;
+                let n = n_value.value().to_signedinteger()?;
+                let i = n.try_into().or_else(|_| Err(out_of_range(n)))?;
+                f(i).ok_or_else(|| out_of_range(i))
             }
         }
     }
 
     fn next_signed<T: FromPrimitive, F>(&mut self, f: F) -> ReaderResult<T>
     where
-        F: FnOnce(i64) -> Option<T>
+        F: FnOnce(i128) -> Option<T>
     {
         match self.peek_next_nonannotation_op()? {
             (Op::Misc(3), arg) => {
                 self.skip()?;
-                let n = arg as i64;
+                let n = arg as i128;
                 let n = if n > 12 { n - 16 } else { n };
-                f(n).ok_or_else(|| error::Error::NumberOutOfRange(decodeint(&[n as u8])))
+                f(n).ok_or_else(|| out_of_range(n))
             }
             (Op::Atom(AtomMinor::SignedInteger), arg) => {
                 self.skip()?;
-                let mut count = self.wirelength(arg)?;
-                if count == 0 {
-                    return f(0).ok_or_else(|| error::Error::NumberOutOfRange(BigInt::from(0)));
-                }
-                let fill_byte = if count > 8 {
-                    let prefix = self.readbytes(count - 8)?;
-                    let fill_byte = if (prefix[0] & 0x80) == 0 { 0x00 } else { 0xff };
-                    if !(&prefix).iter().all(|b| *b == fill_byte) {
-                        let mut total = prefix.into_owned();
-                        total.extend_from_slice(&self.readbytes(8)?);
-                        return Err(error::Error::NumberOutOfRange(decodeint(&total)));
-                    }
-                    count = 8;
-                    if (self.peek()? & 0x80) != (fill_byte & 0x80) {
-                        let mut total = vec![fill_byte];
-                        total.extend_from_slice(&self.readbytes(8)?);
-                        return Err(error::Error::NumberOutOfRange(decodeint(&total)));
-                    }
-                    fill_byte
-                } else {
-                    if (self.peek()? & 0x80) == 0 { 0x00 } else { 0xff }
-                };
-                let mut bs = [fill_byte; 8];
-                self.readbytes_into(&mut bs[8 - count..])?;
-                f(i64::from_be_bytes(bs))
-                    .ok_or_else(|| error::Error::NumberOutOfRange(decodeint(&bs)))
+                let count = self.wirelength(arg)?;
+                let n = &self.read_number_format_b(count)?;
+                let i = n.try_into().or_else(|_| Err(out_of_range(n)))?;
+                f(i).ok_or_else(|| out_of_range(i))
             }
             _ => {
-                let i_value = self.demand_next(false)?;
-                let i = i_value.value().to_signedinteger()?;
-                let n = i.to_i64().ok_or_else(|| error::Error::NumberOutOfRange(i.clone()))?;
-                f(n).ok_or_else(|| error::Error::NumberOutOfRange(i.clone()))
+                let n_value = self.demand_next(false)?;
+                let n = n_value.value().to_signedinteger()?;
+                let i = n.try_into().or_else(|_| Err(out_of_range(n)))?;
+                f(i).ok_or_else(|| out_of_range(i))
             }
         }
     }
@@ -612,6 +616,11 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for BinaryReader<'de, S> {
                     Cow::Owned(Value::from(n).wrap())
                 }
                 (Op::Misc(_), _) => unreachable!(),
+                (Op::Atom(AtomMinor::SignedInteger), arg) => {
+                    let count = self.wirelength(arg)?;
+                    let n = self.read_number_format_b(count)?;
+                    Cow::Owned(Value::SignedInteger(n).wrap())
+                }
                 (Op::Atom(minor), arg) => {
                     let count = self.wirelength(arg)?;
                     Cow::Owned(decodebinary(minor, self.readbytes(count)?)?)
@@ -697,15 +706,17 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for BinaryReader<'de, S> {
         }
     }
 
-    fn next_i8(&mut self)  -> ReaderResult<i8>  { self.next_signed(|n| n.to_i8()) }
-    fn next_i16(&mut self) -> ReaderResult<i16> { self.next_signed(|n| n.to_i16()) }
-    fn next_i32(&mut self) -> ReaderResult<i32> { self.next_signed(|n| n.to_i32()) }
-    fn next_i64(&mut self) -> ReaderResult<i64> { self.next_signed(|n| Some(n)) }
+    fn next_i8(&mut self)  -> ReaderResult<i8>    { self.next_signed(|n| n.to_i8()) }
+    fn next_i16(&mut self) -> ReaderResult<i16>   { self.next_signed(|n| n.to_i16()) }
+    fn next_i32(&mut self) -> ReaderResult<i32>   { self.next_signed(|n| n.to_i32()) }
+    fn next_i64(&mut self) -> ReaderResult<i64>   { self.next_signed(|n| n.to_i64()) }
+    fn next_i128(&mut self) -> ReaderResult<i128> { self.next_signed(|n| n.to_i128()) }
 
-    fn next_u8(&mut self)  -> ReaderResult<u8>  { self.next_unsigned(|n| n.to_u8()) }
-    fn next_u16(&mut self) -> ReaderResult<u16> { self.next_unsigned(|n| n.to_u16()) }
-    fn next_u32(&mut self) -> ReaderResult<u32> { self.next_unsigned(|n| n.to_u32()) }
-    fn next_u64(&mut self) -> ReaderResult<u64> { self.next_unsigned(|n| Some(n)) }
+    fn next_u8(&mut self)  -> ReaderResult<u8>    { self.next_unsigned(|n| n.to_u8()) }
+    fn next_u16(&mut self) -> ReaderResult<u16>   { self.next_unsigned(|n| n.to_u16()) }
+    fn next_u32(&mut self) -> ReaderResult<u32>   { self.next_unsigned(|n| n.to_u32()) }
+    fn next_u64(&mut self) -> ReaderResult<u64>   { self.next_unsigned(|n| n.to_u64()) }
+    fn next_u128(&mut self) -> ReaderResult<u128> { self.next_unsigned(|n| n.to_u128()) }
 
     fn next_float(&mut self) -> ReaderResult<f32> {
         match self.peek_next_nonannotation_op()? {
@@ -793,10 +804,6 @@ pub fn decodeop(b: u8) -> IOResult<(Op, u8)> {
     Ok((Op::try_from(b >> 4)?, b & 15))
 }
 
-pub fn decodeint(bs: &[u8]) -> BigInt {
-    BigInt::from_signed_bytes_be(bs)
-}
-
 pub fn decodestr<'de>(cow: Cow<'de, [u8]>) -> IOResult<Cow<'de, str>> {
     match cow {
         Cow::Borrowed(bs) =>
@@ -808,7 +815,7 @@ pub fn decodestr<'de>(cow: Cow<'de, [u8]>) -> IOResult<Cow<'de, str>> {
 
 pub fn decodebinary<'de>(minor: AtomMinor, bs: Cow<'de, [u8]>) -> IOResult<IOValue> {
     Ok(match minor {
-        AtomMinor::SignedInteger => Value::from(decodeint(&bs)).wrap(),
+        AtomMinor::SignedInteger => Value::from(&BigInt::from_signed_bytes_be(&bs)).wrap(),
         AtomMinor::String => Value::String(decodestr(bs)?.into_owned()).wrap(),
         AtomMinor::ByteString => Value::ByteString(bs.into_owned()).wrap(),
         AtomMinor::Symbol => Value::symbol(&decodestr(bs)?).wrap(),
@@ -822,15 +829,14 @@ pub fn decodecompound<'de, I: Iterator<Item = IOResult<Cow<'de, IOValue>>>>(
     IOResult<IOValue>
 {
     match minor {
-        CompoundMinor::Record =>
-            match iter.next() {
-                None => Err(io_syntax_error("Too few elements in encoded record")),
-                Some(labelres) => {
-                    let label = labelres?.into_owned();
-                    let fields = iter.map(|r| r.map(|c| c.into_owned())).collect::<IOResult<Vec<IOValue>>>()?;
-                    Ok(Value::record(label, fields).wrap())
-                }
+        CompoundMinor::Record => {
+            let vs = iter.map(|r| r.map(|c| c.into_owned())).collect::<IOResult<Vec<IOValue>>>()?;
+            if vs.len() < 1 {
+                Err(io_syntax_error("Too few elements in encoded record"))
+            } else {
+                Ok(Value::Record(Record(vs)).wrap())
             }
+        }
         CompoundMinor::Sequence => {
             let vs = iter.map(|r| r.map(|c| c.into_owned())).collect::<IOResult<Vec<IOValue>>>()?;
             Ok(Value::Sequence(vs).wrap())

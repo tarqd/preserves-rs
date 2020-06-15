@@ -1,4 +1,5 @@
 use super::value::{Value, NestedValue, Domain, IOValue, UnwrappedIOValue, Float, Double};
+use super::signed_integer::SignedIntegerRepr;
 use super::writer::Writer;
 
 pub use super::writer::Result;
@@ -31,14 +32,18 @@ impl<'a, W: Writer> Encoder<'a, W> {
             Value::Boolean(b) => self.write.write_bool(*b),
             Value::Float(Float(f)) => self.write.write_f32(*f),
             Value::Double(Double(d)) => self.write.write_f64(*d),
-            Value::SignedInteger(ref b) => self.write.write_int(b),
+            Value::SignedInteger(n) => match n.repr() {
+                SignedIntegerRepr::I128(i) => self.write.write_i128(*i),
+                SignedIntegerRepr::U128(u) => self.write.write_u128(*u),
+                SignedIntegerRepr::Big(ref n) => self.write.write_int(n),
+            }
             Value::String(ref s) => self.write.write_string(s),
             Value::ByteString(ref bs) => self.write.write_bytes(bs),
             Value::Symbol(ref s) => self.write.write_symbol(s),
-            Value::Record((ref l, ref fs)) => {
-                self.write.open_record(fs.len())?;
-                self.write(IOValue::boxunwrap(l))?;
-                for f in fs { self.write(f)?; }
+            Value::Record(r) => {
+                self.write.open_record(r.arity())?;
+                self.write(r.label())?;
+                for f in r.fields() { self.write(f)?; }
                 self.write.close_record()
             }
             Value::Sequence(ref vs) => {
