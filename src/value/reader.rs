@@ -426,7 +426,10 @@ impl<'de, S: BinarySource<'de>> BinaryReader<'de, S> {
     fn peek_next_nonannotation_op(&mut self) -> ReaderResult<(Op, u8)> {
         loop {
             match decodeop(self.peek()?)? {
-                (Op::Misc(0), 5) => self.skip()?,
+                (Op::Misc(0), 5) => {
+                    self.skip()?;
+                    self.skip_value()?;
+                },
                 other => return Ok(other),
             }
         }

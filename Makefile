@@ -1,6 +1,9 @@
 # cargo install cargo-watch
 watch:
-	cargo watch -c -x 'check --all-targets' -x 'test --all-targets -- --nocapture'
+	cargo watch -c -x 'test --all-targets -- --nocapture'
+
+bench:
+	cargo bench --benches
 
 clippy-watch:
 	cargo watch -c -x 'clippy --all-targets'
