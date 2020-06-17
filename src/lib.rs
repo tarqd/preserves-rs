@@ -253,8 +253,8 @@ mod decoder_tests {
         let mut buf = &b"\x0521"[..];
         let mut d = decoder::from_bytes(&mut buf);
         let v = d.demand_next().unwrap();
-        assert_eq!(v.annotations().len(), 1);
-        assert_eq!(v.annotations()[0], Value::from(2).wrap());
+        assert_eq!(v.annotations().slice().len(), 1);
+        assert_eq!(v.annotations().slice()[0], Value::from(2).wrap());
         assert_eq!(v.value(), &Value::from(1));
     }
 
@@ -263,7 +263,7 @@ mod decoder_tests {
         let mut d = decoder::from_bytes(&mut buf);
         d.set_read_annotations(false);
         let v = d.demand_next().unwrap();
-        assert_eq!(v.annotations().len(), 0);
+        assert_eq!(v.annotations().slice().len(), 0);
         assert_eq!(v.value(), &Value::from(1));
     }
 

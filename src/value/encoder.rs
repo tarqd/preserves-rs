@@ -20,9 +20,12 @@ impl<'a, W: Writer> Encoder<'a, W> {
     }
 
     pub fn write(&mut self, v: &IOValue) -> Result {
-        for ann in v.annotations() {
-            self.write.write_annotation_prefix()?;
-            self.write(ann)?;
+        match v.annotations().maybe_slice() {
+            None => (),
+            Some(anns) => for ann in anns {
+                self.write.write_annotation_prefix()?;
+                self.write(ann)?;
+            }
         }
         self.write_value(v.value())
     }

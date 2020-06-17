@@ -7,7 +7,7 @@ use std::io::{Read, Error};
 use std::marker::PhantomData;
 use super::constants::{Op, InvalidOp, AtomMinor, CompoundMinor};
 use super::signed_integer::SignedInteger;
-use super::value::{Value, NestedValue, IOValue, FALSE, TRUE, Map, Set, Record};
+use super::value::{Value, NestedValue, IOValue, FALSE, TRUE, Map, Set, Record, Annotations};
 use crate::error::{self, ExpectedKind, Received, is_eof_io_error, io_eof, io_syntax_error};
 
 pub type IOResult<T> = std::result::Result<T, Error>;
@@ -592,8 +592,8 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for BinaryReader<'de, S> {
                             annotations.push(self.demand_next(read_annotations)?.into_owned());
                         }
                         let (existing_annotations, v) = self.demand_next(read_annotations)?.into_owned().pieces();
-                        annotations.extend(existing_annotations);
-                        Cow::Owned(IOValue::wrap_ann(annotations, v))
+                        annotations.extend_from_slice(existing_annotations.slice());
+                        Cow::Owned(IOValue::wrap(Annotations::new(Some(annotations)), v))
                     } else {
                         self.skip_value()?;
                         continue;
