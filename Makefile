@@ -5,6 +5,7 @@ watch:
 bench: benches/testdata.bin
 	cargo bench --benches
 
+.INTERMEDIATE: benches/testdata.bin
 benches/testdata.bin: benches/testdata.bin.gz
 	gzip -dc $< > $@
 
