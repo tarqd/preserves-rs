@@ -2,8 +2,11 @@
 watch:
 	cargo watch -c -x 'test --all-targets -- --nocapture'
 
-bench:
+bench: benches/testdata.bin
 	cargo bench --benches
+
+benches/testdata.bin: benches/testdata.bin.gz
+	gzip -dc $< > $@
 
 clippy-watch:
 	cargo watch -c -x 'clippy --all-targets'
