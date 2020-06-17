@@ -175,7 +175,7 @@ impl<'r, 'de, 'a, R: Reader<'de>> serde::de::Deserializer<'de> for &'a mut Deser
                                      -> Result<V::Value> where V: Visitor<'de>
     {
         match super::value::magic::transmit_input_value(
-            name, || Ok(self.read.demand_next(false)?.into_owned()))?
+            name, || Ok(self.read.demand_next(false)?))?
         {
             Some(v) => visitor.visit_u64(v),
             None => {

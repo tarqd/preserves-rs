@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::marker::PhantomData;
 use super::reader::{self, Reader, BinaryReader};
 use super::value::IOValue;
@@ -32,7 +31,7 @@ impl<'de, R: Reader<'de>> Decoder<'de, R> {
         self.read_annotations = read_annotations
     }
 
-    pub fn demand_next(&mut self) -> Result<Cow<'de, IOValue>> {
+    pub fn demand_next(&mut self) -> Result<IOValue> {
         self.read.demand_next(self.read_annotations)
     }
 }
@@ -43,7 +42,7 @@ impl<'de, R: Reader<'de>> std::iter::Iterator for Decoder<'de, R> {
         match self.read.next(self.read_annotations) {
             Err(e) => Some(Err(e)),
             Ok(None) => None,
-            Ok(Some(v)) => Some(Ok(v.into_owned())),
+            Ok(Some(v)) => Some(Ok(v)),
         }
     }
 }
