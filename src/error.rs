@@ -12,6 +12,7 @@ pub enum Error {
     MissingCloseDelimiter,
     MissingItem,
     Expected(ExpectedKind, Received),
+    StreamingSerializationUnsupported,
 }
 
 #[derive(Debug)]

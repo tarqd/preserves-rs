@@ -2,7 +2,8 @@ use serde::Deserialize;
 use serde::de::{Visitor, SeqAccess, MapAccess, EnumAccess, VariantAccess, DeserializeSeed};
 use std::borrow::Cow;
 use std::marker::PhantomData;
-use super::value::reader::{Reader, BinaryReader, IOBinarySource, BytesBinarySource, CompoundBody};
+use super::value::PackedReader;
+use super::value::reader::{Reader, IOBinarySource, BytesBinarySource, CompoundBody};
 
 pub use super::error::Error;
 
@@ -18,7 +19,7 @@ pub fn from_bytes<'de, T>(bytes: &'de [u8]) ->
 where
     T: Deserialize<'de>
 {
-    from_reader(&mut BinaryReader::new(BytesBinarySource::new(bytes)))
+    from_reader(&mut PackedReader::new(BytesBinarySource::new(bytes)))
 }
 
 pub fn from_read<'de, 'r, IOR: std::io::Read, T>(read: &'r mut IOR) ->
@@ -26,7 +27,7 @@ pub fn from_read<'de, 'r, IOR: std::io::Read, T>(read: &'r mut IOR) ->
 where
     T: Deserialize<'de>
 {
-    from_reader(&mut BinaryReader::new(IOBinarySource::new(read)))
+    from_reader(&mut PackedReader::new(IOBinarySource::new(read)))
 }
 
 pub fn from_reader<'r, 'de, R: Reader<'de>, T>(read: &'r mut R) ->
@@ -260,11 +261,11 @@ impl<'r, 'de, 'a, R: Reader<'de>> serde::de::Deserializer<'de> for &'a mut Deser
 
 pub struct Seq<'de, 'r, 'a, R: Reader<'de>> {
     de: &'a mut Deserializer<'de, 'r, R>,
-    compound_body: CompoundBody,
+    compound_body: CompoundBody<R::CompoundInfo>,
 }
 
 impl<'de, 'r, 'a, R: Reader<'de>> Seq<'de, 'r, 'a, R> {
-    fn new(de: &'a mut Deserializer<'de, 'r, R>, compound_body: CompoundBody) -> Self {
+    fn new(de: &'a mut Deserializer<'de, 'r, R>, compound_body: CompoundBody<R::CompoundInfo>) -> Self {
         Seq { de, compound_body }
     }
 

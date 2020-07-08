@@ -390,6 +390,7 @@ mod serde_tests {
     use crate::value::encoder::encode_bytes;
     use crate::value::to_value;
     use crate::value::{Value, IOValue, Map, Set};
+    use crate::value::packed::PackedWriter;
 
     #[test] fn simple_to_value() {
         use serde::Serialize;
@@ -480,7 +481,7 @@ mod serde_tests {
         assert_eq!(expected_bytes, v_bytes_1);
 
         let mut v_bytes_2 = Vec::new();
-        v.serialize(&mut crate::ser::Serializer::new(&mut v_bytes_2)).unwrap();
+        v.serialize(&mut crate::ser::Serializer::new(&mut PackedWriter(&mut v_bytes_2))).unwrap();
         println!("== v bytes = {:?}", v_bytes_2);
         assert_eq!(v_bytes_1, v_bytes_2);
 

@@ -1,20 +1,20 @@
-pub mod constants;
 pub mod de;
 pub mod decoder;
 pub mod encoder;
+pub mod magic;
+pub mod packed;
 pub mod reader;
 pub mod ser;
 pub mod signed_integer;
 pub mod value;
 pub mod writer;
 
-pub mod magic;
-
 pub use de::Deserializer;
 pub use de::from_value;
 pub use decoder::Decoder;
 pub use encoder::Encoder;
-pub use reader::BinaryReader;
+pub use packed::PackedReader;
+pub use packed::PackedWriter;
 pub use reader::Reader;
 pub use ser::Serializer;
 pub use ser::to_value;

@@ -1,5 +1,6 @@
 use std::marker::PhantomData;
-use super::reader::{self, Reader, BinaryReader};
+use super::packed::PackedReader;
+use super::reader::{self, Reader};
 use super::value::IOValue;
 
 pub use super::reader::IOResult as Result;
@@ -11,15 +12,15 @@ pub struct Decoder<'de, R: Reader<'de>> {
 }
 
 pub fn from_bytes<'de>(bytes: &'de [u8]) ->
-    Decoder<'de, BinaryReader<'de, reader::BytesBinarySource<'de>>>
+    Decoder<'de, PackedReader<'de, reader::BytesBinarySource<'de>>>
 {
-    Decoder::new(reader::from_bytes(bytes))
+    Decoder::new(PackedReader::from_bytes(bytes))
 }
 
 pub fn from_read<'de, 'a, IOR: std::io::Read>(read: &'a mut IOR) ->
-    Decoder<'de, BinaryReader<'de, reader::IOBinarySource<'a, IOR>>>
+    Decoder<'de, PackedReader<'de, reader::IOBinarySource<'a, IOR>>>
 {
-    Decoder::new(reader::from_read(read))
+    Decoder::new(PackedReader::from_read(read))
 }
 
 impl<'de, R: Reader<'de>> Decoder<'de, R> {
