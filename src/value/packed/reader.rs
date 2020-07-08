@@ -3,7 +3,6 @@ use num::traits::cast::{FromPrimitive, ToPrimitive};
 use std::borrow::Cow;
 use std::convert::TryFrom;
 use std::convert::TryInto;
-// use std::io::{Read, Error};
 use std::marker::PhantomData;
 use super::super::signed_integer::SignedInteger;
 use super::super::value::{Value, NestedValue, IOValue, FALSE, TRUE, Map, Set, Record, Annotations};
@@ -14,6 +13,7 @@ use super::super::reader::{
     BytesBinarySource,
     CompoundBody,
     CompoundLimit,
+    ConfiguredReader,
     IOBinarySource,
     IOResult,
     Reader,
@@ -47,13 +47,13 @@ fn out_of_range<I: Into<BigInt>>(i: I) -> error::Error {
 }
 
 impl<'de> PackedReader<'de, BytesBinarySource<'de>> {
-    pub fn from_bytes(bytes: &'de [u8]) -> Self {
+    pub fn decode_bytes(bytes: &'de [u8]) -> Self {
         PackedReader::new(BytesBinarySource::new(bytes))
     }
 }
 
 impl<'de, 'a, IOR: std::io::Read> PackedReader<'de, IOBinarySource<'a, IOR>> {
-    pub fn from_read(read: &'a mut IOR) -> Self {
+    pub fn decode_read(read: &'a mut IOR) -> Self {
         PackedReader::new(IOBinarySource::new(read))
     }
 }
@@ -308,11 +308,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
                     Op::Atom(minor) =>
                         decodebinary(minor, Cow::Owned(self.gather_chunks()?))?,
                     Op::Compound(minor) => decodecompound(minor, DelimitedStream {
-                        reader: ConfiguredPackedReader {
-                            reader: self,
-                            read_annotations,
-                            phantom: PhantomData,
-                        },
+                        reader: self.configured(read_annotations),
                     })?,
                     _ => Err(io_syntax_error("Invalid format C start byte"))?,
                 }
@@ -334,11 +330,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
                 (Op::Compound(minor), arg) => {
                     let count = self.wirelength(arg)?;
                     decodecompound(minor, CountedStream {
-                        reader: ConfiguredPackedReader {
-                            reader: self,
-                            read_annotations,
-                            phantom: PhantomData,
-                        },
+                        reader: self.configured(read_annotations),
                         count,
                     })?
                 }
@@ -473,18 +465,12 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
     }
 }
 
-struct ConfiguredPackedReader<'de, 'a, S: BinarySource<'de>> {
-    reader: &'a mut PackedReader<'de, S>,
-    read_annotations: bool,
-    phantom: PhantomData<&'de ()>,
-}
-
-struct CountedStream<'de, 'a, S: BinarySource<'de>> {
-    reader: ConfiguredPackedReader<'de, 'a, S>,
+struct CountedStream<'de, R: Reader<'de>> {
+    reader: ConfiguredReader<'de, R>,
     count: usize,
 }
 
-impl<'de, 'a, S: BinarySource<'de>> Iterator for CountedStream<'de, 'a, S>
+impl<'de, R: Reader<'de>> Iterator for CountedStream<'de, R>
 {
     type Item = IOResult<IOValue>;
     fn next(&mut self) -> Option<Self::Item> {
@@ -494,11 +480,11 @@ impl<'de, 'a, S: BinarySource<'de>> Iterator for CountedStream<'de, 'a, S>
     }
 }
 
-struct DelimitedStream<'de, 'a, S: BinarySource<'de>> {
-    reader: ConfiguredPackedReader<'de, 'a, S>,
+struct DelimitedStream<'a, 'de, S: BinarySource<'de>> {
+    reader: ConfiguredReader<'de, &'a mut PackedReader<'de, S>>,
 }
 
-impl<'de, 'a, S: BinarySource<'de>> Iterator for DelimitedStream<'de, 'a, S>
+impl<'a, 'de, S: BinarySource<'de>> Iterator for DelimitedStream<'a, 'de, S>
 {
     type Item = IOResult<IOValue>;
     fn next(&mut self) -> Option<Self::Item> {

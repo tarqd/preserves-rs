@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 use std::io::{Read, Error};
+use std::marker::PhantomData;
 use super::value::{NestedValue, IOValue};
 use crate::error::{self, ExpectedKind, Received, io_eof};
 
@@ -87,6 +88,17 @@ pub trait Reader<'de> {
         } else {
             Err(error::Error::Expected(ExpectedKind::SimpleRecord(name.to_owned(), arity),
                                        Received::ReceivedRecordWithLabel(label.to_owned())))
+        }
+    }
+
+    fn configured(self, read_annotations: bool) -> ConfiguredReader<'de, Self>
+    where
+        Self: std::marker::Sized
+    {
+        ConfiguredReader {
+            reader: self,
+            read_annotations,
+            phantom: PhantomData,
         }
     }
 }
@@ -318,6 +330,37 @@ impl<'de> BinarySource<'de> for BytesBinarySource<'de> {
             bs.copy_from_slice(&self.bytes[self.index..self.index+count]);
             self.index += count;
             Ok(())
+        }
+    }
+}
+
+pub struct ConfiguredReader<'de, R: Reader<'de>> {
+    pub reader: R,
+    pub read_annotations: bool,
+    phantom: PhantomData<&'de ()>,
+}
+
+impl<'de, R: Reader<'de>> ConfiguredReader<'de, R> {
+    pub fn new(reader: R) -> Self {
+        reader.configured(true)
+    }
+
+    pub fn set_read_annotations(&mut self, read_annotations: bool) {
+        self.read_annotations = read_annotations
+    }
+
+    pub fn demand_next(&mut self) -> IOResult<IOValue> {
+        self.reader.demand_next(self.read_annotations)
+    }
+}
+
+impl<'de, R: Reader<'de>> std::iter::Iterator for ConfiguredReader<'de, R> {
+    type Item = IOResult<IOValue>;
+    fn next(&mut self) -> Option<Self::Item> {
+        match self.reader.next(self.read_annotations) {
+            Err(e) => Some(Err(e)),
+            Ok(None) => None,
+            Ok(Some(v)) => Some(Ok(v)),
         }
     }
 }

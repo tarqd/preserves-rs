@@ -1,5 +1,5 @@
 use criterion::{criterion_group, criterion_main, Criterion};
-use preserves::value::{self, decoder, encoder, PackedReader, PackedWriter, reader::Reader};
+use preserves::value::{self, Reader, Writer, PackedReader, PackedWriter};
 use preserves::{de, ser};
 use std::io::Read;
 use std::io::BufReader;
@@ -14,14 +14,14 @@ pub fn bench_decoder_bytes(c: &mut Criterion) {
     let mut bs = vec![];
     fh.read_to_end(&mut bs).ok();
     c.bench_function("decode samples.bin via bytes", |b| b.iter_with_large_drop(
-        || decoder::from_bytes(&bs[..]).demand_next().unwrap()));
+        || PackedReader::decode_bytes(&bs[..]).demand_next(true).unwrap()));
 }
 
 pub fn bench_decoder_file(c: &mut Criterion) {
     let mut fh = std::fs::File::open("../../tests/samples.bin").unwrap();
     c.bench_function("decode samples.bin via file", |b| b.iter_with_large_drop(|| {
         fh.seek(SeekFrom::Start(0)).ok();
-        decoder::from_read(&mut fh).demand_next().unwrap()
+        PackedReader::decode_read(&mut fh).demand_next(true).unwrap()
     }));
 }
 
@@ -29,16 +29,16 @@ pub fn bench_decoder_buffered_file(c: &mut Criterion) {
     let mut fh = BufReader::new(std::fs::File::open("../../tests/samples.bin").unwrap());
     c.bench_function("decode samples.bin via buffered file", |b| b.iter_with_large_drop(|| {
         fh.seek(SeekFrom::Start(0)).ok();
-        decoder::from_read(&mut fh).demand_next().unwrap()
+        PackedReader::decode_read(&mut fh).demand_next(true).unwrap()
     }));
 }
 
 pub fn bench_encoder(c: &mut Criterion) {
     let mut fh = std::fs::File::open("../../tests/samples.bin").unwrap();
-    let v = decoder::from_read(&mut fh).demand_next().unwrap();
+    let v = PackedReader::decode_read(&mut fh).demand_next(true).unwrap();
     c.bench_function("encode samples.bin", |b| b.iter_with_large_drop(|| {
         let mut bs = vec![];
-        encoder::Encoder::new(&mut PackedWriter(&mut bs)).write(&v).unwrap();
+        PackedWriter(&mut bs).write(&v).unwrap();
         bs
     }));
 }
@@ -66,7 +66,7 @@ pub fn bench_decoder_de(c: &mut Criterion) {
     let mut bs = vec![];
     fh.read_to_end(&mut bs).ok();
     c.bench_function("decode-then-deserialize samples.bin", |b| b.iter_with_large_drop(
-        || value::de::from_value::<TestCases>(&decoder::from_bytes(&bs[..]).demand_next().unwrap()).unwrap()));
+        || value::de::from_value::<TestCases>(&PackedReader::decode_bytes(&bs[..]).demand_next(true).unwrap()).unwrap()));
 }
 
 pub fn bench_ser_encoder(c: &mut Criterion) {
@@ -74,7 +74,7 @@ pub fn bench_ser_encoder(c: &mut Criterion) {
     let v: TestCases = de::from_read(&mut fh).unwrap();
     c.bench_function("serialize-then-encode samples.bin", |b| b.iter_with_large_drop(|| {
         let mut bs = vec![];
-        encoder::Encoder::new(&mut PackedWriter(&mut bs)).write(&value::ser::to_value(&v)).unwrap();
+        PackedWriter(&mut bs).write(&value::ser::to_value(&v)).unwrap();
         bs
     }));
 }
@@ -85,7 +85,7 @@ pub fn large_testdata_decoder_with_ann(c: &mut Criterion) {
         let mut bs = vec![];
         fh.read_to_end(&mut bs).ok();
         b.iter(|| {
-            let mut r = PackedReader::from_bytes(&bs[..]);
+            let mut r = PackedReader::decode_bytes(&bs[..]);
             while let Some(_) = r.next(true).unwrap() {}
         })
     });
@@ -97,7 +97,7 @@ pub fn large_testdata_decoder_without_ann(c: &mut Criterion) {
         let mut bs = vec![];
         fh.read_to_end(&mut bs).ok();
         b.iter(|| {
-            let mut r = PackedReader::from_bytes(&bs[..]);
+            let mut r = PackedReader::decode_bytes(&bs[..]);
             while let Some(_) = r.next(false).unwrap() {}
         })
     });
@@ -107,16 +107,15 @@ pub fn large_testdata_encoder(c: &mut Criterion) {
     c.bench_function("encode testdata.bin", |b| {
         let mut fh = BufReader::new(std::fs::File::open("benches/testdata.bin").unwrap());
         let mut vs = vec![];
-        let mut r = PackedReader::from_read(&mut fh);
+        let mut r = PackedReader::decode_read(&mut fh);
         while let Some(v) = r.next(true).unwrap() {
             vs.push(v);
         }
         b.iter_with_large_drop(|| {
             let mut bs = vec![];
             let mut w = PackedWriter(&mut bs);
-            let mut e = encoder::Encoder::new(&mut w);
             for v in &vs {
-                e.write(&v).unwrap();
+                w.write(&v).unwrap();
             }
             bs
         })

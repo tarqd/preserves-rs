@@ -12,7 +12,7 @@ pub mod value;
 mod dom {
     use super::value::{
         Value, IOValue, NestedValue, PlainValue, Domain,
-        encoder::encode_bytes,
+        PackedWriter,
     };
 
     #[derive(Debug, Hash, Clone, Ord, PartialEq, Eq, PartialOrd)]
@@ -36,7 +36,7 @@ mod dom {
                                                 Value::Domain(Dom::One).wrap(),
                                                 Value::from(2).wrap()])
             .wrap();
-        assert_eq!(encode_bytes(&v.to_io_value()).unwrap(),
+        assert_eq!(PackedWriter::encode(&v.to_io_value()).unwrap(),
                    [147, 49, 100, 255, 255, 255, 255, 50]);
     }
 
@@ -45,7 +45,7 @@ mod dom {
                                                 Value::Domain(Dom::Two).wrap(),
                                                 Value::from(2).wrap()])
             .wrap();
-        assert_eq!(encode_bytes(&v.to_io_value()).unwrap(),
+        assert_eq!(PackedWriter::encode(&v.to_io_value()).unwrap(),
                    [147, 49, 120, 68, 111, 109, 58, 58, 84, 119, 111, 50]);
     }
 }
@@ -229,7 +229,7 @@ mod value_tests {
 
 #[cfg(test)]
 mod decoder_tests {
-    use crate::value::{Value, NestedValue, decoder};
+    use crate::value::{Value, NestedValue, PackedReader, ConfiguredReader};
     use crate::de::from_bytes;
     use crate::error::{Error, ExpectedKind, is_eof_io_error};
 
@@ -251,7 +251,7 @@ mod decoder_tests {
 
     #[test] fn skip_annotations_noskip() {
         let mut buf = &b"\x0521"[..];
-        let mut d = decoder::from_bytes(&mut buf);
+        let mut d = ConfiguredReader::new(PackedReader::decode_bytes(&mut buf));
         let v = d.demand_next().unwrap();
         assert_eq!(v.annotations().slice().len(), 1);
         assert_eq!(v.annotations().slice()[0], Value::from(2).wrap());
@@ -260,7 +260,7 @@ mod decoder_tests {
 
     #[test] fn skip_annotations_skip() {
         let mut buf = &b"\x0521"[..];
-        let mut d = decoder::from_bytes(&mut buf);
+        let mut d = ConfiguredReader::new(PackedReader::decode_bytes(&mut buf));
         d.set_read_annotations(false);
         let v = d.demand_next().unwrap();
         assert_eq!(v.annotations().slice().len(), 0);
@@ -270,12 +270,12 @@ mod decoder_tests {
     #[test] fn multiple_values_buf_advanced() {
         let mut buf = &b"\x81tPing\x81tPong"[..];
         assert_eq!(buf.len(), 12);
-        let mut d = decoder::from_bytes(&mut buf);
-        assert_eq!(d.read.source.index, 0);
+        let mut d = ConfiguredReader::new(PackedReader::decode_bytes(&mut buf));
+        assert_eq!(d.reader.source.index, 0);
         assert_eq!(d.demand_next().unwrap().value(), &Value::simple_record0("Ping"));
-        assert_eq!(d.read.source.index, 6);
+        assert_eq!(d.reader.source.index, 6);
         assert_eq!(d.demand_next().unwrap().value(), &Value::simple_record0("Pong"));
-        assert_eq!(d.read.source.index, 12);
+        assert_eq!(d.reader.source.index, 12);
         assert!(d.next().is_none());
         assert!(if let Err(e) = d.demand_next() { is_eof_io_error(&e) } else { false });
     }
@@ -387,7 +387,6 @@ mod serde_tests {
     use crate::symbol::Symbol;
     use crate::de::from_bytes as deserialize_from_bytes;
     use crate::value::de::from_value as deserialize_from_value;
-    use crate::value::encoder::encode_bytes;
     use crate::value::to_value;
     use crate::value::{Value, IOValue, Map, Set};
     use crate::value::packed::PackedWriter;
@@ -476,7 +475,7 @@ mod serde_tests {
               0x3, 0x40, 0x28, 0xb0, 0xfc, 0xd3, 0x24, 0xd5, 0xa2, // 12.3456789
         ];
 
-        let v_bytes_1 = encode_bytes(&w).unwrap();
+        let v_bytes_1 = PackedWriter::encode(&w).unwrap();
         println!("== w bytes = {:?}", v_bytes_1);
         assert_eq!(expected_bytes, v_bytes_1);
 

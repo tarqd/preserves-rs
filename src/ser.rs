@@ -1,6 +1,5 @@
 use serde::Serialize;
 use super::value::writer::Writer;
-use super::value::Encoder;
 
 pub use super::error::Error;
 type Result<T> = std::result::Result<T, Error>;
@@ -148,7 +147,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
     {
         match super::value::magic::receive_output_value(name, value) {
             Some(v) => {
-                Ok(Encoder::new(self.write).write(&v)?)
+                Ok(self.write.write(&v)?)
             }
             None => {
                 // TODO: This is apparently discouraged, and we should apparently just serialize `value`?

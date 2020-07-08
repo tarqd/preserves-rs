@@ -1,6 +1,4 @@
 pub mod de;
-pub mod decoder;
-pub mod encoder;
 pub mod magic;
 pub mod packed;
 pub mod reader;
@@ -11,10 +9,9 @@ pub mod writer;
 
 pub use de::Deserializer;
 pub use de::from_value;
-pub use decoder::Decoder;
-pub use encoder::Encoder;
 pub use packed::PackedReader;
 pub use packed::PackedWriter;
+pub use reader::ConfiguredReader;
 pub use reader::Reader;
 pub use ser::Serializer;
 pub use ser::to_value;

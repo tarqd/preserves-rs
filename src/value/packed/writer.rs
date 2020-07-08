@@ -3,7 +3,7 @@ use num::bigint::BigInt;
 use num::cast::ToPrimitive;
 use std::convert::TryInto;
 use super::constants::{Op, AtomMinor, CompoundMinor};
-use super::super::{Encoder, IOValue};
+use super::super::IOValue;
 
 use super::super::writer::{Writer, Result, varint};
 
@@ -40,6 +40,14 @@ impl<'w, W: std::io::Write> PackedWriter<'w, W> {
     }
 }
 
+impl<'w> PackedWriter<'w, &'w mut Vec<u8>> {
+    pub fn encode(v: &IOValue) -> std::io::Result<Vec<u8>> {
+        let mut buf: Vec<u8> = Vec::new();
+        PackedWriter(&mut buf).write(v)?;
+        Ok(buf)
+    }
+}
+
 impl<'w, W: std::io::Write> Writer for PackedWriter<'w, W> {
     type Pointer = ();
     type Annotation = ();
@@ -58,7 +66,7 @@ impl<'w, W: std::io::Write> Writer for PackedWriter<'w, W> {
 
     fn extend_annotation(&mut self, _a: &mut Self::Annotation, annotation: &IOValue) -> Result<()> {
         write_header(self, Op::Misc(0), 5)?;
-        Encoder::new(self).write(annotation)
+        self.write(annotation)
     }
 
     fn end_annotation(&mut self, _a: Self::Annotation, _value_p: Self::Pointer) -> Result<Self::Pointer> {
