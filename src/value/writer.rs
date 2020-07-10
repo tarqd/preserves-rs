@@ -14,8 +14,6 @@ pub trait Writer {
     type StreamedAtom;
     type KeyPointer;
 
-    fn supports_streaming(&self) -> bool;
-
     fn align(&mut self, natural_chunksize: u64) -> Result<()>;
 
     fn start_annotation(&mut self) -> Result<Self::Annotation>;
@@ -49,16 +47,16 @@ pub trait Writer {
     fn extend_atom(&mut self, s: &mut Self::StreamedAtom, bs: &[u8]) -> Result<()>;
     fn end_atom(&mut self, s: Self::StreamedAtom) -> Result<Self::Pointer>;
 
-    fn start_record(&mut self, field_count: u64) -> Result<Self::Compound>;
-    fn start_sequence(&mut self, item_count: u64) -> Result<Self::Compound>;
-    fn start_set(&mut self, item_count: u64) -> Result<Self::Compound>;
+    fn start_record(&mut self, field_count: usize) -> Result<Self::Compound>;
+    fn start_sequence(&mut self, item_count: usize) -> Result<Self::Compound>;
+    fn start_set(&mut self, item_count: usize) -> Result<Self::Compound>;
     fn stream_record(&mut self) -> Result<Option<Self::Compound>>;
     fn stream_sequence(&mut self) -> Result<Option<Self::Compound>>;
     fn stream_set(&mut self) -> Result<Option<Self::Compound>>;
     fn extend_compound(&mut self, s: &mut Self::Compound, value_p: Self::Pointer) -> Result<()>;
     fn end_compound(&mut self, s: Self::Compound) -> Result<Self::Pointer>;
 
-    fn start_dictionary(&mut self, entry_count: u64) -> Result<Self::Dictionary>;
+    fn start_dictionary(&mut self, entry_count: usize) -> Result<Self::Dictionary>;
     fn stream_dictionary(&mut self) -> Result<Option<Self::Dictionary>>;
     fn extend_dictionary_key(&mut self, s: &mut Self::Dictionary, key_p: Self::Pointer) -> Result<Self::KeyPointer>;
     fn extend_dictionary_value(&mut self, s: &mut Self::Dictionary, key_p: Self::KeyPointer, value_p: Self::Pointer) -> Result<()>;
@@ -94,7 +92,7 @@ pub trait Writer {
             Value::ByteString(ref bs) => self.write_bytes(bs),
             Value::Symbol(ref s) => self.write_symbol(s),
             Value::Record(r) => {
-                let mut c = self.start_record(r.arity() as u64)?;
+                let mut c = self.start_record(r.arity())?;
                 let p = self.write(r.label())?;
                 self.extend_compound(&mut c, p)?;
                 for f in r.fields() {
@@ -104,7 +102,7 @@ pub trait Writer {
                 self.end_compound(c)
             }
             Value::Sequence(ref vs) => {
-                let mut c = self.start_sequence(vs.len() as u64)?;
+                let mut c = self.start_sequence(vs.len())?;
                 for v in vs {
                     let p = self.write(v)?;
                     self.extend_compound(&mut c, p)?;
@@ -112,7 +110,7 @@ pub trait Writer {
                 self.end_compound(c)
             }
             Value::Set(ref vs) => {
-                let mut c = self.start_set(vs.len() as u64)?;
+                let mut c = self.start_set(vs.len())?;
                 for v in vs {
                     let p = self.write(v)?;
                     self.extend_compound(&mut c, p)?;
@@ -120,7 +118,7 @@ pub trait Writer {
                 self.end_compound(c)
             }
             Value::Dictionary(ref vs) => {
-                let mut d = self.start_dictionary(vs.len() as u64)?;
+                let mut d = self.start_dictionary(vs.len())?;
                 for (k, v) in vs {
                     let p = self.write(k)?;
                     let kp = self.extend_dictionary_key(&mut d, p)?;
@@ -134,10 +132,13 @@ pub trait Writer {
     }
 }
 
-pub fn bigvarint<W: std::io::Write>(w: &mut W, mut v: u64) -> Result<()> {
+pub fn bigvarint<W: std::io::Write>(w: &mut W, mut v: u64) -> Result<usize> {
+    let mut byte_count = 0;
     loop {
+        byte_count = byte_count + 4;
         if v < (2 << 31) {
-            return w.write_all(&(v as u32).to_le_bytes());
+            w.write_all(&(v as u32).to_le_bytes())?;
+            return Ok(byte_count);
         } else {
             w.write_all(&(((v & 0x7fffffff) + (2 << 31)) as u32).to_le_bytes())?;
             v = v >> 31;
@@ -145,10 +146,13 @@ pub fn bigvarint<W: std::io::Write>(w: &mut W, mut v: u64) -> Result<()> {
     }
 }
 
-pub fn varint<W: std::io::Write>(w: &mut W, mut v: u64) -> Result<()> {
+pub fn varint<W: std::io::Write>(w: &mut W, mut v: u64) -> Result<usize> {
+    let mut byte_count = 0;
     loop {
+        byte_count = byte_count + 1;
         if v < 128 {
-            return w.write_all(&[v as u8])
+            w.write_all(&[v as u8])?;
+            return Ok(byte_count);
         } else {
             w.write_all(&[((v & 0x7f) + 128) as u8])?;
             v = v >> 7;

@@ -178,7 +178,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
 
     fn serialize_seq(self, count: Option<usize>) -> Result<Self::SerializeSeq> {
         let c = match count {
-            Some(n) => self.write.start_sequence(n as u64)?,
+            Some(n) => self.write.start_sequence(n)?,
             None => match self.write.stream_sequence()? {
                 Some(c) => c,
                 None => return Err(Error::StreamingSerializationUnsupported),
@@ -188,7 +188,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
     }
 
     fn serialize_tuple(self, count: usize) -> Result<Self::SerializeTuple> {
-        let mut c = self.write.start_record(count as u64)?;
+        let mut c = self.write.start_record(count)?;
         let p = self.write.write_symbol("tuple")?;
         self.write.extend_compound(&mut c, p)?;
         Ok(SerializeCompound { ser: self, c })
@@ -197,7 +197,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
     fn serialize_tuple_struct(self, name: &'static str, count: usize) ->
         Result<Self::SerializeTupleStruct>
     {
-        let mut c = self.write.start_record(count as u64)?;
+        let mut c = self.write.start_record(count)?;
         let p = self.write.write_symbol(name)?;
         self.write.extend_compound(&mut c, p)?;
         Ok(SerializeCompound { ser: self, c })
@@ -210,7 +210,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
                                count: usize) ->
         Result<Self::SerializeTupleVariant>
     {
-        let mut c = self.write.start_record(count as u64)?;
+        let mut c = self.write.start_record(count)?;
         let p = self.write.write_symbol(variant_name)?;
         self.write.extend_compound(&mut c, p)?;
         Ok(SerializeCompound { ser: self, c })
@@ -218,7 +218,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
 
     fn serialize_map(self, count: Option<usize>) -> Result<Self::SerializeMap> {
         let d = match count {
-            Some(n) => self.write.start_dictionary(n as u64)?,
+            Some(n) => self.write.start_dictionary(n)?,
             None => match self.write.stream_dictionary()? {
                 Some(d) => d,
                 None => return Err(Error::StreamingSerializationUnsupported),
@@ -228,7 +228,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
     }
 
     fn serialize_struct(self, name: &'static str, count: usize) -> Result<Self::SerializeStruct> {
-        let mut c = self.write.start_record(count as u64)?;
+        let mut c = self.write.start_record(count)?;
         let p = self.write.write_symbol(name)?;
         self.write.extend_compound(&mut c, p)?;
         Ok(SerializeCompound { ser: self, c })
@@ -241,7 +241,7 @@ impl<'a, 'b, W: Writer> serde::Serializer for &'a mut Serializer<'b, W> {
                                 count: usize) ->
         Result<Self::SerializeStructVariant>
     {
-        let mut c = self.write.start_record(count as u64)?;
+        let mut c = self.write.start_record(count)?;
         let p = self.write.write_symbol(variant_name)?;
         self.write.extend_compound(&mut c, p)?;
         Ok(SerializeCompound { ser: self, c })

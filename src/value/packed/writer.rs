@@ -13,17 +13,18 @@ pub fn write_op<W: std::io::Write>(w: &mut PackedWriter<W>, op: Op, arg: u8) -> 
     w.0.write_all(&[(u8::from(op) << 4) | (arg & 15)])
 }
 
-pub fn write_header<W: std::io::Write>(w: &mut PackedWriter<W>, op: Op, wirelength: u64) -> Result<()> {
+pub fn write_header<W: std::io::Write>(w: &mut PackedWriter<W>, op: Op, wirelength: usize) -> Result<()> {
     if wirelength < 15 {
         write_op(w, op, wirelength as u8)
     } else {
         write_op(w, op, 15)?;
-        varint(w.0, wirelength)
+        varint(w.0, wirelength as u64)?;
+        Ok(())
     }
 }
 
 pub fn write_atom<W: std::io::Write>(w: &mut PackedWriter<W>, minor: AtomMinor, bs: &[u8]) -> Result<()> {
-    write_header(w, Op::Atom(minor), bs.len() as u64)?;
+    write_header(w, Op::Atom(minor), bs.len())?;
     w.0.write_all(bs)
 }
 
@@ -55,10 +56,6 @@ impl<'w, W: std::io::Write> Writer for PackedWriter<'w, W> {
     type Dictionary = bool;
     type StreamedAtom = ();
     type KeyPointer = ();
-
-    fn supports_streaming(&self) -> bool {
-        true
-    }
 
     fn start_annotation(&mut self) -> Result<Self::Annotation> {
         Ok(())
@@ -199,7 +196,7 @@ impl<'w, W: std::io::Write> Writer for PackedWriter<'w, W> {
     fn write_u128(&mut self, v: u128) -> Result<()> {
         if let Ok(w) = v.try_into() { return self.write_i128(w) }
         let bs: [u8; 16] = v.to_be_bytes();
-        write_header(self, Op::Atom(AtomMinor::SignedInteger), (bs.len() + 1) as u64)?;
+        write_header(self, Op::Atom(AtomMinor::SignedInteger), bs.len() + 1)?;
         self.0.write_all(&[0])?;
         self.0.write_all(&bs)
     }
@@ -246,17 +243,17 @@ impl<'w, W: std::io::Write> Writer for PackedWriter<'w, W> {
         write_op(self, Op::Misc(0), 4)
     }
 
-    fn start_record(&mut self, field_count: u64) -> Result<Self::Compound> {
+    fn start_record(&mut self, field_count: usize) -> Result<Self::Compound> {
         write_header(self, Op::Compound(CompoundMinor::Record), field_count + 1)?;
         Ok(false)
     }
 
-    fn start_sequence(&mut self, item_count: u64) -> Result<Self::Compound> {
+    fn start_sequence(&mut self, item_count: usize) -> Result<Self::Compound> {
         write_header(self, Op::Compound(CompoundMinor::Sequence), item_count)?;
         Ok(false)
     }
 
-    fn start_set(&mut self, item_count: u64) -> Result<Self::Compound> {
+    fn start_set(&mut self, item_count: usize) -> Result<Self::Compound> {
         write_header(self, Op::Compound(CompoundMinor::Set), item_count)?;
         Ok(false)
     }
@@ -288,7 +285,7 @@ impl<'w, W: std::io::Write> Writer for PackedWriter<'w, W> {
         }
     }
 
-    fn start_dictionary(&mut self, entry_count: u64) -> Result<Self::Dictionary> {
+    fn start_dictionary(&mut self, entry_count: usize) -> Result<Self::Dictionary> {
         write_header(self, Op::Compound(CompoundMinor::Dictionary), entry_count << 1)?;
         Ok(false)
     }
