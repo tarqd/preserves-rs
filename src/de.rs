@@ -3,7 +3,7 @@ use serde::de::{Visitor, SeqAccess, MapAccess, EnumAccess, VariantAccess, Deseri
 use std::borrow::Cow;
 use std::marker::PhantomData;
 use super::value::PackedReader;
-use super::value::reader::{Reader, IOBinarySource, BytesBinarySource, CompoundBody};
+use super::value::reader::{Reader, IOBinarySource, BytesBinarySource};
 
 pub use super::error::Error;
 
@@ -144,31 +144,31 @@ impl<'r, 'de, 'a, R: Reader<'de>> serde::de::Deserializer<'de> for &'a mut Deser
 
     fn deserialize_option<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        let (is_some, mut compound_body) = self.read.open_option()?;
+        let is_some = self.read.open_option()?;
         let result = if is_some {
-            compound_body.ensure_more_expected(self.read)?;
+            self.read.ensure_more_expected()?;
             visitor.visit_some(&mut *self)?
         } else {
             visitor.visit_none::<Error>()?
         };
-        compound_body.ensure_complete(self.read)?;
+        self.read.ensure_complete()?;
         Ok(result)
     }
 
     fn deserialize_unit<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        let mut compound_body = self.read.open_simple_record("tuple", Some(0))?;
+        self.read.open_simple_record("tuple", Some(0))?;
         let result = visitor.visit_unit::<Error>()?;
-        compound_body.ensure_complete(self.read)?;
+        self.read.ensure_complete()?;
         Ok(result)
     }
 
     fn deserialize_unit_struct<V>(self, name: &'static str, visitor: V)
                                   -> Result<V::Value> where V: Visitor<'de>
     {
-        let mut compound_body = self.read.open_simple_record(name, Some(0))?;
+        self.read.open_simple_record(name, Some(0))?;
         let result = visitor.visit_unit::<Error>()?;
-        compound_body.ensure_complete(self.read)?;
+        self.read.ensure_complete()?;
         Ok(result)
     }
 
@@ -180,10 +180,10 @@ impl<'r, 'de, 'a, R: Reader<'de>> serde::de::Deserializer<'de> for &'a mut Deser
         {
             Some(v) => visitor.visit_u64(v),
             None => {
-                let mut compound_body = self.read.open_simple_record(name, Some(1))?;
-                compound_body.ensure_more_expected(self.read)?;
+                self.read.open_simple_record(name, Some(1))?;
+                self.read.ensure_more_expected()?;
                 let result = visitor.visit_newtype_struct(&mut *self)?;
-                compound_body.ensure_complete(self.read)?;
+                self.read.ensure_complete()?;
                 Ok(result)
             }
         }
@@ -192,14 +192,14 @@ impl<'r, 'de, 'a, R: Reader<'de>> serde::de::Deserializer<'de> for &'a mut Deser
     fn deserialize_seq<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de> {
         // Hack around serde's model: Deserialize *sets* as sequences,
         // too, and reconstruct them as Rust Sets on the visitor side.
-        let compound_body = self.read.open_sequence_or_set()?;
-        visitor.visit_seq(Seq::new(self, compound_body))
+        self.read.open_sequence_or_set()?;
+        visitor.visit_seq(Seq::new(self))
     }
 
     fn deserialize_tuple<V>(self, len: usize, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        let compound_body = self.read.open_simple_record("tuple", Some(len))?;
-        let mut seq = Seq::new(self, compound_body);
+        self.read.open_simple_record("tuple", Some(len))?;
+        let mut seq = Seq::new(self);
         let result = visitor.visit_seq(&mut seq)?;
         seq.skip_remainder()?;
         Ok(result)
@@ -208,18 +208,17 @@ impl<'r, 'de, 'a, R: Reader<'de>> serde::de::Deserializer<'de> for &'a mut Deser
     fn deserialize_tuple_struct<V>(self, name: &'static str, len: usize, visitor: V)
                                    -> Result<V::Value> where V: Visitor<'de>
     {
-        let compound_body = self.read.open_simple_record(name, Some(len))?;
-        let mut seq = Seq::new(self, compound_body);
+        self.read.open_simple_record(name, Some(len))?;
+        let mut seq = Seq::new(self);
         let result = visitor.visit_seq(&mut seq)?;
         seq.skip_remainder()?;
         Ok(result)
     }
 
     fn deserialize_map<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de> {
-        let compound_body = self.read.open_dictionary()?;
-        let mut seq = Seq::new(self, compound_body);
+        self.read.open_dictionary()?;
+        let mut seq = Seq::new(self);
         let result = visitor.visit_map(&mut seq)?;
-        seq.skip_remainder()?;
         Ok(result)
     }
 
@@ -229,8 +228,8 @@ impl<'r, 'de, 'a, R: Reader<'de>> serde::de::Deserializer<'de> for &'a mut Deser
                              visitor: V)
                              -> Result<V::Value> where V: Visitor<'de>
     {
-        let compound_body = self.read.open_simple_record(name, Some(fields.len()))?;
-        let mut seq = Seq::new(self, compound_body);
+        self.read.open_simple_record(name, Some(fields.len()))?;
+        let mut seq = Seq::new(self);
         let result = visitor.visit_seq(&mut seq)?;
         seq.skip_remainder()?;
         Ok(result)
@@ -261,24 +260,23 @@ impl<'r, 'de, 'a, R: Reader<'de>> serde::de::Deserializer<'de> for &'a mut Deser
 
 pub struct Seq<'de, 'r, 'a, R: Reader<'de>> {
     de: &'a mut Deserializer<'de, 'r, R>,
-    compound_body: CompoundBody<R::CompoundInfo>,
 }
 
 impl<'de, 'r, 'a, R: Reader<'de>> Seq<'de, 'r, 'a, R> {
-    fn new(de: &'a mut Deserializer<'de, 'r, R>, compound_body: CompoundBody<R::CompoundInfo>) -> Self {
-        Seq { de, compound_body }
+    fn new(de: &'a mut Deserializer<'de, 'r, R>) -> Self {
+        Seq { de }
     }
 
     fn skip_remainder(&mut self) -> Result<()> {
-        self.compound_body.skip_remainder(self.de.read)
+        self.de.read.skip_remainder()
     }
 
     fn next_item<T>(&mut self, seed: T) ->
         Result<Option<T::Value>> where T: DeserializeSeed<'de>
     {
-        match self.compound_body.more_expected(self.de.read)? {
-            false => Ok(None),
-            true => Ok(Some(seed.deserialize(&mut *self.de)?)),
+        match self.de.read.close_compound()? {
+            true => Ok(None),
+            false => Ok(Some(seed.deserialize(&mut *self.de)?)),
         }
     }
 }
@@ -319,10 +317,9 @@ impl<'de, 'r, 'a, R: Reader<'de>> EnumAccess<'de> for &'a mut Deserializer<'de, 
     fn variant_seed<V>(self, seed: V)
                        -> Result<(V::Value, Self::Variant)> where V: DeserializeSeed<'de>
     {
-        let mut compound_body = self.read.open_record(None)?;
-        compound_body.ensure_more_expected(self.read)?;
+        self.read.open_record(None)?;
         let variant = seed.deserialize(&mut *self)?;
-        Ok((variant, Seq::new(self, compound_body)))
+        Ok((variant, Seq::new(self)))
     }
 }
 

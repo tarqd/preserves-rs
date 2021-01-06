@@ -236,16 +236,16 @@ impl<N: NestedValue<D>, D: Domain> Debug for Value<N, D> {
     // doesn't escape strings/symbols properly.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Value::Boolean(false) => f.write_str("#false"),
-            Value::Boolean(true) => f.write_str("#true"),
+            Value::Boolean(false) => f.write_str("#f"),
+            Value::Boolean(true) => f.write_str("#t"),
             Value::Float(Float(v)) => write!(f, "{:?}f", v),
             Value::Double(Double(v)) => write!(f, "{:?}", v),
             Value::SignedInteger(v) => write!(f, "{}", v),
             Value::String(ref v) => write!(f, "{:?}", v), // TODO: proper escaping!
             Value::ByteString(ref v) => {
-                f.write_str("#hex{")?;
+                f.write_str("#x\"")?;
                 for b in v { write!(f, "{:02x}", b)? }
-                f.write_str("}")
+                f.write_str("\"")
             }
             Value::Symbol(ref v) => {
                 // TODO: proper escaping!
@@ -266,7 +266,7 @@ impl<N: NestedValue<D>, D: Domain> Debug for Value<N, D> {
             }
             Value::Sequence(ref v) => v.fmt(f),
             Value::Set(ref v) => {
-                f.write_str("#set")?;
+                f.write_str("#")?;
                 f.debug_set().entries(v.iter()).finish()
             }
             Value::Dictionary(ref v) => f.debug_map().entries(v.iter()).finish(),
@@ -849,7 +849,7 @@ impl<N: NestedValue<D>, D: Domain> Annotations<N, D> {
     }
 }
 
-/// An possibly-annotated Value, with annotations (themselves
+/// A possibly-annotated Value, with annotations (themselves
 /// possibly-annotated) in order of appearance.
 #[derive(Clone)]
 pub struct AnnotatedValue<N: NestedValue<D>, D: Domain>(pub Annotations<N, D>, pub Value<N, D>);

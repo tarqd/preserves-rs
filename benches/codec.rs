@@ -38,7 +38,7 @@ pub fn bench_encoder(c: &mut Criterion) {
     let v = PackedReader::decode_read(&mut fh).demand_next(true).unwrap();
     c.bench_function("encode samples.bin", |b| b.iter_with_large_drop(|| {
         let mut bs = vec![];
-        PackedWriter(&mut bs).write(&v).unwrap();
+        PackedWriter::new(&mut bs).write(&v).unwrap();
         bs
     }));
 }
@@ -56,7 +56,7 @@ pub fn bench_ser(c: &mut Criterion) {
     let v: TestCases = de::from_read(&mut fh).unwrap();
     c.bench_function("serialize samples.bin", |b| b.iter_with_large_drop(|| {
         let mut bs = vec![];
-        ser::to_writer(&mut PackedWriter(&mut bs), &v).unwrap();
+        ser::to_writer(&mut PackedWriter::new(&mut bs), &v).unwrap();
         bs
     }));
 }
@@ -74,7 +74,7 @@ pub fn bench_ser_encoder(c: &mut Criterion) {
     let v: TestCases = de::from_read(&mut fh).unwrap();
     c.bench_function("serialize-then-encode samples.bin", |b| b.iter_with_large_drop(|| {
         let mut bs = vec![];
-        PackedWriter(&mut bs).write(&value::ser::to_value(&v)).unwrap();
+        PackedWriter::new(&mut bs).write(&value::ser::to_value(&v)).unwrap();
         bs
     }));
 }
@@ -113,7 +113,7 @@ pub fn large_testdata_encoder(c: &mut Criterion) {
         }
         b.iter_with_large_drop(|| {
             let mut bs = vec![];
-            let mut w = PackedWriter(&mut bs);
+            let mut w = PackedWriter::new(&mut bs);
             for v in &vs {
                 w.write(&v).unwrap();
             }

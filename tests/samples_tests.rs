@@ -29,15 +29,11 @@ fn decode_all<'de>(bytes: &'de [u8]) -> Result<Vec<IOValue>, std::io::Error> {
                 assert_eq!(&PackedWriter::encode(val)?, bin);
             }
             TestCase::NondeterministicTest(ref bin, ref val) => {
-                // The test cases in samples.txt are carefully
-                // written so that while strictly
-                // "nondeterministic", the order of keys in
-                // dictionaries follows Preserves order.
-                assert_eq!(&decode_all(&PackedWriter::encode(val)?[..])?, &[val.clone()]);
-                assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
+                // The test cases in samples.txt are carefully written
+                // so that while strictly "nondeterministic", the
+                // order of keys in encoded dictionaries follows
+                // Preserves canonical order.
                 assert_eq!(&PackedWriter::encode(val)?, bin);
-            }
-            TestCase::StreamingTest(ref bin, ref val) => {
                 assert_eq!(&decode_all(&PackedWriter::encode(val)?[..])?, &[val.clone()]);
                 assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
             }

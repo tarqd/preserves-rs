@@ -7,12 +7,10 @@ use std::marker::PhantomData;
 use super::super::signed_integer::SignedInteger;
 use super::super::value::{Value, NestedValue, IOValue, FALSE, TRUE, Map, Set, Record, Annotations};
 
-use super::constants::{Op, InvalidOp, AtomMinor, CompoundMinor};
+use super::constants::Tag;
 use super::super::reader::{
     BinarySource,
     BytesBinarySource,
-    CompoundBody,
-    CompoundLimit,
     ConfiguredReader,
     IOBinarySource,
     IOResult,
@@ -87,16 +85,8 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
         }
     }
 
-    fn wirelength(&mut self, arg: u8) -> IOResult<usize> {
-        if arg < 15 {
-            Ok(usize::from(arg))
-        } else {
-            self.varint()
-        }
-    }
-
     fn peekend(&mut self) -> IOResult<bool> {
-        if self.peek()? == 4 {
+        if self.peek()? == Tag::End.into() {
             self.skip()?;
             Ok(true)
         } else {
@@ -104,28 +94,10 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
         }
     }
 
-    fn gather_chunks(&mut self) -> IOResult<Vec<u8>> {
-        let mut bs = Vec::with_capacity(256);
-        while !self.peekend()? {
-            match decodeop(self.peek()?)? {
-                (Op::Atom(AtomMinor::ByteString), arg) => {
-                    self.skip()?;
-                    let count = self.wirelength(arg)?;
-                    if count == 0 {
-                        return Err(io_syntax_error("Empty binary chunks are forbidden"));
-                    }
-                    bs.extend_from_slice(&self.readbytes(count)?)
-                },
-                _ => return Err(io_syntax_error("Unexpected non-format-B-ByteString chunk"))
-            }
-        }
-        Ok(bs)
-    }
-
-    fn peek_next_nonannotation_op(&mut self) -> ReaderResult<(Op, u8)> {
+    fn peek_next_nonannotation_tag(&mut self) -> ReaderResult<Tag> {
         loop {
-            match decodeop(self.peek()?)? {
-                (Op::Misc(0), 5) => {
+            match Tag::try_from(self.peek()?)? {
+                Tag::Annotation => {
                     self.skip()?;
                     self.skip_value()?;
                 },
@@ -134,44 +106,29 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
         }
     }
 
-    fn next_atomic(&mut self, minor: AtomMinor, k: ExpectedKind) -> ReaderResult<Cow<'de, [u8]>> {
-        match self.peek_next_nonannotation_op()? {
-            (Op::Atom(actual_minor), arg) if actual_minor == minor => {
-                self.skip()?;
-                let count = self.wirelength(arg)?;
-                Ok(self.readbytes(count)?)
-            }
-            (Op::Misc(2), arg) => match Op::try_from(arg)? {
-                Op::Atom(actual_minor) if actual_minor == minor => {
-                    self.skip()?;
-                    Ok(Cow::Owned(self.gather_chunks()?))
-                }
-                _ => Err(self.expected(k)),
-            },
-            _ => Err(self.expected(k)),
+    fn next_atomic(&mut self, expected_tag: Tag, k: ExpectedKind) -> ReaderResult<Cow<'de, [u8]>> {
+        let actual_tag = self.peek_next_nonannotation_tag()?;
+        if actual_tag == expected_tag {
+            self.skip()?;
+            let count = self.varint()?;
+            Ok(self.readbytes(count)?)
+        } else {
+            Err(self.expected(k))
         }
     }
 
-    fn next_compound(&mut self, minor: CompoundMinor, k: ExpectedKind) ->
-        ReaderResult<CompoundBody<CompoundMinor>>
+    fn next_compound(&mut self, expected_tag: Tag, k: ExpectedKind) -> ReaderResult<()>
     {
-        match self.peek_next_nonannotation_op()? {
-            (Op::Compound(actual_minor), arg) if actual_minor == minor => {
-                self.skip()?;
-                Ok(CompoundBody::counted(minor, self.wirelength(arg)?))
-            }
-            (Op::Misc(2), arg) => match Op::try_from(arg)? {
-                Op::Compound(actual_minor) if actual_minor == minor => {
-                    self.skip()?;
-                    Ok(CompoundBody::streaming(minor))
-                }
-                _ => Err(self.expected(k)),
-            },
-            _ => Err(self.expected(k)),
+        let actual_tag = self.peek_next_nonannotation_tag()?;
+        if actual_tag == expected_tag {
+            self.skip()?;
+            Ok(())
+        } else {
+            Err(self.expected(k))
         }
     }
 
-    fn read_number_format_b(&mut self, count: usize) -> IOResult<SignedInteger> {
+    fn read_signed_integer(&mut self, count: usize) -> IOResult<SignedInteger> {
         if count == 0 {
             return Ok(SignedInteger::from(0 as i128));
         }
@@ -211,28 +168,30 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
     where
         F: FnOnce(u128) -> Option<T>
     {
-        match self.peek_next_nonannotation_op()? {
-            (Op::Misc(3), arg) => {
+        let tag = self.peek_next_nonannotation_tag()?;
+        match tag {
+            Tag::SmallInteger(v) => {
                 self.skip()?;
-                if arg > 12 {
-                    Err(out_of_range((arg as i8) - 16))
+                if v < 0 {
+                    Err(out_of_range(v))
                 } else {
-                    f(arg as u128).ok_or_else(|| out_of_range(arg))
+                    f(v as u128).ok_or_else(|| out_of_range(v))
                 }
             }
-            (Op::Atom(AtomMinor::SignedInteger), arg) => {
+            Tag::MediumInteger(count) => {
                 self.skip()?;
-                let count = self.wirelength(arg)?;
-                let n = &self.read_number_format_b(count)?;
+                let n = &self.read_signed_integer(count.into())?;
                 let i = n.try_into().or_else(|_| Err(out_of_range(n)))?;
                 f(i).ok_or_else(|| out_of_range(i))
             }
-            _ => {
-                let n_value = self.demand_next(false)?;
-                let n = n_value.value().to_signedinteger()?;
+            Tag::SignedInteger => {
+                self.skip()?;
+                let count = self.varint()?;
+                let n = &self.read_signed_integer(count)?;
                 let i = n.try_into().or_else(|_| Err(out_of_range(n)))?;
                 f(i).ok_or_else(|| out_of_range(i))
             }
+            _ => Err(self.expected(ExpectedKind::SignedInteger))
         }
     }
 
@@ -240,166 +199,169 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
     where
         F: FnOnce(i128) -> Option<T>
     {
-        match self.peek_next_nonannotation_op()? {
-            (Op::Misc(3), arg) => {
+        let tag = self.peek_next_nonannotation_tag()?;
+        match tag {
+            Tag::SmallInteger(v) => {
                 self.skip()?;
-                let n = arg as i128;
-                let n = if n > 12 { n - 16 } else { n };
-                f(n).ok_or_else(|| out_of_range(n))
+                f(v.into()).ok_or_else(|| out_of_range(v))
             }
-            (Op::Atom(AtomMinor::SignedInteger), arg) => {
+            Tag::MediumInteger(count) => {
                 self.skip()?;
-                let count = self.wirelength(arg)?;
-                let n = &self.read_number_format_b(count)?;
+                let n = &self.read_signed_integer(count.into())?;
                 let i = n.try_into().or_else(|_| Err(out_of_range(n)))?;
                 f(i).ok_or_else(|| out_of_range(i))
             }
-            _ => {
-                let n_value = self.demand_next(false)?;
-                let n = n_value.value().to_signedinteger()?;
+            Tag::SignedInteger => {
+                self.skip()?;
+                let count = self.varint()?;
+                let n = &self.read_signed_integer(count)?;
                 let i = n.try_into().or_else(|_| Err(out_of_range(n)))?;
                 f(i).ok_or_else(|| out_of_range(i))
             }
+            _ => Err(self.expected(ExpectedKind::SignedInteger))
         }
     }
 }
 
 impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
-    type CompoundInfo = CompoundMinor;
-
     fn next(&mut self, read_annotations: bool) -> IOResult<Option<IOValue>> {
         match self.peek() {
             Err(e) if is_eof_io_error(&e) => return Ok(None),
             Err(e) => return Err(e),
             Ok(_) => (),
         }
-        loop {
-            return Ok(Some(match decodeop(self.read()?)? {
-                (Op::Misc(0), 0) => FALSE.clone(),
-                (Op::Misc(0), 1) => TRUE.clone(),
-                (Op::Misc(0), 2) => {
-                    let mut bs = [0; 4];
-                    self.readbytes_into(&mut bs)?;
-                    Value::from(f32::from_bits(u32::from_be_bytes(bs))).wrap()
-                }
-                (Op::Misc(0), 3) => {
-                    let mut bs = [0; 8];
-                    self.readbytes_into(&mut bs)?;
-                    Value::from(f64::from_bits(u64::from_be_bytes(bs))).wrap()
-                }
-                (Op::Misc(0), 5) => {
-                    if read_annotations {
-                        let mut annotations = vec![self.demand_next(read_annotations)?];
-                        while decodeop(self.peek()?)? == (Op::Misc(0), 5) {
-                            self.skip()?;
-                            annotations.push(self.demand_next(read_annotations)?);
-                        }
-                        let (existing_annotations, v) = self.demand_next(read_annotations)?.pieces();
-                        annotations.extend_from_slice(existing_annotations.slice());
-                        IOValue::wrap(Annotations::new(Some(annotations)), v)
-                    } else {
-                        self.skip_value()?;
-                        continue;
+        Ok(Some(match Tag::try_from(self.read()?)? {
+            Tag::False => FALSE.clone(),
+            Tag::True => TRUE.clone(),
+            Tag::Float => {
+                let mut bs = [0; 4];
+                self.readbytes_into(&mut bs)?;
+                Value::from(f32::from_bits(u32::from_be_bytes(bs))).wrap()
+            }
+            Tag::Double => {
+                let mut bs = [0; 8];
+                self.readbytes_into(&mut bs)?;
+                Value::from(f64::from_bits(u64::from_be_bytes(bs))).wrap()
+            }
+            Tag::Annotation => {
+                if read_annotations {
+                    let mut annotations = vec![self.demand_next(read_annotations)?];
+                    while Tag::try_from(self.peek()?)? == Tag::Annotation {
+                        self.skip()?;
+                        annotations.push(self.demand_next(read_annotations)?);
                     }
-                }
-                (Op::Misc(0), _) => Err(io_syntax_error("Invalid format A encoding"))?,
-                (Op::Misc(1), _) => Err(io_syntax_error("Invalid format A encoding"))?,
-                (Op::Misc(2), arg) => match Op::try_from(arg)? {
-                    Op::Atom(minor) =>
-                        decodebinary(minor, Cow::Owned(self.gather_chunks()?))?,
-                    Op::Compound(minor) => decodecompound(minor, DelimitedStream {
-                        reader: self.configured(read_annotations),
-                    })?,
-                    _ => Err(io_syntax_error("Invalid format C start byte"))?,
-                }
-                (Op::Misc(3), arg) => {
-                    let n = if arg > 12 { i32::from(arg) - 16 } else { i32::from(arg) };
-                    // TODO: prebuild these in value.rs
-                    Value::from(n).wrap()
-                }
-                (Op::Misc(_), _) => unreachable!(),
-                (Op::Atom(AtomMinor::SignedInteger), arg) => {
-                    let count = self.wirelength(arg)?;
-                    let n = self.read_number_format_b(count)?;
-                    Value::SignedInteger(n).wrap()
-                }
-                (Op::Atom(minor), arg) => {
-                    let count = self.wirelength(arg)?;
-                    decodebinary(minor, self.readbytes(count)?)?
-                }
-                (Op::Compound(minor), arg) => {
-                    let count = self.wirelength(arg)?;
-                    decodecompound(minor, CountedStream {
-                        reader: self.configured(read_annotations),
-                        count,
-                    })?
-                }
-                (Op::Reserved(3), 15) => continue,
-                (Op::Reserved(_), _) => return Err(InvalidOp.into()),
-            }))
-        }
-    }
-
-    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<CompoundBody<Self::CompoundInfo>> {
-        if let Some(expected_arity) = arity {
-            let compound_format =
-                self.next_compound(CompoundMinor::Record, ExpectedKind::Record(arity))?;
-            if let CompoundLimit::Counted(count) = compound_format.limit {
-                if count != expected_arity + 1 /* we add 1 for the label */ {
-                    return Err(error::Error::Expected(ExpectedKind::Record(arity),
-                                                      Received::ReceivedSomethingElse));
+                    let (existing_annotations, v) = self.demand_next(read_annotations)?.pieces();
+                    annotations.extend_from_slice(existing_annotations.slice());
+                    IOValue::wrap(Annotations::new(Some(annotations)), v)
+                } else {
+                    self.skip_value()?;
+                    while Tag::try_from(self.peek()?)? == Tag::Annotation {
+                        self.skip()?;
+                        self.skip_value()?;
+                    }
+                    self.demand_next(read_annotations)?
                 }
             }
-            Ok(compound_format)
-        } else {
-            self.next_compound(CompoundMinor::Record, ExpectedKind::Record(None))
-        }
+            Tag::SmallInteger(v) => {
+                // TODO: prebuild these in value.rs
+                Value::from(v).wrap()
+            }
+            Tag::MediumInteger(count) => {
+                let n = self.read_signed_integer(count.into())?;
+                Value::SignedInteger(n).wrap()
+            }
+            Tag::SignedInteger => {
+                let count = self.varint()?;
+                let n = self.read_signed_integer(count)?;
+                Value::SignedInteger(n).wrap()
+            }
+            Tag::String => {
+                let count = self.varint()?;
+                Value::String(decodestr(self.readbytes(count)?)?.into_owned()).wrap()
+            }
+            Tag::ByteString => {
+                let count = self.varint()?;
+                Value::ByteString(self.readbytes(count)?.into_owned()).wrap()
+            }
+            Tag::Symbol => {
+                let count = self.varint()?;
+                Value::Symbol(decodestr(self.readbytes(count)?)?.into_owned()).wrap()
+            }
+            Tag::Record => {
+                let iter = DelimitedStream { reader: self.configured(read_annotations) };
+                let vs = iter.collect::<IOResult<Vec<IOValue>>>()?;
+                if vs.len() < 1 {
+                    return Err(io_syntax_error("Too few elements in encoded record"))
+                }
+                Value::Record(Record(vs)).wrap()
+            }
+            Tag::Sequence => {
+                let iter = DelimitedStream { reader: self.configured(read_annotations) };
+                let vs = iter.collect::<IOResult<Vec<IOValue>>>()?;
+                Value::Sequence(vs).wrap()
+            }
+            Tag::Set => {
+                let iter = DelimitedStream { reader: self.configured(read_annotations) };
+                let mut s = Set::new();
+                for res in iter { s.insert(res?); }
+                Value::Set(s).wrap()
+            }
+            Tag::Dictionary => {
+                let mut iter = DelimitedStream { reader: self.configured(read_annotations) };
+                let mut d = Map::new();
+                while let Some(kres) = iter.next() {
+                    let k = kres?;
+                    match iter.next() {
+                        Some(vres) => {
+                            let v = vres?;
+                            d.insert(k, v);
+                        }
+                        None => return Err(io_syntax_error("Missing dictionary value")),
+                    }
+                }
+                Value::Dictionary(d).wrap()
+            }
+            tag @ Tag::End => {
+                return Err(io_syntax_error(&format!("Invalid tag: {:?}", tag)));
+            }
+        }))
     }
 
-    fn open_sequence_or_set(&mut self) -> ReaderResult<CompoundBody<Self::CompoundInfo>> {
-        match self.peek_next_nonannotation_op()? {
-            (Op::Compound(minor), arg)
-                if CompoundMinor::Sequence == minor || CompoundMinor::Set == minor => {
-                    self.skip()?;
-                    Ok(CompoundBody::counted(minor, self.wirelength(arg)?))
-                }
-            (Op::Misc(2), arg) => match Op::try_from(arg)? {
-                Op::Compound(minor)
-                    if CompoundMinor::Sequence == minor || CompoundMinor::Set == minor => {
-                        self.skip()?;
-                        Ok(CompoundBody::streaming(minor))
-                    }
-                _ => Err(self.expected(ExpectedKind::SequenceOrSet)),
+    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<()> {
+        self.next_compound(Tag::Record, ExpectedKind::Record(arity))?;
+        self.ensure_more_expected()
+    }
+
+    fn open_sequence_or_set(&mut self) -> ReaderResult<()> {
+        match self.peek_next_nonannotation_tag()? {
+            Tag::Sequence | Tag::Set => {
+                self.skip()?;
+                Ok(())
             }
             _ => Err(self.expected(ExpectedKind::SequenceOrSet)),
         }
     }
 
-    fn open_sequence(&mut self) -> ReaderResult<CompoundBody<Self::CompoundInfo>> {
-        self.next_compound(CompoundMinor::Sequence, ExpectedKind::Sequence)
+    fn open_sequence(&mut self) -> ReaderResult<()> {
+        self.next_compound(Tag::Sequence, ExpectedKind::Sequence)
     }
 
-    fn open_set(&mut self) -> ReaderResult<CompoundBody<Self::CompoundInfo>> {
-        self.next_compound(CompoundMinor::Set, ExpectedKind::Set)
+    fn open_set(&mut self) -> ReaderResult<()> {
+        self.next_compound(Tag::Set, ExpectedKind::Set)
     }
 
-    fn open_dictionary(&mut self) -> ReaderResult<CompoundBody<Self::CompoundInfo>> {
-        self.next_compound(CompoundMinor::Dictionary, ExpectedKind::Dictionary)
+    fn open_dictionary(&mut self) -> ReaderResult<()> {
+        self.next_compound(Tag::Dictionary, ExpectedKind::Dictionary)
     }
 
-    fn close_compound_counted(&mut self, _minor: Self::CompoundInfo) -> ReaderResult<()> {
-        // Nothing to do -- no close delimiter to consume
-        Ok(())
-    }
-
-    fn close_compound_stream(&mut self, _minor: Self::CompoundInfo) -> ReaderResult<bool> {
+    fn close_compound(&mut self) -> ReaderResult<bool> {
         Ok(self.peekend()?)
     }
 
     fn next_boolean(&mut self) -> ReaderResult<bool> {
-        match self.peek_next_nonannotation_op()? {
-            (Op::Misc(0), 0) => { self.skip()?; Ok(false) }
-            (Op::Misc(0), 1) => { self.skip()?; Ok(true) }
+        match self.peek_next_nonannotation_tag()? {
+            Tag::False => { self.skip()?; Ok(false) }
+            Tag::True => { self.skip()?; Ok(true) }
             _ => Err(self.expected(ExpectedKind::Boolean)),
         }
     }
@@ -417,14 +379,14 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
     fn next_u128(&mut self) -> ReaderResult<u128> { self.next_unsigned(|n| n.to_u128()) }
 
     fn next_float(&mut self) -> ReaderResult<f32> {
-        match self.peek_next_nonannotation_op()? {
-            (Op::Misc(0), 2) => {
+        match self.peek_next_nonannotation_tag()? {
+            Tag::Float => {
                 self.skip()?;
                 let mut bs = [0; 4];
                 self.readbytes_into(&mut bs)?;
                 Ok(f32::from_bits(u32::from_be_bytes(bs)))
             },
-            (Op::Misc(0), 3) => {
+            Tag::Double => {
                 self.skip()?;
                 let mut bs = [0; 8];
                 self.readbytes_into(&mut bs)?;
@@ -435,14 +397,14 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
     }
 
     fn next_double(&mut self) -> ReaderResult<f64> {
-        match self.peek_next_nonannotation_op()? {
-            (Op::Misc(0), 2) => {
+        match self.peek_next_nonannotation_tag()? {
+            Tag::Float => {
                 self.skip()?;
                 let mut bs = [0; 4];
                 self.readbytes_into(&mut bs)?;
                 Ok(f32::from_bits(u32::from_be_bytes(bs)) as f64)
             },
-            (Op::Misc(0), 3) => {
+            Tag::Double => {
                 self.skip()?;
                 let mut bs = [0; 8];
                 self.readbytes_into(&mut bs)?;
@@ -453,30 +415,15 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
     }
 
     fn next_str(&mut self) -> ReaderResult<Cow<'de, str>> {
-        Ok(decodestr(self.next_atomic(AtomMinor::String, ExpectedKind::Symbol)?)?)
+        Ok(decodestr(self.next_atomic(Tag::String, ExpectedKind::Symbol)?)?)
     }
 
     fn next_bytestring(&mut self) -> ReaderResult<Cow<'de, [u8]>> {
-        self.next_atomic(AtomMinor::ByteString, ExpectedKind::Symbol)
+        self.next_atomic(Tag::ByteString, ExpectedKind::Symbol)
     }
 
     fn next_symbol(&mut self) -> ReaderResult<Cow<'de, str>> {
-        Ok(decodestr(self.next_atomic(AtomMinor::Symbol, ExpectedKind::Symbol)?)?)
-    }
-}
-
-struct CountedStream<'de, R: Reader<'de>> {
-    reader: ConfiguredReader<'de, R>,
-    count: usize,
-}
-
-impl<'de, R: Reader<'de>> Iterator for CountedStream<'de, R>
-{
-    type Item = IOResult<IOValue>;
-    fn next(&mut self) -> Option<Self::Item> {
-        if self.count == 0 { return None }
-        self.count -= 1;
-        Some(self.reader.reader.demand_next(self.reader.read_annotations))
+        Ok(decodestr(self.next_atomic(Tag::Symbol, ExpectedKind::Symbol)?)?)
     }
 }
 
@@ -496,65 +443,11 @@ impl<'a, 'de, S: BinarySource<'de>> Iterator for DelimitedStream<'a, 'de, S>
     }
 }
 
-pub fn decodeop(b: u8) -> IOResult<(Op, u8)> {
-    Ok((Op::try_from(b >> 4)?, b & 15))
-}
-
-pub fn decodestr<'de>(cow: Cow<'de, [u8]>) -> IOResult<Cow<'de, str>> {
+fn decodestr<'de>(cow: Cow<'de, [u8]>) -> IOResult<Cow<'de, str>> {
     match cow {
         Cow::Borrowed(bs) =>
             Ok(Cow::Borrowed(std::str::from_utf8(bs).map_err(|_| io_syntax_error("Invalid UTF-8"))?)),
         Cow::Owned(bs) =>
             Ok(Cow::Owned(String::from_utf8(bs).map_err(|_| io_syntax_error("Invalid UTF-8"))?.to_owned())),
-    }
-}
-
-pub fn decodebinary<'de>(minor: AtomMinor, bs: Cow<'de, [u8]>) -> IOResult<IOValue> {
-    Ok(match minor {
-        AtomMinor::SignedInteger => Value::from(&BigInt::from_signed_bytes_be(&bs)).wrap(),
-        AtomMinor::String => Value::String(decodestr(bs)?.into_owned()).wrap(),
-        AtomMinor::ByteString => Value::ByteString(bs.into_owned()).wrap(),
-        AtomMinor::Symbol => Value::Symbol(decodestr(bs)?.into_owned()).wrap(),
-    })
-}
-
-pub fn decodecompound<'de, I: Iterator<Item = IOResult<IOValue>>>(
-    minor: CompoundMinor,
-    mut iter: I
-) ->
-    IOResult<IOValue>
-{
-    match minor {
-        CompoundMinor::Record => {
-            let vs = iter.collect::<IOResult<Vec<IOValue>>>()?;
-            if vs.len() < 1 {
-                Err(io_syntax_error("Too few elements in encoded record"))
-            } else {
-                Ok(Value::Record(Record(vs)).wrap())
-            }
-        }
-        CompoundMinor::Sequence => {
-            let vs = iter.collect::<IOResult<Vec<IOValue>>>()?;
-            Ok(Value::Sequence(vs).wrap())
-        }
-        CompoundMinor::Set => {
-            let mut s = Set::new();
-            for res in iter { s.insert(res?); }
-            Ok(Value::Set(s).wrap())
-        }
-        CompoundMinor::Dictionary => {
-            let mut d = Map::new();
-            while let Some(kres) = iter.next() {
-                let k = kres?;
-                match iter.next() {
-                    Some(vres) => {
-                        let v = vres?;
-                        d.insert(k, v);
-                    }
-                    None => return Err(io_syntax_error("Missing dictionary value")),
-                }
-            }
-            Ok(Value::Dictionary(d).wrap())
-        }
     }
 }

@@ -8,16 +8,13 @@ pub type IOResult<T> = std::result::Result<T, Error>;
 pub type ReaderResult<T> = std::result::Result<T, error::Error>;
 
 pub trait Reader<'de> {
-    type CompoundInfo: Copy;
-
     fn next(&mut self, read_annotations: bool) -> IOResult<Option<IOValue>>;
-    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<CompoundBody<Self::CompoundInfo>>;
-    fn open_sequence_or_set(&mut self) -> ReaderResult<CompoundBody<Self::CompoundInfo>>;
-    fn open_sequence(&mut self) -> ReaderResult<CompoundBody<Self::CompoundInfo>>;
-    fn open_set(&mut self) -> ReaderResult<CompoundBody<Self::CompoundInfo>>;
-    fn open_dictionary(&mut self) -> ReaderResult<CompoundBody<Self::CompoundInfo>>;
-    fn close_compound_counted(&mut self, info: Self::CompoundInfo) -> ReaderResult<()>;
-    fn close_compound_stream(&mut self, info: Self::CompoundInfo) -> ReaderResult<bool>;
+    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<()>;
+    fn open_sequence_or_set(&mut self) -> ReaderResult<()>;
+    fn open_sequence(&mut self) -> ReaderResult<()>;
+    fn open_set(&mut self) -> ReaderResult<()>;
+    fn open_dictionary(&mut self) -> ReaderResult<()>;
+    fn close_compound(&mut self) -> ReaderResult<bool>;
 
     //---------------------------------------------------------------------------
 
@@ -28,10 +25,7 @@ pub trait Reader<'de> {
     }
 
     fn demand_next(&mut self, read_annotations: bool) -> IOResult<IOValue> {
-        match self.next(read_annotations)? {
-            None => Err(io_eof()),
-            Some(v) => Ok(v)
-        }
+        self.next(read_annotations)?.ok_or_else(|| io_eof())
     }
 
     fn next_boolean(&mut self) -> ReaderResult<bool> { self.demand_next(false)?.value().to_boolean() }
@@ -61,30 +55,24 @@ pub trait Reader<'de> {
         Ok(Cow::Owned(self.demand_next(false)?.value().to_symbol()?.to_owned()))
     }
 
-    fn open_option(&mut self) ->
-        ReaderResult<(bool, CompoundBody<Self::CompoundInfo>)>
-    where
-        Self: Sized
+    fn open_option(&mut self) -> ReaderResult<bool>
     {
-        let mut compound_body = self.open_record(None)?;
-        let label: &str = &compound_body.next_symbol(self)?.ok_or(error::Error::MissingItem)?;
+        self.open_record(None)?;
+        let label: &str = &self.next_symbol()?;
         match label {
-            "None" => Ok((false, compound_body)),
-            "Some" => Ok((true, compound_body)),
+            "None" => Ok(false),
+            "Some" => Ok(true),
             _ => Err(error::Error::Expected(ExpectedKind::Option,
                                             Received::ReceivedRecordWithLabel(label.to_owned()))),
         }
     }
 
-    fn open_simple_record(&mut self, name: &str, arity: Option<usize>) ->
-        ReaderResult<CompoundBody<Self::CompoundInfo>>
-    where
-        Self: Sized
+    fn open_simple_record(&mut self, name: &str, arity: Option<usize>) -> ReaderResult<()>
     {
-        let mut compound_body = self.open_record(arity)?;
-        let label: &str = &compound_body.next_symbol(self)?.ok_or(error::Error::MissingItem)?;
+        self.open_record(arity)?;
+        let label: &str = &self.next_symbol()?;
         if label == name {
-            Ok(compound_body)
+            Ok(())
         } else {
             Err(error::Error::Expected(ExpectedKind::SimpleRecord(name.to_owned(), arity),
                                        Received::ReceivedRecordWithLabel(label.to_owned())))
@@ -101,135 +89,61 @@ pub trait Reader<'de> {
             phantom: PhantomData,
         }
     }
-}
 
-impl<'r, 'de, R: Reader<'de>> Reader<'de> for &'r mut R {
-    type CompoundInfo = R::CompoundInfo;
-
-    fn next(&mut self, read_annotations: bool) -> IOResult<Option<IOValue>> {
-        (*self).next(read_annotations)
-    }
-
-    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<CompoundBody<Self::CompoundInfo>> {
-        (*self).open_record(arity)
-    }
-
-    fn open_sequence_or_set(&mut self) -> ReaderResult<CompoundBody<Self::CompoundInfo>> {
-        (*self).open_sequence_or_set()
-    }
-
-    fn open_sequence(&mut self) -> ReaderResult<CompoundBody<Self::CompoundInfo>> {
-        (*self).open_sequence()
-    }
-
-    fn open_set(&mut self) -> ReaderResult<CompoundBody<Self::CompoundInfo>> {
-        (*self).open_set()
-    }
-
-    fn open_dictionary(&mut self) -> ReaderResult<CompoundBody<Self::CompoundInfo>> {
-        (*self).open_dictionary()
-    }
-
-    fn close_compound_counted(&mut self, info: Self::CompoundInfo) -> ReaderResult<()> {
-        (*self).close_compound_counted(info)
-    }
-
-    fn close_compound_stream(&mut self, info: Self::CompoundInfo) -> ReaderResult<bool> {
-        (*self).close_compound_stream(info)
-    }
-}
-
-#[derive(Debug)]
-pub struct CompoundBody<I: Copy> {
-    pub info: I,
-    pub limit: CompoundLimit,
-}
-
-#[derive(Debug)]
-pub enum CompoundLimit {
-    Counted(usize),
-    Streaming,
-    Finished,
-}
-
-impl<I: Copy> CompoundBody<I> {
-    pub fn counted(info: I, size: usize) -> Self {
-        CompoundBody { info, limit: CompoundLimit::Counted(size) }
-    }
-
-    pub fn streaming(info: I) -> Self {
-        CompoundBody { info, limit: CompoundLimit::Streaming }
-    }
-
-    pub fn more_expected<'de, R: Reader<'de, CompoundInfo = I>>(&mut self, read: &mut R) -> ReaderResult<bool> {
-        match self.limit {
-            CompoundLimit::Counted(ref mut n) =>
-                if *n == 0 {
-                    read.close_compound_counted(self.info)?;
-                    self.limit = CompoundLimit::Finished;
-                    Ok(false)
-                } else {
-                    *n = *n - 1;
-                    Ok(true)
-                },
-            CompoundLimit::Streaming =>
-                Ok(!read.close_compound_stream(self.info)?),
-            CompoundLimit::Finished =>
-                Ok(false),
-        }
-    }
-
-    pub fn next_symbol<'de, R: Reader<'de, CompoundInfo = I>>(&mut self, read: &mut R) -> ReaderResult<Option<Cow<'de, str>>> {
-        match self.more_expected(read)? {
-            false => Ok(None),
-            true => Ok(Some(read.next_symbol()?)),
-        }
-    }
-
-    pub fn next_value<'de, R: Reader<'de, CompoundInfo = I>>(&mut self, read: &mut R, read_annotations: bool) ->
-        ReaderResult<Option<IOValue>>
-    {
-        match self.more_expected(read)? {
-            false => Ok(None),
-            true => Ok(Some(read.demand_next(read_annotations)?)),
-        }
-    }
-
-    pub fn remainder<'de, R: Reader<'de, CompoundInfo = I>>(&mut self, read: &mut R, read_annotations: bool) ->
-        ReaderResult<Vec<IOValue>>
-    {
-        let mut result = Vec::new();
-        while let Some(v) = self.next_value(read, read_annotations)? {
-            result.push(v);
-        }
-        Ok(result)
-    }
-
-    pub fn skip_remainder<'de, R: Reader<'de, CompoundInfo = I>>(&mut self, read: &mut R) ->
-        ReaderResult<()>
-    {
-        while let true = self.more_expected(read)? {
-            read.skip_value()?;
+    fn skip_remainder(&mut self) -> ReaderResult<()> {
+        while !self.close_compound()? {
+            self.skip_value()?;
         }
         Ok(())
     }
 
-    pub fn ensure_more_expected<'de, R: Reader<'de, CompoundInfo = I>>(&mut self, read: &mut R) -> ReaderResult<()> {
-        if self.more_expected(read)? {
+    fn ensure_more_expected(&mut self) -> ReaderResult<()> {
+        if !self.close_compound()? {
             Ok(())
         } else {
             Err(error::Error::MissingItem)
         }
     }
 
-    pub fn ensure_complete<'de, R: Reader<'de, CompoundInfo = I>>(&mut self, read: &mut R) -> ReaderResult<()> {
-        if self.more_expected(read)? {
+    fn ensure_complete(&mut self) -> ReaderResult<()> {
+        if !self.close_compound()? {
             Err(error::Error::MissingCloseDelimiter)
         } else {
             Ok(())
         }
     }
 }
+
+impl<'r, 'de, R: Reader<'de>> Reader<'de> for &'r mut R {
+    fn next(&mut self, read_annotations: bool) -> IOResult<Option<IOValue>> {
+        (*self).next(read_annotations)
+    }
+
+    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<()> {
+        (*self).open_record(arity)
+    }
+
+    fn open_sequence_or_set(&mut self) -> ReaderResult<()> {
+        (*self).open_sequence_or_set()
+    }
+
+    fn open_sequence(&mut self) -> ReaderResult<()> {
+        (*self).open_sequence()
+    }
+
+    fn open_set(&mut self) -> ReaderResult<()> {
+        (*self).open_set()
+    }
+
+    fn open_dictionary(&mut self) -> ReaderResult<()> {
+        (*self).open_dictionary()
+    }
+
+    fn close_compound(&mut self) -> ReaderResult<bool> {
+        (*self).close_compound()
+    }
+}
+
 
 pub trait BinarySource<'de> {
     fn skip(&mut self) -> IOResult<()>;

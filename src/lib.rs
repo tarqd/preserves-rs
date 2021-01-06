@@ -24,7 +24,6 @@ mod dom {
     impl Domain for Dom {
         fn as_preserves(&self) -> Result<IOValue, std::io::Error> {
             Ok(match self {
-                // TODO: How to nicely expose streaming values?
                 Dom::One => Value::ByteString(vec![255, 255, 255, 255]).wrap(),
                 Dom::Two => Value::symbol(&format!("Dom::{:?}", self)).wrap(),
             })
@@ -37,7 +36,7 @@ mod dom {
                                                 Value::from(2).wrap()])
             .wrap();
         assert_eq!(PackedWriter::encode(&v.to_io_value()).unwrap(),
-                   [147, 49, 100, 255, 255, 255, 255, 50]);
+                   [0xb5, 0x91, 0xb2, 0x04, 255, 255, 255, 255, 0x92, 0x84]);
     }
 
     #[test] fn test_two() {
@@ -46,7 +45,7 @@ mod dom {
                                                 Value::from(2).wrap()])
             .wrap();
         assert_eq!(PackedWriter::encode(&v.to_io_value()).unwrap(),
-                   [147, 49, 120, 68, 111, 109, 58, 58, 84, 119, 111, 50]);
+                   [0xb5, 0x91, 0xb3, 0x08, 68, 111, 109, 58, 58, 84, 119, 111, 0x92, 0x84]);
     }
 }
 
@@ -245,12 +244,12 @@ mod decoder_tests {
         match r {
             Ok(v) => panic!("Expected Expected({:?}), but got a parse of {:?}", k, v),
             Err(Error::Expected(k1, _)) if k1 == k => (),
-            Err(e) => panic!("Expected Expected({:?}, but got an error of {:?}", k, e),
+            Err(e) => panic!("Expected Expected({:?}), but got an error of {:?}", k, e),
         }
     }
 
     #[test] fn skip_annotations_noskip() {
-        let mut buf = &b"\x0521"[..];
+        let mut buf = &b"\x85\x92\x91"[..];
         let mut d = ConfiguredReader::new(PackedReader::decode_bytes(&mut buf));
         let v = d.demand_next().unwrap();
         assert_eq!(v.annotations().slice().len(), 1);
@@ -259,7 +258,7 @@ mod decoder_tests {
     }
 
     #[test] fn skip_annotations_skip() {
-        let mut buf = &b"\x0521"[..];
+        let mut buf = &b"\x85\x92\x91"[..];
         let mut d = ConfiguredReader::new(PackedReader::decode_bytes(&mut buf));
         d.set_read_annotations(false);
         let v = d.demand_next().unwrap();
@@ -268,117 +267,103 @@ mod decoder_tests {
     }
 
     #[test] fn multiple_values_buf_advanced() {
-        let mut buf = &b"\x81tPing\x81tPong"[..];
-        assert_eq!(buf.len(), 12);
+        let mut buf = &b"\xb4\xb3\x04Ping\x84\xb4\xb3\x04Pong\x84"[..];
+        assert_eq!(buf.len(), 16);
         let mut d = ConfiguredReader::new(PackedReader::decode_bytes(&mut buf));
         assert_eq!(d.reader.source.index, 0);
         assert_eq!(d.demand_next().unwrap().value(), &Value::simple_record0("Ping"));
-        assert_eq!(d.reader.source.index, 6);
+        assert_eq!(d.reader.source.index, 8);
         assert_eq!(d.demand_next().unwrap().value(), &Value::simple_record0("Pong"));
-        assert_eq!(d.reader.source.index, 12);
+        assert_eq!(d.reader.source.index, 16);
         assert!(d.next().is_none());
         assert!(if let Err(e) = d.demand_next() { is_eof_io_error(&e) } else { false });
     }
 
-    #[test] fn direct_i8_format_a_positive()      { assert_eq!(from_bytes::<i8>(b"1").unwrap(), 1) }
-    #[test] fn direct_i8_format_a_zero()          { assert_eq!(from_bytes::<i8>(b"0").unwrap(), 0) }
-    #[test] fn direct_i8_format_a_negative()      { assert_eq!(from_bytes::<i8>(b"?").unwrap(), -1) }
-    #[test] fn direct_i8_format_b()               { assert_eq!(from_bytes::<i8>(b"A\xfe").unwrap(), -2) }
-    #[test] fn direct_i8_format_b_too_long()      { assert_eq!(from_bytes::<i8>(b"C\xff\xff\xfe").unwrap(), -2) }
-    #[test] fn direct_i8_format_b_much_too_long() { assert_eq!(from_bytes::<i8>(b"J\xff\xff\xff\xff\xff\xff\xff\xff\xff\xfe").unwrap(), -2) }
-    #[test] fn direct_i8_format_c()               { assert_eq!(from_bytes::<i8>(b"$a\xfe\x04").unwrap(), -2) }
-    #[test] fn direct_i8_format_c_too_long()      { assert_eq!(from_bytes::<i8>(b"$a\xffa\xfe\x04").unwrap(), -2) }
-    #[test] fn direct_i8_format_c_much_too_long() { assert_eq!(from_bytes::<i8>(b"$a\xffa\xffa\xffa\xffa\xffa\xffa\xffa\xffa\xffa\xffa\xffa\xfe\x04").unwrap(), -2) }
+    #[test] fn direct_i8_format_a_positive()      { assert_eq!(from_bytes::<i8>(b"\x91").unwrap(), 1) }
+    #[test] fn direct_i8_format_a_zero()          { assert_eq!(from_bytes::<i8>(b"\x90").unwrap(), 0) }
+    #[test] fn direct_i8_format_a_negative()      { assert_eq!(from_bytes::<i8>(b"\x9f").unwrap(), -1) }
+    #[test] fn direct_i8_format_b()               { assert_eq!(from_bytes::<i8>(b"\xa0\xfe").unwrap(), -2) }
+    #[test] fn direct_i8_format_b_too_long()      { assert_eq!(from_bytes::<i8>(b"\xa2\xff\xff\xfe").unwrap(), -2) }
+    #[test] fn direct_i8_format_b_much_too_long() { assert_eq!(from_bytes::<i8>(b"\xa9\xff\xff\xff\xff\xff\xff\xff\xff\xff\xfe").unwrap(), -2) }
 
-    #[test] fn direct_u8_format_a_positive()      { assert_eq!(from_bytes::<u8>(b"1").unwrap(), 1) }
-    #[test] fn direct_u8_format_a_zero()          { assert_eq!(from_bytes::<u8>(b"0").unwrap(), 0) }
-    #[test] fn direct_u8_format_b()               { assert_eq!(from_bytes::<u8>(b"A1").unwrap(), 49) }
-    #[test] fn direct_u8_format_b_too_long()      { assert_eq!(from_bytes::<u8>(b"D\0\0\01").unwrap(), 49) }
-    #[test] fn direct_u8_format_b_much_too_long() { assert_eq!(from_bytes::<u8>(b"J\0\0\0\0\0\0\0\0\01").unwrap(), 49) }
-    #[test] fn direct_u8_format_c()               { assert_eq!(from_bytes::<u8>(b"$a1\x04").unwrap(), 49) }
-    #[test] fn direct_u8_format_c_too_long()      { assert_eq!(from_bytes::<u8>(b"$a\0a1\x04").unwrap(), 49) }
-    #[test] fn direct_u8_format_c_much_too_long() { assert_eq!(from_bytes::<u8>(b"$a\0a\0a\0a\0a\0a\0a\0a\0a\0a\0a\0a1\x04").unwrap(), 49) }
+    #[test] fn direct_u8_format_a_positive()      { assert_eq!(from_bytes::<u8>(b"\x91").unwrap(), 1) }
+    #[test] fn direct_u8_format_a_zero()          { assert_eq!(from_bytes::<u8>(b"\x90").unwrap(), 0) }
+    #[test] fn direct_u8_format_b()               { assert_eq!(from_bytes::<u8>(b"\xa01").unwrap(), 49) }
+    #[test] fn direct_u8_format_b_too_long()      { assert_eq!(from_bytes::<u8>(b"\xa3\0\0\01").unwrap(), 49) }
+    #[test] fn direct_u8_format_b_much_too_long() { assert_eq!(from_bytes::<u8>(b"\xa9\0\0\0\0\0\0\0\0\01").unwrap(), 49) }
 
-    #[test] fn direct_i16_format_a()              { assert_eq!(from_bytes::<i16>(b">").unwrap(), -2) }
-    #[test] fn direct_i16_format_b()              { assert_eq!(from_bytes::<i16>(b"B\xfe\xff").unwrap(), -257) }
+    #[test] fn direct_i16_format_a()              { assert_eq!(from_bytes::<i16>(b"\x9e").unwrap(), -2) }
+    #[test] fn direct_i16_format_b()              { assert_eq!(from_bytes::<i16>(b"\xa1\xfe\xff").unwrap(), -257) }
 
     #[test] fn direct_u8_wrong_format() {
-        expect_expected(ExpectedKind::SignedInteger, from_bytes::<u8>(b"Ubogus"))
+        expect_expected(ExpectedKind::SignedInteger, from_bytes::<u8>(b"\xb1\x05bogus"))
     }
 
     #[test] fn direct_u8_format_b_too_large() {
-        expect_number_out_of_range(from_bytes::<u8>(b"D\0\011"))
-    }
-
-    #[test] fn direct_u8_format_c_too_large() {
-        expect_number_out_of_range(from_bytes::<u8>(b"$a1a1\x04"))
+        expect_number_out_of_range(from_bytes::<u8>(b"\xa3\0\011"))
     }
 
     #[test] fn direct_i8_format_b_too_large() {
-        expect_number_out_of_range(from_bytes::<i8>(b"B\xfe\xff"))
-    }
-
-    #[test] fn direct_i8_format_c_too_large() {
-        expect_number_out_of_range(from_bytes::<u8>(b"$a\xfea\xff\x04"))
+        expect_number_out_of_range(from_bytes::<i8>(b"\xa1\xfe\xff"))
     }
 
     #[test] fn direct_i16_format_b_too_large() {
-        expect_number_out_of_range(from_bytes::<i16>(b"C\xfe\xff\xff"));
+        expect_number_out_of_range(from_bytes::<i16>(b"\xa2\xfe\xff\xff"));
     }
 
     #[test] fn direct_i32_format_b_ok() {
-        assert_eq!(from_bytes::<i32>(b"C\xfe\xff\xff").unwrap(), -65537);
+        assert_eq!(from_bytes::<i32>(b"\xa2\xfe\xff\xff").unwrap(), -65537);
     }
 
     #[test] fn direct_i32_format_b_ok_2() {
-        assert_eq!(from_bytes::<i32>(b"D\xfe\xff\xff\xff").unwrap(), -16777217);
+        assert_eq!(from_bytes::<i32>(b"\xa3\xfe\xff\xff\xff").unwrap(), -16777217);
     }
 
     #[test] fn direct_i64_format_b() {
-        assert_eq!(from_bytes::<i64>(b"A\xff").unwrap(), -1);
-        assert_eq!(from_bytes::<i64>(b"C\xff\xff\xff").unwrap(), -1);
-        assert_eq!(from_bytes::<i64>(b"J\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff").unwrap(), -1);
-        assert_eq!(from_bytes::<i64>(b"A\xfe").unwrap(), -2);
-        assert_eq!(from_bytes::<i64>(b"C\xff\xfe\xff").unwrap(), -257);
-        assert_eq!(from_bytes::<i64>(b"C\xfe\xff\xff").unwrap(), -65537);
-        assert_eq!(from_bytes::<i64>(b"J\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff").unwrap(), -16777217);
-        assert_eq!(from_bytes::<i64>(b"J\xff\xff\xfe\xff\xff\xff\xff\xff\xff\xff").unwrap(), -72057594037927937);
-        expect_number_out_of_range(from_bytes::<i64>(b"J\xff\xff\x0e\xff\xff\xff\xff\xff\xff\xff"));
-        expect_number_out_of_range(from_bytes::<i64>(b"I\xff\x0e\xff\xff\xff\xff\xff\xff\xff"));
-        expect_number_out_of_range(from_bytes::<i64>(b"I\x80\x0e\xff\xff\xff\xff\xff\xff\xff"));
-        expect_number_out_of_range(from_bytes::<i64>(b"J\xff\x00\x0e\xff\xff\xff\xff\xff\xff\xff"));
-        assert_eq!(from_bytes::<i64>(b"H\xfe\xff\xff\xff\xff\xff\xff\xff").unwrap(), -72057594037927937);
-        assert_eq!(from_bytes::<i64>(b"H\x0e\xff\xff\xff\xff\xff\xff\xff").unwrap(), 1080863910568919039);
-        assert_eq!(from_bytes::<i64>(b"H\x80\0\0\0\0\0\0\0").unwrap(), -9223372036854775808);
-        assert_eq!(from_bytes::<i64>(b"H\0\0\0\0\0\0\0\0").unwrap(), 0);
-        assert_eq!(from_bytes::<i64>(b"@").unwrap(), 0);
-        assert_eq!(from_bytes::<i64>(b"H\x7f\xff\xff\xff\xff\xff\xff\xff").unwrap(), 9223372036854775807);
+        assert_eq!(from_bytes::<i64>(b"\xa0\xff").unwrap(), -1);
+        assert_eq!(from_bytes::<i64>(b"\xa2\xff\xff\xff").unwrap(), -1);
+        assert_eq!(from_bytes::<i64>(b"\xa9\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff").unwrap(), -1);
+        assert_eq!(from_bytes::<i64>(b"\xa0\xfe").unwrap(), -2);
+        assert_eq!(from_bytes::<i64>(b"\xa2\xff\xfe\xff").unwrap(), -257);
+        assert_eq!(from_bytes::<i64>(b"\xa2\xfe\xff\xff").unwrap(), -65537);
+        assert_eq!(from_bytes::<i64>(b"\xa9\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff").unwrap(), -16777217);
+        assert_eq!(from_bytes::<i64>(b"\xa9\xff\xff\xfe\xff\xff\xff\xff\xff\xff\xff").unwrap(), -72057594037927937);
+        expect_number_out_of_range(from_bytes::<i64>(b"\xa9\xff\xff\x0e\xff\xff\xff\xff\xff\xff\xff"));
+        expect_number_out_of_range(from_bytes::<i64>(b"\xa8\xff\x0e\xff\xff\xff\xff\xff\xff\xff"));
+        expect_number_out_of_range(from_bytes::<i64>(b"\xa8\x80\x0e\xff\xff\xff\xff\xff\xff\xff"));
+        expect_number_out_of_range(from_bytes::<i64>(b"\xa9\xff\x00\x0e\xff\xff\xff\xff\xff\xff\xff"));
+        assert_eq!(from_bytes::<i64>(b"\xa7\xfe\xff\xff\xff\xff\xff\xff\xff").unwrap(), -72057594037927937);
+        assert_eq!(from_bytes::<i64>(b"\xa7\x0e\xff\xff\xff\xff\xff\xff\xff").unwrap(), 1080863910568919039);
+        assert_eq!(from_bytes::<i64>(b"\xa7\x80\0\0\0\0\0\0\0").unwrap(), -9223372036854775808);
+        assert_eq!(from_bytes::<i64>(b"\xa7\0\0\0\0\0\0\0\0").unwrap(), 0);
+        assert_eq!(from_bytes::<i64>(b"\x90").unwrap(), 0);
+        assert_eq!(from_bytes::<i64>(b"\xa7\x7f\xff\xff\xff\xff\xff\xff\xff").unwrap(), 9223372036854775807);
     }
 
     #[test] fn direct_u64_format_b() {
-        expect_number_out_of_range(from_bytes::<u64>(b"A\xff"));
-        assert_eq!(from_bytes::<u64>(b"B\0\xff").unwrap(), 255);
-        expect_number_out_of_range(from_bytes::<u64>(b"C\xff\xff\xff"));
-        assert_eq!(from_bytes::<u64>(b"D\0\xff\xff\xff").unwrap(), 0xffffff);
-        expect_number_out_of_range(from_bytes::<u64>(b"J\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff"));
-        assert_eq!(from_bytes::<u64>(b"A\x02").unwrap(), 2);
-        assert_eq!(from_bytes::<u64>(b"C\x00\x01\x00").unwrap(), 256);
-        assert_eq!(from_bytes::<u64>(b"C\x01\x00\x00").unwrap(), 65536);
-        assert_eq!(from_bytes::<u64>(b"J\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00").unwrap(), 16777216);
-        assert_eq!(from_bytes::<u64>(b"J\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00").unwrap(), 72057594037927936);
-        assert_eq!(from_bytes::<u64>(b"J\x00\x00\xf2\x00\x00\x00\x00\x00\x00\x00").unwrap(), 0xf200000000000000);
-        assert_eq!(from_bytes::<u64>(b"J\x00\x00\x72\x00\x00\x00\x00\x00\x00\x00").unwrap(), 0x7200000000000000);
-        expect_number_out_of_range(from_bytes::<u64>(b"J\x00\xf2\x00\x00\x00\x00\x00\x00\x00\x00"));
-        assert_eq!(from_bytes::<u64>(b"I\x00\xf2\x00\x00\x00\x00\x00\x00\x00").unwrap(), 0xf200000000000000);
-        expect_number_out_of_range(from_bytes::<u64>(b"I\x7f\xf2\x00\x00\x00\x00\x00\x00\x00"));
-        expect_number_out_of_range(from_bytes::<u64>(b"J\x00\xff\xf2\x00\x00\x00\x00\x00\x00\x00"));
-        assert_eq!(from_bytes::<u64>(b"H\x01\x00\x00\x00\x00\x00\x00\x00").unwrap(), 72057594037927936);
-        assert_eq!(from_bytes::<u64>(b"H\x0e\xff\xff\xff\xff\xff\xff\xff").unwrap(), 1080863910568919039);
-        expect_number_out_of_range(from_bytes::<u64>(b"H\x80\0\0\0\0\0\0\0"));
-        assert_eq!(from_bytes::<u64>(b"I\0\x80\0\0\0\0\0\0\0").unwrap(), 9223372036854775808);
-        assert_eq!(from_bytes::<u64>(b"H\0\0\0\0\0\0\0\0").unwrap(), 0);
-        assert_eq!(from_bytes::<u64>(b"@").unwrap(), 0);
-        assert_eq!(from_bytes::<u64>(b"H\x7f\xff\xff\xff\xff\xff\xff\xff").unwrap(), 9223372036854775807);
+        expect_number_out_of_range(from_bytes::<u64>(b"\xa0\xff"));
+        assert_eq!(from_bytes::<u64>(b"\xa1\0\xff").unwrap(), 255);
+        expect_number_out_of_range(from_bytes::<u64>(b"\xa2\xff\xff\xff"));
+        assert_eq!(from_bytes::<u64>(b"\xa3\0\xff\xff\xff").unwrap(), 0xffffff);
+        expect_number_out_of_range(from_bytes::<u64>(b"\xa9\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff"));
+        assert_eq!(from_bytes::<u64>(b"\xa0\x02").unwrap(), 2);
+        assert_eq!(from_bytes::<u64>(b"\xa2\x00\x01\x00").unwrap(), 256);
+        assert_eq!(from_bytes::<u64>(b"\xa2\x01\x00\x00").unwrap(), 65536);
+        assert_eq!(from_bytes::<u64>(b"\xa9\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00").unwrap(), 16777216);
+        assert_eq!(from_bytes::<u64>(b"\xa9\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00").unwrap(), 72057594037927936);
+        assert_eq!(from_bytes::<u64>(b"\xa9\x00\x00\xf2\x00\x00\x00\x00\x00\x00\x00").unwrap(), 0xf200000000000000);
+        assert_eq!(from_bytes::<u64>(b"\xa9\x00\x00\x72\x00\x00\x00\x00\x00\x00\x00").unwrap(), 0x7200000000000000);
+        expect_number_out_of_range(from_bytes::<u64>(b"\xa9\x00\xf2\x00\x00\x00\x00\x00\x00\x00\x00"));
+        assert_eq!(from_bytes::<u64>(b"\xa8\x00\xf2\x00\x00\x00\x00\x00\x00\x00").unwrap(), 0xf200000000000000);
+        expect_number_out_of_range(from_bytes::<u64>(b"\xa8\x7f\xf2\x00\x00\x00\x00\x00\x00\x00"));
+        expect_number_out_of_range(from_bytes::<u64>(b"\xa9\x00\xff\xf2\x00\x00\x00\x00\x00\x00\x00"));
+        assert_eq!(from_bytes::<u64>(b"\xa7\x01\x00\x00\x00\x00\x00\x00\x00").unwrap(), 72057594037927936);
+        assert_eq!(from_bytes::<u64>(b"\xa7\x0e\xff\xff\xff\xff\xff\xff\xff").unwrap(), 1080863910568919039);
+        expect_number_out_of_range(from_bytes::<u64>(b"\xa7\x80\0\0\0\0\0\0\0"));
+        assert_eq!(from_bytes::<u64>(b"\xa8\0\x80\0\0\0\0\0\0\0").unwrap(), 9223372036854775808);
+        assert_eq!(from_bytes::<u64>(b"\xa7\0\0\0\0\0\0\0\0").unwrap(), 0);
+        assert_eq!(from_bytes::<u64>(b"\x90").unwrap(), 0);
+        assert_eq!(from_bytes::<u64>(b"\xa7\x7f\xff\xff\xff\xff\xff\xff\xff").unwrap(), 9223372036854775807);
     }
 }
 
@@ -442,50 +427,54 @@ mod serde_tests {
         assert_eq!(v, x);
 
         let expected_bytes = vec![
-            0x8f, 0x10, // Struct, 15 members + 1 label
-              0x7b, 0x53, 0x69, 0x6d, 0x70, 0x6c, 0x65, 0x56, 0x61, 0x6c, 0x75, 0x65, // SimpleValue
-              0x55, 0x68, 0x65, 0x6c, 0x6c, 0x6f, // "hello"
-              0x74, 0x73, 0x79, 0x6d, 0x31, // sym1
-              0x74, 0x73, 0x79, 0x6d, 0x32, // sym2
-              0x74, 0x73, 0x79, 0x6d, 0x33, // sym3
-              0x74, 0x73, 0x79, 0x6d, 0x34, // sym4
-              0x55, 0x77, 0x6f, 0x72, 0x6c, 0x64, // "world"
-              0x65, 0x73, 0x6c, 0x69, 0x63, 0x65, // #"slice"
-              0x63, 0x76, 0x65, 0x63, // #"vec"
-              0x94, // Sequence, 4 items
-                0x0, // false
-                0x1, // true
-                0x0, // false
-                0x1, // true
-              0xa3, // Set, 3 items
-                0x53, 0x6f, 0x6e, 0x65,
-                0x55, 0x74, 0x68, 0x72, 0x65, 0x65,
-                0x53, 0x74, 0x77, 0x6f,
-              0x42, 0x30, 0x39, // 12345
-              0x52, 0x68, 0x69, // "hi"
-              0xb6, // Dictionary, 6 items = 3 key/value pairs
-                0x54, 0x62, 0x6c, 0x75, 0x65, // "blue"
-                  0x84, 0x76, 0x43, 0x6f, 0x6c, 0x6f, 0x75, 0x72,  0x30, 0x30, 0x42, 0x00, 0xff,
-                0x55, 0x67, 0x72, 0x65, 0x65, 0x6e, // "green"
-                  0x84, 0x76, 0x43, 0x6f, 0x6c, 0x6f, 0x75, 0x72,  0x30, 0x42, 0x00, 0xff, 0x30,
-                0x53, 0x72, 0x65, 0x64, // "red"
-                  0x84, 0x76, 0x43, 0x6f, 0x6c, 0x6f, 0x75, 0x72,  0x42, 0x00, 0xff, 0x30, 0x30,
+            0xb4, // Struct
+              0xb3, 0x0b, 0x53, 0x69, 0x6d, 0x70, 0x6c, 0x65, 0x56, 0x61, 0x6c, 0x75, 0x65, // SimpleValue
+              0xb1, 0x05, 0x68, 0x65, 0x6c, 0x6c, 0x6f, // "hello"
+              0xb3, 0x04, 0x73, 0x79, 0x6d, 0x31, // sym1
+              0xb3, 0x04, 0x73, 0x79, 0x6d, 0x32, // sym2
+              0xb3, 0x04, 0x73, 0x79, 0x6d, 0x33, // sym3
+              0xb3, 0x04, 0x73, 0x79, 0x6d, 0x34, // sym4
+              0xb1, 0x05, 0x77, 0x6f, 0x72, 0x6c, 0x64, // "world"
+              0xb2, 0x05, 0x73, 0x6c, 0x69, 0x63, 0x65, // #"slice"
+              0xb2, 0x03, 0x76, 0x65, 0x63, // #"vec"
+              0xb5, // Sequence
+                0x80, // false
+                0x81, // true
+                0x80, // false
+                0x81, // true
+              0x84,
+              0xb6, // Set
+                0xb1, 0x03, 0x6f, 0x6e, 0x65,
+                0xb1, 0x03, 0x74, 0x77, 0x6f,
+                0xb1, 0x05, 0x74, 0x68, 0x72, 0x65, 0x65,
+              0x84,
+              0xa1, 0x30, 0x39, // 12345
+              0xb1, 0x02, 0x68, 0x69, // "hi"
+              0xb7, // Dictionary
+                0xb1, 0x03, 0x72, 0x65, 0x64, // "red"
+                  0xb4, 0xb3, 0x06, 0x43, 0x6f, 0x6c, 0x6f, 0x75, 0x72,  0xa1, 0x00, 0xff, 0x90, 0x90,  0x84,
+                0xb1, 0x04, 0x62, 0x6c, 0x75, 0x65, // "blue"
+                  0xb4, 0xb3, 0x06, 0x43, 0x6f, 0x6c, 0x6f, 0x75, 0x72,  0x90, 0x90, 0xa1, 0x00, 0xff,  0x84,
+                0xb1, 0x05, 0x67, 0x72, 0x65, 0x65, 0x6e, // "green"
+                  0xb4, 0xb3, 0x06, 0x43, 0x6f, 0x6c, 0x6f, 0x75, 0x72,  0x90, 0xa1, 0x00, 0xff, 0x90,  0x84,
+              0x84,
 
-              0x2, 0x41, 0x45, 0x85, 0x1f, // 12.345,
-              0x3, 0x40, 0x28, 0xb0, 0xfc, 0xd3, 0x24, 0xd5, 0xa2, // 12.3456789
+              0x82, 0x41, 0x45, 0x85, 0x1f, // 12.345,
+              0x83, 0x40, 0x28, 0xb0, 0xfc, 0xd3, 0x24, 0xd5, 0xa2, // 12.3456789
+            0x84,
         ];
+
+        let y = deserialize_from_bytes(&expected_bytes).unwrap();
+        println!("== y: {:#?}", &y);
+        assert_eq!(v, y);
 
         let v_bytes_1 = PackedWriter::encode(&w).unwrap();
         println!("== w bytes = {:?}", v_bytes_1);
         assert_eq!(expected_bytes, v_bytes_1);
 
         let mut v_bytes_2 = Vec::new();
-        v.serialize(&mut crate::ser::Serializer::new(&mut PackedWriter(&mut v_bytes_2))).unwrap();
+        v.serialize(&mut crate::ser::Serializer::new(&mut PackedWriter::new(&mut v_bytes_2))).unwrap();
         println!("== v bytes = {:?}", v_bytes_2);
         assert_eq!(v_bytes_1, v_bytes_2);
-
-        let y = deserialize_from_bytes(&v_bytes_1).unwrap();
-        println!("== y: {:#?}", &y);
-        assert_eq!(v, y);
     }
 }

@@ -1,68 +1,86 @@
 use std::convert::{TryFrom, From};
-use num_enum::TryFromPrimitive;
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum Op {
-    Misc(u8),
-    Atom(AtomMinor),
-    Compound(CompoundMinor),
-    Reserved(u8),
+pub enum Tag {
+    False,
+    True,
+    Float,
+    Double,
+    End,
+    Annotation,
+    SmallInteger(i8),
+    MediumInteger(u8),
+    SignedInteger,
+    String,
+    ByteString,
+    Symbol,
+    Record,
+    Sequence,
+    Set,
+    Dictionary,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct InvalidOp;
+pub struct InvalidTag(u8);
 
-impl From<InvalidOp> for std::io::Error {
-    fn from(_v: InvalidOp) -> Self {
+impl From<InvalidTag> for std::io::Error {
+    fn from(v: InvalidTag) -> Self {
         std::io::Error::new(std::io::ErrorKind::InvalidData,
-                            "Invalid Preserves lead byte major value")
+                            format!("Invalid Preserves tag {}", v.0).to_string())
     }
 }
 
-impl From<InvalidOp> for crate::error::Error {
-    fn from(v: InvalidOp) -> Self {
+impl From<InvalidTag> for crate::error::Error {
+    fn from(v: InvalidTag) -> Self {
         crate::error::Error::Io(v.into())
     }
 }
 
-impl TryFrom<u8> for Op {
-    type Error = InvalidOp;
+impl TryFrom<u8> for Tag {
+    type Error = InvalidTag;
     fn try_from(v: u8) -> Result<Self, Self::Error> {
-        match v >> 2 {
-            0 => Ok(Self::Misc(v & 3)),
-            1 => Ok(Self::Atom(AtomMinor::try_from(v & 3).unwrap())),
-            2 => Ok(Self::Compound(CompoundMinor::try_from(v & 3).unwrap())),
-            3 => Ok(Self::Reserved(v & 3)),
-            _ => Err(InvalidOp),
-        }
-    }
-}
-
-impl From<Op> for u8 {
-    fn from(v: Op) -> Self {
         match v {
-            Op::Misc(minor) => minor & 3,
-            Op::Atom(minor) => (1 << 2) | ((minor as u8) & 3),
-            Op::Compound(minor) => (2 << 2) | ((minor as u8) & 3),
-            Op::Reserved(minor) => (3 << 2) | (minor & 3),
+            0x80 => Ok(Self::False),
+            0x81 => Ok(Self::True),
+            0x82 => Ok(Self::Float),
+            0x83 => Ok(Self::Double),
+            0x84 => Ok(Self::End),
+            0x85 => Ok(Self::Annotation),
+            0x90..=0x9c => Ok(Self::SmallInteger((v - 0x90) as i8)),
+            0x9d..=0x9f => Ok(Self::SmallInteger((v - 0x90) as i8 - 16)),
+            0xa0..=0xaf => Ok(Self::MediumInteger(v - 0xa0 + 1)),
+            0xb0 => Ok(Self::SignedInteger),
+            0xb1 => Ok(Self::String),
+            0xb2 => Ok(Self::ByteString),
+            0xb3 => Ok(Self::Symbol),
+            0xb4 => Ok(Self::Record),
+            0xb5 => Ok(Self::Sequence),
+            0xb6 => Ok(Self::Set),
+            0xb7 => Ok(Self::Dictionary),
+            _ => Err(InvalidTag(v))
         }
     }
 }
 
-#[derive(Debug, TryFromPrimitive, PartialEq, Eq, Clone, Copy)]
-#[repr(u8)]
-pub enum AtomMinor {
-    SignedInteger = 0,
-    String = 1,
-    ByteString = 2,
-    Symbol = 3,
-}
-
-#[derive(Debug, TryFromPrimitive, PartialEq, Eq, Clone, Copy)]
-#[repr(u8)]
-pub enum CompoundMinor {
-    Record = 0,
-    Sequence = 1,
-    Set = 2,
-    Dictionary = 3,
+impl From<Tag> for u8 {
+    fn from(v: Tag) -> Self {
+        match v {
+            Tag::False => 0x80,
+            Tag::True => 0x81,
+            Tag::Float => 0x82,
+            Tag::Double => 0x83,
+            Tag::End => 0x84,
+            Tag::Annotation => 0x85,
+            Tag::SmallInteger(v) => if v < 0 { (v + 16) as u8 + 0x90 } else { v as u8 + 0x90 },
+            Tag::MediumInteger(count) => count - 1 + 0xa0,
+            Tag::SignedInteger => 0xb0,
+            Tag::String => 0xb1,
+            Tag::ByteString => 0xb2,
+            Tag::Symbol => 0xb3,
+            Tag::Record => 0xb4,
+            Tag::Sequence => 0xb5,
+            Tag::Set => 0xb6,
+            Tag::Dictionary => 0xb7,
+        }
+    }
 }
