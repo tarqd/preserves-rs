@@ -5,7 +5,7 @@ use std::convert::TryFrom;
 use std::convert::TryInto;
 use std::marker::PhantomData;
 use super::super::signed_integer::SignedInteger;
-use super::super::value::{Value, NestedValue, IOValue, FALSE, TRUE, Map, Set, Record, Annotations};
+use super::super::value::{Value, NestedValue, Domain, IOValue, FALSE, TRUE, Map, Set, Record, Annotations};
 
 use super::constants::Tag;
 use super::super::reader::{
@@ -262,6 +262,10 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
                     self.demand_next(read_annotations)?
                 }
             }
+            Tag::Pointer => {
+                let v = self.demand_next(read_annotations)?;
+                Value::Domain(IOValue::from_preserves(v)?).wrap()
+            }
             Tag::SmallInteger(v) => {
                 // TODO: prebuild these in value.rs
                 Value::from(v).wrap()
@@ -356,6 +360,14 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
 
     fn close_compound(&mut self) -> ReaderResult<bool> {
         Ok(self.peekend()?)
+    }
+
+    fn open_pointer(&mut self) -> ReaderResult<()> {
+        self.next_compound(Tag::Pointer, ExpectedKind::Pointer)
+    }
+
+    fn close_pointer(&mut self) -> ReaderResult<()> {
+        Ok(())
     }
 
     fn next_boolean(&mut self) -> ReaderResult<bool> {

@@ -20,6 +20,7 @@ pub trait Writer: Sized {
     type AnnWriter: AnnotationWriter;
     type SeqWriter: CompoundWriter;
     type SetWriter: CompoundWriter;
+    type PointerWriter: Writer;
 
     fn align(&mut self, natural_chunksize: u64) -> Result<()>;
 
@@ -54,6 +55,9 @@ pub trait Writer: Sized {
     fn start_set(&mut self, item_count: Option<usize>) -> Result<Self::SetWriter>;
     fn start_dictionary(&mut self, entry_count: Option<usize>) -> Result<Self::SetWriter>;
     fn end_set(&mut self, set: Self::SetWriter) -> Result<()>;
+
+    fn start_pointer(&mut self) -> Result<Self::PointerWriter>;
+    fn end_pointer(&mut self, ptr: Self::PointerWriter) -> Result<()>;
 
     //---------------------------------------------------------------------------
 
@@ -129,7 +133,11 @@ pub trait Writer: Sized {
                 }
                 self.end_set(c)
             }
-            Value::Domain(ref d) => self.write(&d.as_preserves()?)
+            Value::Domain(ref d) => {
+                let mut c = self.start_pointer()?;
+                c.write(&d.as_preserves()?)?;
+                self.end_pointer(c)
+            }
         }
     }
 }

@@ -215,6 +215,7 @@ impl Writer for BinaryOrderWriter {
     type AnnWriter = PackedWriter<Vec<u8>>;
     type SeqWriter = PackedWriter<Vec<u8>>;
     type SetWriter = BinaryOrderWriter;
+    type PointerWriter = PackedWriter<Vec<u8>>;
 
     binary_order_writer_method!(mut align(natural_chunksize: u64) -> Result<()>);
 
@@ -271,6 +272,15 @@ impl Writer for BinaryOrderWriter {
     fn end_set(&mut self, set: Self::SetWriter) -> Result<()> {
         set.finish(self)
     }
+
+    fn start_pointer(&mut self) -> Result<Self::PointerWriter> {
+        self.write_tag(Tag::Pointer)?;
+        Ok(self.pop())
+    }
+    fn end_pointer(&mut self, ptr: Self::PointerWriter) -> Result<()> {
+        self.push(ptr);
+        Ok(())
+    }
 }
 
 macro_rules! fits_in_bytes {
@@ -285,6 +295,7 @@ impl<W: std::io::Write> Writer for PackedWriter<W>
     type AnnWriter = Self;
     type SeqWriter = Self;
     type SetWriter = BinaryOrderWriter;
+    type PointerWriter = Self;
 
     fn start_annotations(&mut self) -> Result<Self::AnnWriter> {
         Ok(self.suspend())
@@ -477,5 +488,15 @@ impl<W: std::io::Write> Writer for PackedWriter<W>
 
     fn end_set(&mut self, set: Self::SetWriter) -> Result<()> {
         set.finish(self)
+    }
+
+    fn start_pointer(&mut self) -> Result<Self::PointerWriter> {
+        self.write_tag(Tag::Pointer)?;
+        Ok(self.suspend())
+    }
+
+    fn end_pointer(&mut self, ann: Self::PointerWriter) -> Result<()> {
+        self.resume(ann);
+        Ok(())
     }
 }

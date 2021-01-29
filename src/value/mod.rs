@@ -21,7 +21,6 @@ pub use value::Domain;
 pub use value::IOValue;
 pub use value::Map;
 pub use value::NestedValue;
-pub use value::NullDomain;
 pub use value::PlainValue;
 pub use value::RcValue;
 pub use value::Set;

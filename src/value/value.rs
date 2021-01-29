@@ -19,6 +19,12 @@ use super::signed_integer::SignedInteger;
 use crate::error::{Error, ExpectedKind, Received};
 
 pub trait Domain: Sized + Debug + Clone + Eq + Hash + Ord {
+    fn from_preserves(v: IOValue) -> Result<Self, std::io::Error> {
+        Err(std::io::Error::new(std::io::ErrorKind::InvalidData,
+                                format!("Cannot Preserves-decode domain-specific value {:?}",
+                                        v)))
+    }
+
     fn as_preserves(&self) -> Result<IOValue, std::io::Error> {
         Err(std::io::Error::new(std::io::ErrorKind::InvalidData,
                                 format!("Cannot Preserves-encode domain-specific value {:?}",
@@ -270,7 +276,7 @@ impl<N: NestedValue<D>, D: Domain> Debug for Value<N, D> {
                 f.debug_set().entries(v.iter()).finish()
             }
             Value::Dictionary(ref v) => f.debug_map().entries(v.iter()).finish(),
-            Value::Domain(ref d) => write!(f, "{:?}", d),
+            Value::Domain(ref d) => write!(f, "#!{:?}", d),
         }
     }
 }
@@ -1044,13 +1050,19 @@ impl<'de, Dom: Domain> serde::Deserialize<'de> for ArcValue<Dom> {
 
 //---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum NullDomain {}
-impl Domain for NullDomain {}
-
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct IOValue(Arc<AnnotatedValue<IOValue, NullDomain>>);
-pub type UnwrappedIOValue = Value<IOValue, NullDomain>;
+pub struct IOValue(Arc<AnnotatedValue<IOValue, IOValue>>);
+pub type UnwrappedIOValue = Value<IOValue, IOValue>;
+
+impl Domain for IOValue {
+    fn from_preserves(v: IOValue) -> Result<Self, std::io::Error> {
+        Ok(v)
+    }
+
+    fn as_preserves(&self) -> Result<IOValue, std::io::Error> {
+        Ok(self.clone())
+    }
+}
 
 lazy_static! {
     pub static ref FALSE: IOValue = IOValue(Arc::new(AnnotatedValue(Annotations::empty(), Value::Boolean(false))));
@@ -1058,27 +1070,27 @@ lazy_static! {
     pub static ref EMPTY_SEQ: IOValue = IOValue(Arc::new(AnnotatedValue(Annotations::empty(), Value::Sequence(Vec::new()))));
 }
 
-impl NestedValue<NullDomain> for IOValue {
-    fn wrap(anns: Annotations<Self, NullDomain>, v: Value<Self, NullDomain>) -> Self {
+impl NestedValue<IOValue> for IOValue {
+    fn wrap(anns: Annotations<Self, IOValue>, v: Value<Self, IOValue>) -> Self {
         IOValue(Arc::new(AnnotatedValue::new(anns, v)))
     }
 
-    fn annotations(&self) -> &Annotations<Self, NullDomain> {
+    fn annotations(&self) -> &Annotations<Self, IOValue> {
         &(self.0).0
     }
 
-    fn value(&self) -> &Value<Self, NullDomain> {
+    fn value(&self) -> &Value<Self, IOValue> {
         &(self.0).1
     }
 
-    fn pieces(self) -> (Annotations<Self, NullDomain>, Value<Self, NullDomain>) {
+    fn pieces(self) -> (Annotations<Self, IOValue>, Value<Self, IOValue>) {
         match Arc::try_unwrap(self.0) {
             Ok(AnnotatedValue(anns, v)) => (anns, v),
             Err(r) => (r.0.clone(), r.1.clone()),
         }
     }
 
-    fn value_owned(self) -> Value<Self, NullDomain> {
+    fn value_owned(self) -> Value<Self, IOValue> {
         match Arc::try_unwrap(self.0) {
             Ok(AnnotatedValue(_anns, v)) => v,
             Err(r) => r.1.clone(),
