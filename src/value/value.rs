@@ -19,17 +19,8 @@ use super::signed_integer::SignedInteger;
 use crate::error::{Error, ExpectedKind, Received};
 
 pub trait Domain: Sized + Debug + Clone + Eq + Hash + Ord {
-    fn from_preserves(v: IOValue) -> Result<Self, std::io::Error> {
-        Err(std::io::Error::new(std::io::ErrorKind::InvalidData,
-                                format!("Cannot Preserves-decode domain-specific value {:?}",
-                                        v)))
-    }
-
-    fn as_preserves(&self) -> Result<IOValue, std::io::Error> {
-        Err(std::io::Error::new(std::io::ErrorKind::InvalidData,
-                                format!("Cannot Preserves-encode domain-specific value {:?}",
-                                        self)))
-    }
+    fn from_preserves(v: IOValue) -> Self;
+    fn as_preserves(&self) -> IOValue;
 }
 
 pub trait NestedValue<D: Domain>: Sized + Debug + Clone + Eq + Hash + Ord {
@@ -55,11 +46,11 @@ pub trait NestedValue<D: Domain>: Sized + Debug + Clone + Eq + Hash + Ord {
     }
 
     fn to_io_value(&self) -> IOValue {
-        self.copy_via(&|d| d.as_preserves().unwrap().value().clone())
+        self.copy_via(&|d| d.as_preserves().value().clone())
     }
 
     fn from_io_value(v: &IOValue) -> Self {
-        v.copy_via(&|_| unreachable!())
+        v.copy_via(&|d| Value::Domain(D::from_preserves(d.clone())))
     }
 }
 
@@ -1055,12 +1046,12 @@ pub struct IOValue(Arc<AnnotatedValue<IOValue, IOValue>>);
 pub type UnwrappedIOValue = Value<IOValue, IOValue>;
 
 impl Domain for IOValue {
-    fn from_preserves(v: IOValue) -> Result<Self, std::io::Error> {
-        Ok(v)
+    fn from_preserves(v: IOValue) -> Self {
+        v
     }
 
-    fn as_preserves(&self) -> Result<IOValue, std::io::Error> {
-        Ok(self.clone())
+    fn as_preserves(&self) -> IOValue {
+        self.clone()
     }
 }
 

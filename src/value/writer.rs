@@ -135,7 +135,7 @@ pub trait Writer: Sized {
             }
             Value::Domain(ref d) => {
                 let mut c = self.start_pointer()?;
-                c.write(&d.as_preserves()?)?;
+                c.write(&d.as_preserves())?;
                 self.end_pointer(c)
             }
         }

@@ -264,7 +264,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
             }
             Tag::Pointer => {
                 let v = self.demand_next(read_annotations)?;
-                Value::Domain(IOValue::from_preserves(v)?).wrap()
+                Value::Domain(IOValue::from_preserves(v)).wrap()
             }
             Tag::SmallInteger(v) => {
                 // TODO: prebuild these in value.rs

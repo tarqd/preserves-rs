@@ -22,11 +22,15 @@ mod dom {
     }
 
     impl Domain for Dom {
-        fn as_preserves(&self) -> Result<IOValue, std::io::Error> {
-            Ok(match self {
+        fn from_preserves(v: IOValue) -> Self {
+            panic!("Cannot decode IOValue to Dom: {:?}", v);
+        }
+
+        fn as_preserves(&self) -> IOValue {
+            match self {
                 Dom::One => Value::ByteString(vec![255, 255, 255, 255]).wrap(),
                 Dom::Two => Value::symbol(&format!("Dom::{:?}", self)).wrap(),
-            })
+            }
         }
     }
 
