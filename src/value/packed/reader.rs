@@ -79,8 +79,8 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
         let mut acc: usize = 0;
         loop {
             let v = self.read()?;
-            acc = acc | (((v & 0x7f) as usize) << shift);
-            shift = shift + 7;
+            acc |= ((v & 0x7f) as usize) << shift;
+            shift += 7;
             if v & 0x80 == 0 { return Ok(acc) }
         }
     }
@@ -130,7 +130,7 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
 
     fn read_signed_integer(&mut self, count: usize) -> IOResult<SignedInteger> {
         if count == 0 {
-            return Ok(SignedInteger::from(0 as i128));
+            return Ok(SignedInteger::from(0_i128));
         }
 
         if count > 16 {
@@ -138,7 +138,7 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
             if (bs[0] & 0x80) == 0 {
                 // Positive or zero.
                 let mut i = 0;
-                while i < count && bs[i] == 0 { i = i + 1; }
+                while i < count && bs[i] == 0 { i += 1; }
                 if count - i <= 16 {
                     Ok(SignedInteger::from(u128::from_be_bytes(bs[bs.len() - 16..].try_into().unwrap())))
                 } else {
@@ -147,7 +147,7 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
             } else {
                 // Negative.
                 let mut i = 0;
-                while i < count && bs[i] == 0xff { i = i + 1; }
+                while i < count && bs[i] == 0xff { i += 1; }
                 if count - i <= 16 {
                     Ok(SignedInteger::from(i128::from_be_bytes(bs[bs.len() - 16..].try_into().unwrap())))
                 } else {
@@ -181,14 +181,14 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
             Tag::MediumInteger(count) => {
                 self.skip()?;
                 let n = &self.read_signed_integer(count.into())?;
-                let i = n.try_into().or_else(|_| Err(out_of_range(n)))?;
+                let i = n.try_into().map_err(|_| out_of_range(n))?;
                 f(i).ok_or_else(|| out_of_range(i))
             }
             Tag::SignedInteger => {
                 self.skip()?;
                 let count = self.varint()?;
                 let n = &self.read_signed_integer(count)?;
-                let i = n.try_into().or_else(|_| Err(out_of_range(n)))?;
+                let i = n.try_into().map_err(|_| out_of_range(n))?;
                 f(i).ok_or_else(|| out_of_range(i))
             }
             _ => Err(self.expected(ExpectedKind::SignedInteger))
@@ -208,14 +208,14 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
             Tag::MediumInteger(count) => {
                 self.skip()?;
                 let n = &self.read_signed_integer(count.into())?;
-                let i = n.try_into().or_else(|_| Err(out_of_range(n)))?;
+                let i = n.try_into().map_err(|_| out_of_range(n))?;
                 f(i).ok_or_else(|| out_of_range(i))
             }
             Tag::SignedInteger => {
                 self.skip()?;
                 let count = self.varint()?;
                 let n = &self.read_signed_integer(count)?;
-                let i = n.try_into().or_else(|_| Err(out_of_range(n)))?;
+                let i = n.try_into().map_err(|_| out_of_range(n))?;
                 f(i).ok_or_else(|| out_of_range(i))
             }
             _ => Err(self.expected(ExpectedKind::SignedInteger))
@@ -294,7 +294,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
             Tag::Record => {
                 let iter = DelimitedStream { reader: self.configured(read_annotations) };
                 let vs = iter.collect::<IOResult<Vec<IOValue>>>()?;
-                if vs.len() < 1 {
+                if vs.is_empty() {
                     return Err(io_syntax_error("Too few elements in encoded record"))
                 }
                 Value::Record(Record(vs)).wrap()
@@ -455,11 +455,11 @@ impl<'a, 'de, S: BinarySource<'de>> Iterator for DelimitedStream<'a, 'de, S>
     }
 }
 
-fn decodestr<'de>(cow: Cow<'de, [u8]>) -> IOResult<Cow<'de, str>> {
+fn decodestr(cow: Cow<'_, [u8]>) -> IOResult<Cow<'_, str>> {
     match cow {
         Cow::Borrowed(bs) =>
             Ok(Cow::Borrowed(std::str::from_utf8(bs).map_err(|_| io_syntax_error("Invalid UTF-8"))?)),
         Cow::Owned(bs) =>
-            Ok(Cow::Owned(String::from_utf8(bs).map_err(|_| io_syntax_error("Invalid UTF-8"))?.to_owned())),
+            Ok(Cow::Owned(String::from_utf8(bs).map_err(|_| io_syntax_error("Invalid UTF-8"))?)),
     }
 }

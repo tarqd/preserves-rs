@@ -88,7 +88,7 @@ impl std::fmt::Display for Error {
 //---------------------------------------------------------------------------
 
 pub fn is_io_error(e: &Error) -> bool {
-    if let Error::Io(_) = e { true } else { false }
+    matches!(e, Error::Io(_))
 }
 
 pub fn eof() -> Error {
@@ -122,10 +122,7 @@ pub fn io_eof() -> std::io::Error {
 }
 
 pub fn is_eof_io_error(e: &std::io::Error) -> bool {
-    match e.kind() {
-        std::io::ErrorKind::UnexpectedEof => true,
-        _ => false,
-    }
+    matches!(e.kind(), std::io::ErrorKind::UnexpectedEof)
 }
 
 pub fn io_syntax_error(s: &str) -> std::io::Error {
@@ -133,8 +130,5 @@ pub fn io_syntax_error(s: &str) -> std::io::Error {
 }
 
 pub fn is_syntax_io_error(e: &std::io::Error) -> bool {
-    match e.kind() {
-        std::io::ErrorKind::InvalidData => true,
-        _ => false,
-    }
+    matches!(e.kind(), std::io::ErrorKind::InvalidData)
 }

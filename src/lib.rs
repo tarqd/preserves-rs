@@ -167,7 +167,7 @@ mod value_tests {
         assert!(f.is_float());
         *(f.as_float_mut().unwrap()) = 123.45;
         assert_eq!(f, VV::from(123.45f32));
-        assert_eq!(f.as_float().unwrap(), 123.45f32);
+        assert_eq!((f.as_float().unwrap() - 123.45f32).abs() < std::f32::EPSILON, true);
     }
 
     #[test] fn double_mut() {
@@ -175,7 +175,7 @@ mod value_tests {
         assert!(f.is_double());
         *(f.as_double_mut().unwrap()) = 123.45;
         assert_eq!(f, VV::from(123.45));
-        assert_eq!(f.as_double().unwrap(), 123.45);
+        assert_eq!((f.as_double().unwrap() - 123.45).abs() < std::f64::EPSILON, true);
     }
 
     #[test] fn signedinteger_mut() {
@@ -253,8 +253,8 @@ mod decoder_tests {
     }
 
     #[test] fn skip_annotations_noskip() {
-        let mut buf = &b"\x85\x92\x91"[..];
-        let mut d = ConfiguredReader::new(PackedReader::decode_bytes(&mut buf));
+        let buf = &b"\x85\x92\x91"[..];
+        let mut d = ConfiguredReader::new(PackedReader::decode_bytes(&buf));
         let v = d.demand_next().unwrap();
         assert_eq!(v.annotations().slice().len(), 1);
         assert_eq!(v.annotations().slice()[0], Value::from(2).wrap());
@@ -262,8 +262,8 @@ mod decoder_tests {
     }
 
     #[test] fn skip_annotations_skip() {
-        let mut buf = &b"\x85\x92\x91"[..];
-        let mut d = ConfiguredReader::new(PackedReader::decode_bytes(&mut buf));
+        let buf = &b"\x85\x92\x91"[..];
+        let mut d = ConfiguredReader::new(PackedReader::decode_bytes(&buf));
         d.set_read_annotations(false);
         let v = d.demand_next().unwrap();
         assert_eq!(v.annotations().slice().len(), 0);
@@ -271,9 +271,9 @@ mod decoder_tests {
     }
 
     #[test] fn multiple_values_buf_advanced() {
-        let mut buf = &b"\xb4\xb3\x04Ping\x84\xb4\xb3\x04Pong\x84"[..];
+        let buf = &b"\xb4\xb3\x04Ping\x84\xb4\xb3\x04Pong\x84"[..];
         assert_eq!(buf.len(), 16);
-        let mut d = ConfiguredReader::new(PackedReader::decode_bytes(&mut buf));
+        let mut d = ConfiguredReader::new(PackedReader::decode_bytes(&buf));
         assert_eq!(d.reader.source.index, 0);
         assert_eq!(d.demand_next().unwrap().value(), &Value::simple_record0("Ping"));
         assert_eq!(d.reader.source.index, 8);

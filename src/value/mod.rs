@@ -35,6 +35,5 @@ pub use value::EMPTY_SEQ;
 pub fn invert_map<A, B>(m: &Map<A, B>) -> Map<B, A>
     where A: Clone, B: Clone + Ord
 {
-    use std::iter::FromIterator;
-    Map::from_iter(m.iter().map(|(a, b)| (b.clone(), a.clone())))
+    m.iter().map(|(a, b)| (b.clone(), a.clone())).collect()
 }

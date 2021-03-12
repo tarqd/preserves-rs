@@ -27,7 +27,7 @@ pub struct InvalidTag(u8);
 impl From<InvalidTag> for std::io::Error {
     fn from(v: InvalidTag) -> Self {
         std::io::Error::new(std::io::ErrorKind::InvalidData,
-                            format!("Invalid Preserves tag {}", v.0).to_string())
+                            format!("Invalid Preserves tag {}", v.0))
     }
 }
 

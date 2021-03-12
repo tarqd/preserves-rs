@@ -27,7 +27,7 @@ pub trait Reader<'de> {
     }
 
     fn demand_next(&mut self, read_annotations: bool) -> IOResult<IOValue> {
-        self.next(read_annotations)?.ok_or_else(|| io_eof())
+        self.next(read_annotations)?.ok_or_else(io_eof)
     }
 
     fn next_boolean(&mut self) -> ReaderResult<bool> { self.demand_next(false)?.value().to_boolean() }
@@ -175,7 +175,7 @@ impl<'a, R: Read> IOBinarySource<'a, R> {
 
 impl<'de, 'a, R: Read> BinarySource<'de> for IOBinarySource<'a, R> {
     fn skip(&mut self) -> IOResult<()> {
-        if let None = self.buf { unreachable!(); }
+        if self.buf.is_none() { unreachable!(); }
         self.buf = None;
         Ok(())
     }
@@ -198,14 +198,14 @@ impl<'de, 'a, R: Read> BinarySource<'de> for IOBinarySource<'a, R> {
     }
 
     fn readbytes(&mut self, count: usize) -> IOResult<Cow<'de, [u8]>> {
-        if let Some(_) = self.buf { unreachable!(); }
+        if self.buf.is_some() { unreachable!(); }
         let mut bs = vec![0; count];
         self.read.read_exact(&mut bs)?;
         Ok(Cow::Owned(bs))
     }
 
     fn readbytes_into(&mut self, bs: &mut [u8]) -> IOResult<()> {
-        if let Some(_) = self.buf { unreachable!(); }
+        if self.buf.is_some() { unreachable!(); }
         self.read.read_exact(bs)
     }
 }

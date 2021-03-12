@@ -1,4 +1,3 @@
-use num;
 use num::bigint::BigInt;
 use num::cast::ToPrimitive;
 use std::convert::TryInto;
@@ -94,7 +93,7 @@ impl<W: std::io::Write> PackedWriter<W> {
 
     pub fn write_medium_integer(&mut self, bs: &[u8]) -> Result<()> {
         let count: u8 = bs.len().try_into().unwrap();
-        if count > 16 || count < 1 { panic!("Invalid medium_integer count: {}", count) }
+        if !(1..=16).contains(&count) { panic!("Invalid medium_integer count: {}", count) }
         self.write_byte(Tag::MediumInteger(count).into())?;
         self.w().write_all(bs)
     }
@@ -142,7 +141,7 @@ impl BinaryOrderWriter {
     }
 
     fn finish<W: WriteWriter>(mut self, w: &mut W) -> Result<()> {
-        if self.buffer().len() != 0 { panic!("Missing final delimit()"); }
+        if !self.buffer().is_empty() { panic!("Missing final delimit()"); }
         self.items_mut().pop();
         self.items_mut().sort();
         for bs in self.items() {

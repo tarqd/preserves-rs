@@ -63,24 +63,15 @@ impl SignedInteger {
     }
 
     pub fn is_i(&self) -> bool {
-        match self.repr() {
-            SignedIntegerRepr::I128(_) => true,
-            _ => false,
-        }
+        matches!(self.0, SignedIntegerRepr::I128(_))
     }
 
     pub fn is_u(&self) -> bool {
-        match self.0 {
-            SignedIntegerRepr::U128(_) => true,
-            _ => false,
-        }
+        matches!(self.0, SignedIntegerRepr::U128(_))
     }
 
     pub fn is_big(&self) -> bool {
-        match self.0 {
-            SignedIntegerRepr::Big(_) => true,
-            _ => false,
-        }
+        matches!(self.0, SignedIntegerRepr::Big(_))
     }
 }
 

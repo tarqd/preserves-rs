@@ -487,7 +487,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     pub fn to_char(&self) -> Result<char, Error> {
         let fs = self.to_simple_record("UnicodeScalar", Some(1))?;
         let c = fs[0].value().to_u32()?;
-        char::try_from(c).or_else(|_| Err(Error::InvalidUnicodeScalar(c)))
+        char::try_from(c).map_err(|_| Error::InvalidUnicodeScalar(c))
     }
 
     pub fn is_string(&self) -> bool {
@@ -573,11 +573,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn is_record(&self) -> bool {
-        if let Value::Record(_) = *self {
-            true
-        } else {
-            false
-        }
+        matches!(*self, Value::Record(_))
     }
 
     pub fn as_record(&self, arity: Option<usize>) -> Option<&Record<N>> {
@@ -799,7 +795,7 @@ pub fn deserialize_nested_value<'de, D, N, Dom: Domain>(deserializer: D) ->
 //---------------------------------------------------------------------------
 
 #[derive(Clone)]
-pub struct Annotations<N: NestedValue<D>, D: Domain>(Option<Box<Vec<N>>>, PhantomData<D>);
+pub struct Annotations<N: NestedValue<D>, D: Domain>(Option<Vec<N>>, PhantomData<D>);
 
 impl<N: NestedValue<D>, D: Domain> Annotations<N, D> {
     pub fn empty() -> Self {
@@ -808,8 +804,7 @@ impl<N: NestedValue<D>, D: Domain> Annotations<N, D> {
     }
 
     pub fn new(anns: Option<Vec<N>>) -> Self {
-        Annotations(anns.and_then(|v| if v.is_empty() { None } else { Some(Box::new(v)) }),
-                    PhantomData)
+        Annotations(anns, PhantomData)
     }
 
     pub fn maybe_slice(&self) -> Option<&[N]> {
@@ -827,9 +822,9 @@ impl<N: NestedValue<D>, D: Domain> Annotations<N, D> {
     where
         F: FnOnce(&mut Vec<N>)
     {
-        let mut v: Vec<N> = self.0.take().map_or_else(|| vec![], |b| *b);
+        let mut v: Vec<N> = self.0.take().unwrap_or_else(Vec::new);
         f(&mut v);
-        self.0 = if v.is_empty() { None } else { Some(Box::new(v)) };
+        self.0 = if v.is_empty() { None } else { Some(v) };
         self
     }
 
@@ -841,7 +836,7 @@ impl<N: NestedValue<D>, D: Domain> Annotations<N, D> {
             None =>
                 Annotations(None, PhantomData),
             Some(ref b) =>
-                Annotations(Some(Box::new(b.iter().map(|a| a.copy_via(f)).collect())), PhantomData),
+                Annotations(Some(b.iter().map(|a| a.copy_via(f)).collect()), PhantomData),
         }
     }
 }

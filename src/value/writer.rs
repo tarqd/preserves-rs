@@ -1,4 +1,3 @@
-use num;
 use num::bigint::BigInt;
 use std::io::Error;
 use super::signed_integer::SignedIntegerRepr;
@@ -145,13 +144,13 @@ pub trait Writer: Sized {
 pub fn varint<W: std::io::Write>(w: &mut W, mut v: u64) -> Result<usize> {
     let mut byte_count = 0;
     loop {
-        byte_count = byte_count + 1;
+        byte_count += 1;
         if v < 128 {
             w.write_all(&[v as u8])?;
             return Ok(byte_count);
         } else {
             w.write_all(&[((v & 0x7f) + 128) as u8])?;
-            v = v >> 7;
+            v >>= 7;
         }
     }
 }

@@ -211,13 +211,14 @@ impl serde::ser::SerializeMap for SerializeDictionary {
 }
 
 impl SerializeRecord {
-    fn push(&mut self, value: IOValue) -> Result<()> {
-        self.r.fields_vec_mut().push(value);
-        Ok(())
+    fn push<T: ?Sized>(&mut self, value: &T)
+    where T: Serialize
+    {
+        self.r.fields_vec_mut().push(to_value(value))
     }
 
-    fn finish(self) -> Result<IOValue> {
-        Ok(self.r.finish().wrap())
+    fn finish(self) -> IOValue {
+        self.r.finish().wrap()
     }
 }
 
@@ -228,11 +229,12 @@ impl serde::ser::SerializeStruct for SerializeRecord {
     fn serialize_field<T: ?Sized>(&mut self, _name: &'static str, value: &T) -> Result<()>
     where T: Serialize
     {
-        self.push(to_value(value))
+        self.push(value);
+        Ok(())
     }
 
     fn end(self) -> Result<Self::Ok> {
-        self.finish()
+        Ok(self.finish())
     }
 }
 
@@ -243,11 +245,12 @@ impl serde::ser::SerializeStructVariant for SerializeRecord {
     fn serialize_field<T: ?Sized>(&mut self, _name: &'static str, value: &T) -> Result<()>
     where T: Serialize
     {
-        self.push(to_value(value))
+        self.push(value);
+        Ok(())
     }
 
     fn end(self) -> Result<Self::Ok> {
-        self.finish()
+        Ok(self.finish())
     }
 }
 
@@ -256,11 +259,12 @@ impl serde::ser::SerializeTuple for SerializeRecord {
     type Error = Error;
 
     fn serialize_element<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
-        self.push(to_value(value))
+        self.push(value);
+        Ok(())
     }
 
     fn end(self) -> Result<Self::Ok> {
-        self.finish()
+        Ok(self.finish())
     }
 }
 
@@ -269,11 +273,12 @@ impl serde::ser::SerializeTupleStruct for SerializeRecord {
     type Error = Error;
 
     fn serialize_field<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
-        self.push(to_value(value))
+        self.push(value);
+        Ok(())
     }
 
     fn end(self) -> Result<Self::Ok> {
-        self.finish()
+        Ok(self.finish())
     }
 }
 
@@ -282,11 +287,12 @@ impl serde::ser::SerializeTupleVariant for SerializeRecord {
     type Error = Error;
 
     fn serialize_field<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
-        self.push(to_value(value))
+        self.push(value);
+        Ok(())
     }
 
     fn end(self) -> Result<Self::Ok> {
-        self.finish()
+        Ok(self.finish())
     }
 }
 

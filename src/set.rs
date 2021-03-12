@@ -8,9 +8,7 @@ where
     T: IntoIterator<Item = Item>,
     Item: Serialize,
 {
-    let s = s.into_iter()
-        .map(|item| to_value(item))
-        .collect::<value::Set<IOValue>>();
+    let s = s.into_iter().map(to_value).collect::<value::Set<IOValue>>();
     UnwrappedIOValue::from(s).wrap().serialize(serializer)
 }
 

@@ -10,7 +10,7 @@ use std::iter::Iterator;
 mod samples;
 use samples::*;
 
-fn decode_all<'de>(bytes: &'de [u8]) -> Result<Vec<IOValue>, std::io::Error> {
+fn decode_all(bytes: &'_ [u8]) -> Result<Vec<IOValue>, std::io::Error> {
     PackedReader::decode_bytes(bytes).configured(true).collect()
 }
 
@@ -48,7 +48,7 @@ fn decode_all<'de>(bytes: &'de [u8]) -> Result<Vec<IOValue>, std::io::Error> {
                 match decode_all(&bin[..]) {
                     Ok(_) => panic!("Unexpected success"),
                     Err(e) => if is_syntax_io_error(&e) {
-                        ()
+                        // all is OK
                     } else {
                         panic!("Unexpected error {:?}", e)
                     }
