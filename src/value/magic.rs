@@ -1,4 +1,4 @@
-use super::value::IOValue;
+use super::repr::IOValue;
 
 pub static MAGIC: &str = "$____Preserves_Serde_Magic";
 

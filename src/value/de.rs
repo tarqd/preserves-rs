@@ -1,4 +1,4 @@
-use crate::value::value::{Float, Double};
+use crate::value::repr::{Float, Double};
 use crate::value::{Value, NestedValue, IOValue, UnwrappedIOValue, Map};
 use crate::error::{Error, ExpectedKind, Received};
 use serde::Deserialize;

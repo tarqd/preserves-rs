@@ -1,4 +1,4 @@
-use crate::value::{Value, value::Record, Map, IOValue};
+use crate::value::{Value, repr::Record, Map, IOValue};
 use serde::Serialize;
 
 #[derive(Debug)]

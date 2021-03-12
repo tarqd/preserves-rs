@@ -4,7 +4,7 @@ pub mod packed;
 pub mod reader;
 pub mod ser;
 pub mod signed_integer;
-pub mod value;
+pub mod repr;
 pub mod writer;
 
 pub use de::Deserializer;
@@ -13,24 +13,24 @@ pub use packed::PackedReader;
 pub use packed::PackedWriter;
 pub use reader::ConfiguredReader;
 pub use reader::Reader;
+pub use repr::AnnotatedValue;
+pub use repr::ArcValue;
+pub use repr::Domain;
+pub use repr::IOValue;
+pub use repr::Map;
+pub use repr::NestedValue;
+pub use repr::PlainValue;
+pub use repr::RcValue;
+pub use repr::Set;
+pub use repr::UnwrappedIOValue;
+pub use repr::Value;
 pub use ser::Serializer;
 pub use ser::to_value;
-pub use value::AnnotatedValue;
-pub use value::ArcValue;
-pub use value::Domain;
-pub use value::IOValue;
-pub use value::Map;
-pub use value::NestedValue;
-pub use value::PlainValue;
-pub use value::RcValue;
-pub use value::Set;
-pub use value::UnwrappedIOValue;
-pub use value::Value;
 pub use writer::Writer;
 
-pub use value::FALSE;
-pub use value::TRUE;
-pub use value::EMPTY_SEQ;
+pub use repr::FALSE;
+pub use repr::TRUE;
+pub use repr::EMPTY_SEQ;
 
 pub fn invert_map<A, B>(m: &Map<A, B>) -> Map<B, A>
     where A: Clone, B: Clone + Ord

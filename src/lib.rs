@@ -150,7 +150,7 @@ mod ieee754_section_5_10_total_order_tests {
 
 #[cfg(test)]
 mod value_tests {
-    use crate::value::{Value, PlainValue, value::Record, signed_integer::SignedInteger};
+    use crate::value::{Value, PlainValue, repr::Record, signed_integer::SignedInteger};
     use super::dom::Dom;
 
     type VV = Value<PlainValue<Dom>, Dom>;

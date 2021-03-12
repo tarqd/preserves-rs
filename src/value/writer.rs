@@ -1,7 +1,7 @@
 use num::bigint::BigInt;
 use std::io::Error;
 use super::signed_integer::SignedIntegerRepr;
-use super::value::{Domain, Value, NestedValue, IOValue, UnwrappedIOValue, Float, Double};
+use super::repr::{Domain, Value, NestedValue, IOValue, UnwrappedIOValue, Float, Double};
 
 pub type Result<T> = std::result::Result<T, Error>;
 

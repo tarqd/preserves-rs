@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::io::{Read, Error};
 use std::marker::PhantomData;
-use super::value::{NestedValue, IOValue};
+use super::repr::{NestedValue, IOValue};
 use crate::error::{self, ExpectedKind, Received, io_eof};
 
 pub type IOResult<T> = std::result::Result<T, Error>;
