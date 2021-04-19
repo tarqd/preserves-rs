@@ -15,7 +15,7 @@ fn decode_all(bytes: &'_ [u8]) -> Result<Vec<IOValue>, std::io::Error> {
 }
 
 #[test] fn run() -> std::io::Result<()> {
-    let mut fh = std::fs::File::open("../../tests/samples.bin").unwrap();
+    let mut fh = std::fs::File::open("../../../tests/samples.bin").unwrap();
     let mut d = PackedReader::decode_read(&mut fh).configured(true);
     let tests: TestCases = deserialize_from_value(&d.next().unwrap().unwrap()).unwrap();
     // println!("{:#?}", tests);
