@@ -15,8 +15,8 @@ pub trait Reader<'de> {
     fn open_set(&mut self) -> ReaderResult<()>;
     fn open_dictionary(&mut self) -> ReaderResult<()>;
     fn close_compound(&mut self) -> ReaderResult<bool>;
-    fn open_pointer(&mut self) -> ReaderResult<()>;
-    fn close_pointer(&mut self) -> ReaderResult<()>;
+    fn open_embedded(&mut self) -> ReaderResult<()>;
+    fn close_embedded(&mut self) -> ReaderResult<()>;
 
     //---------------------------------------------------------------------------
 
@@ -145,12 +145,12 @@ impl<'r, 'de, R: Reader<'de>> Reader<'de> for &'r mut R {
         (*self).close_compound()
     }
 
-    fn open_pointer(&mut self) -> ReaderResult<()> {
-        (*self).open_pointer()
+    fn open_embedded(&mut self) -> ReaderResult<()> {
+        (*self).open_embedded()
     }
 
-    fn close_pointer(&mut self) -> ReaderResult<()> {
-        (*self).close_pointer()
+    fn close_embedded(&mut self) -> ReaderResult<()> {
+        (*self).close_embedded()
     }
 }
 

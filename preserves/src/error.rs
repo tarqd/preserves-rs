@@ -41,7 +41,7 @@ pub enum ExpectedKind {
     Set,
     Dictionary,
 
-    Pointer,
+    Embedded,
 
     SequenceOrSet, // Because of hacking up serde's data model: see open_sequence_or_set etc.
 

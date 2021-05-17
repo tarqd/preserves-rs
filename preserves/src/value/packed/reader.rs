@@ -262,7 +262,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
                     self.demand_next(read_annotations)?
                 }
             }
-            Tag::Pointer => {
+            Tag::Embedded => {
                 let v = self.demand_next(read_annotations)?;
                 Value::Domain(IOValue::from_preserves(v)).wrap()
             }
@@ -362,11 +362,11 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
         Ok(self.peekend()?)
     }
 
-    fn open_pointer(&mut self) -> ReaderResult<()> {
-        self.next_compound(Tag::Pointer, ExpectedKind::Pointer)
+    fn open_embedded(&mut self) -> ReaderResult<()> {
+        self.next_compound(Tag::Embedded, ExpectedKind::Embedded)
     }
 
-    fn close_pointer(&mut self) -> ReaderResult<()> {
+    fn close_embedded(&mut self) -> ReaderResult<()> {
         Ok(())
     }
 
