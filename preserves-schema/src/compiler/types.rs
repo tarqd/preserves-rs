@@ -41,9 +41,8 @@ pub fn definition_type(d: &Definition) -> TDefinition {
             TDefinition::Union(entries)
         },
         Definition::And { pattern_0, pattern_1, pattern_n } => {
-            let mut arms: Vec<&NamedPattern> = pattern_n.iter().collect();
-            arms.insert(0, &**pattern_1);
-            arms.insert(0, &**pattern_0);
+            let mut arms = vec![&**pattern_0, &**pattern_1];
+            arms.extend(pattern_n);
             TDefinition::Simple(record_type(&arms))
         },
         Definition::Pattern(p) => TDefinition::Simple(pattern_type(p)),

@@ -60,9 +60,9 @@ fn main() -> Result<(), Error> {
             },
             Err(()) => match Bundle::try_from(&schema) {
                 Ok(Bundle { modules }) => {
-                    for (k, v) in modules.0 {
+                    for (ModulePath(k), v) in modules.0 {
                         let mut name = prefix.clone();
-                        name.extend(k.0);
+                        name.extend(k);
                         config.bundle.insert(name, v);
                     }
                 },
