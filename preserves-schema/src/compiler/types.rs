@@ -152,19 +152,19 @@ pub fn render_field_type(box_needed: bool, t: &TField) -> impl Emittable {
 
 pub fn render_recordlike_type(is_struct: bool, n: &str, d: &TSimple) -> impl Emittable {
     let semi = if is_struct { seq![";"] } else { seq![] };
+    let ppub = if is_struct { "pub " } else { "" };
     seq![names::render_constructor(n), match d {
         TSimple::Record(TRecord(fs)) => seq![" ", braces(
             fs.iter().map(|(n, d)| item(
-                seq![if is_struct { "pub " } else { "" },
-                     names::render_fieldname(n), ": ", render_field_type(true, d)]
+                seq![ppub, names::render_fieldname(n), ": ", render_field_type(true, d)]
             )).collect())],
         TSimple::Field(TField::Unit) => semi,
-        TSimple::Field(t) => seq![parens![render_field_type(true, t)], semi],
+        TSimple::Field(t) => seq![parens![seq![ppub, render_field_type(true, t)]], semi],
     }]
 }
 
 pub fn render_definition_type(n: &str, t: &TDefinition) -> impl Emittable {
-    seq!["#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)] ",
+    seq!["#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]\n",
          match t {
              TDefinition::Union(items) =>
                  seq!["pub enum ", names::render_constructor(n), " ", braces(
