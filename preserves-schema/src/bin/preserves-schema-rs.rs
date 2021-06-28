@@ -1,11 +1,15 @@
-use std::path::PathBuf;
-use std::fs::File;
-use preserves::value::packed::PackedReader;
-use preserves::value::{NestedValue, Reader};
-use structopt::StructOpt;
 use glob::glob;
+use preserves::value::packed::PackedReader;
+use preserves::value::Reader;
+use std::convert::TryFrom;
+use std::fs::File;
+use std::io::Error;
+use std::io::ErrorKind;
+use std::path::PathBuf;
+use structopt::StructOpt;
 
 use preserves_schema::compiler::{CompilerConfig, compile};
+use preserves_schema::metaschema::*;
 
 #[derive(Clone, StructOpt, Debug)]
 struct CommandLine {
@@ -35,7 +39,7 @@ fn inputs(globs: &Vec<String>) -> Vec<PathBuf> {
     result
 }
 
-fn main() -> Result<(), std::io::Error> {
+fn main() -> Result<(), Error> {
     let args = CommandLine::from_args();
 
     let prefix = match &args.prefix {
@@ -49,16 +53,21 @@ fn main() -> Result<(), std::io::Error> {
         let mut f = File::open(&i)?;
         let mut reader = PackedReader::decode_read(&mut f);
         let schema = reader.demand_next(false)?;
-        if let Some(s) = schema.value().as_simple_record("schema", Some(1)) {
-            config.bundle.insert(prefix.clone(), s[0].clone());
-        } else if let Some(b) = schema.value().as_simple_record("bundle", Some(1)) {
-            for (k, v) in b[0].value().to_dictionary()? {
-                let mut name = prefix.clone();
-                for p in k.value().to_sequence()? {
-                    name.push(p.value().to_string()?.to_owned());
-                }
-                config.bundle.insert(name, v.clone());
-            }
+        match Schema::try_from(&schema) {
+            Ok(s) => {
+                config.bundle.insert(prefix.clone(), s);
+                ()
+            },
+            Err(()) => match Bundle::try_from(&schema) {
+                Ok(Bundle { modules }) => {
+                    for (k, v) in modules.0 {
+                        let mut name = prefix.clone();
+                        name.extend(k.0);
+                        config.bundle.insert(name, v);
+                    }
+                },
+                Err(()) => return Err(ErrorKind::InvalidData)?,
+            },
         }
     }
 

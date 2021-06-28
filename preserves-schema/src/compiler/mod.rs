@@ -4,13 +4,12 @@ pub mod context;
 pub mod parsers;
 
 use std::path::PathBuf;
-use preserves::value::{Map, IOValue, NestedValue, Value};
+use preserves::value::Map;
 
 use crate::syntax::block::constructors::*;
+use crate::metaschema::*;
 
 pub type ModulePath = Vec<String>;
-
-pub type Schema = IOValue;
 
 #[derive(Debug)]
 pub struct CompilerConfig {
@@ -38,15 +37,9 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
 
         // TODO: embedded type
 
-        let definitions = v.value().to_dictionary()?.get(&Value::symbol("definitions").wrap())
-            .unwrap().value().to_dictionary()?;
-
-        for (n, d) in definitions.iter() {
-            m.define_type(item(types::render_definition_type(
-                n.value().to_symbol()?,
-                &types::definition_type(d)?)));
-
-            parsers::gen_definition_parser(&mut m, n.value().to_symbol()?, &d);
+        for (n, d) in &v.definitions.0 {
+            m.define_type(item(types::render_definition_type(n, &types::definition_type(d))));
+            parsers::gen_definition_parser(&mut m, n, d);
         }
 
         //---------------------------------------------------------------------------
@@ -54,14 +47,14 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
         println!("#![allow(unused_parens)]");
         println!();
         println!("use std::convert::TryFrom;");
-        println!("use preserves::value::{{NestedValue, Reader}};");
+        println!("use preserves::value::NestedValue;");
         println!("use lazy_static::lazy_static;");
         println!();
 
         println!("lazy_static! {{");
         for (value, name) in m.literals {
             let bs = preserves::value::PackedWriter::encode(&value).unwrap();
-            println!("    pub static ref {}: preserves::value::IOValue = /* {:?} */ preserves::value::PackedReader::decode_bytes(&vec!{:?}).demand_next(false).unwrap();",
+            println!("    pub static ref {}: preserves::value::IOValue = /* {:?} */ preserves::value::packed::from_bytes(&vec!{:?}).unwrap();",
                      name,
                      value,
                      bs);

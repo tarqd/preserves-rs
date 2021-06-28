@@ -1,39 +1,39 @@
 #![allow(unused_parens)]
 
 use std::convert::TryFrom;
-use preserves::value::{NestedValue, Reader};
+use preserves::value::NestedValue;
 use lazy_static::lazy_static;
 
 lazy_static! {
-    pub static ref LIT15: preserves::value::IOValue = /* #f */ preserves::value::PackedReader::decode_bytes(&vec![128]).demand_next(false).unwrap();
-    pub static ref LIT28: preserves::value::IOValue = /* 1 */ preserves::value::PackedReader::decode_bytes(&vec![145]).demand_next(false).unwrap();
-    pub static ref LIT0: preserves::value::IOValue = /* Boolean */ preserves::value::PackedReader::decode_bytes(&vec![179, 7, 66, 111, 111, 108, 101, 97, 110]).demand_next(false).unwrap();
-    pub static ref LIT5: preserves::value::IOValue = /* ByteString */ preserves::value::PackedReader::decode_bytes(&vec![179, 10, 66, 121, 116, 101, 83, 116, 114, 105, 110, 103]).demand_next(false).unwrap();
-    pub static ref LIT2: preserves::value::IOValue = /* Double */ preserves::value::PackedReader::decode_bytes(&vec![179, 6, 68, 111, 117, 98, 108, 101]).demand_next(false).unwrap();
-    pub static ref LIT1: preserves::value::IOValue = /* Float */ preserves::value::PackedReader::decode_bytes(&vec![179, 5, 70, 108, 111, 97, 116]).demand_next(false).unwrap();
-    pub static ref LIT3: preserves::value::IOValue = /* SignedInteger */ preserves::value::PackedReader::decode_bytes(&vec![179, 13, 83, 105, 103, 110, 101, 100, 73, 110, 116, 101, 103, 101, 114]).demand_next(false).unwrap();
-    pub static ref LIT4: preserves::value::IOValue = /* String */ preserves::value::PackedReader::decode_bytes(&vec![179, 6, 83, 116, 114, 105, 110, 103]).demand_next(false).unwrap();
-    pub static ref LIT6: preserves::value::IOValue = /* Symbol */ preserves::value::PackedReader::decode_bytes(&vec![179, 6, 83, 121, 109, 98, 111, 108]).demand_next(false).unwrap();
-    pub static ref LIT14: preserves::value::IOValue = /* and */ preserves::value::PackedReader::decode_bytes(&vec![179, 3, 97, 110, 100]).demand_next(false).unwrap();
-    pub static ref LIT21: preserves::value::IOValue = /* any */ preserves::value::PackedReader::decode_bytes(&vec![179, 3, 97, 110, 121]).demand_next(false).unwrap();
-    pub static ref LIT22: preserves::value::IOValue = /* atom */ preserves::value::PackedReader::decode_bytes(&vec![179, 4, 97, 116, 111, 109]).demand_next(false).unwrap();
-    pub static ref LIT8: preserves::value::IOValue = /* bundle */ preserves::value::PackedReader::decode_bytes(&vec![179, 6, 98, 117, 110, 100, 108, 101]).demand_next(false).unwrap();
-    pub static ref LIT18: preserves::value::IOValue = /* definitions */ preserves::value::PackedReader::decode_bytes(&vec![179, 11, 100, 101, 102, 105, 110, 105, 116, 105, 111, 110, 115]).demand_next(false).unwrap();
-    pub static ref LIT12: preserves::value::IOValue = /* dict */ preserves::value::PackedReader::decode_bytes(&vec![179, 4, 100, 105, 99, 116]).demand_next(false).unwrap();
-    pub static ref LIT27: preserves::value::IOValue = /* dictof */ preserves::value::PackedReader::decode_bytes(&vec![179, 6, 100, 105, 99, 116, 111, 102]).demand_next(false).unwrap();
-    pub static ref LIT23: preserves::value::IOValue = /* embedded */ preserves::value::PackedReader::decode_bytes(&vec![179, 8, 101, 109, 98, 101, 100, 100, 101, 100]).demand_next(false).unwrap();
-    pub static ref LIT19: preserves::value::IOValue = /* embeddedType */ preserves::value::PackedReader::decode_bytes(&vec![179, 12, 101, 109, 98, 101, 100, 100, 101, 100, 84, 121, 112, 101]).demand_next(false).unwrap();
-    pub static ref LIT24: preserves::value::IOValue = /* lit */ preserves::value::PackedReader::decode_bytes(&vec![179, 3, 108, 105, 116]).demand_next(false).unwrap();
-    pub static ref LIT7: preserves::value::IOValue = /* named */ preserves::value::PackedReader::decode_bytes(&vec![179, 5, 110, 97, 109, 101, 100]).demand_next(false).unwrap();
-    pub static ref LIT13: preserves::value::IOValue = /* or */ preserves::value::PackedReader::decode_bytes(&vec![179, 2, 111, 114]).demand_next(false).unwrap();
-    pub static ref LIT9: preserves::value::IOValue = /* rec */ preserves::value::PackedReader::decode_bytes(&vec![179, 3, 114, 101, 99]).demand_next(false).unwrap();
-    pub static ref LIT16: preserves::value::IOValue = /* ref */ preserves::value::PackedReader::decode_bytes(&vec![179, 3, 114, 101, 102]).demand_next(false).unwrap();
-    pub static ref LIT17: preserves::value::IOValue = /* schema */ preserves::value::PackedReader::decode_bytes(&vec![179, 6, 115, 99, 104, 101, 109, 97]).demand_next(false).unwrap();
-    pub static ref LIT25: preserves::value::IOValue = /* seqof */ preserves::value::PackedReader::decode_bytes(&vec![179, 5, 115, 101, 113, 111, 102]).demand_next(false).unwrap();
-    pub static ref LIT26: preserves::value::IOValue = /* setof */ preserves::value::PackedReader::decode_bytes(&vec![179, 5, 115, 101, 116, 111, 102]).demand_next(false).unwrap();
-    pub static ref LIT10: preserves::value::IOValue = /* tuple */ preserves::value::PackedReader::decode_bytes(&vec![179, 5, 116, 117, 112, 108, 101]).demand_next(false).unwrap();
-    pub static ref LIT11: preserves::value::IOValue = /* tuplePrefix */ preserves::value::PackedReader::decode_bytes(&vec![179, 11, 116, 117, 112, 108, 101, 80, 114, 101, 102, 105, 120]).demand_next(false).unwrap();
-    pub static ref LIT20: preserves::value::IOValue = /* version */ preserves::value::PackedReader::decode_bytes(&vec![179, 7, 118, 101, 114, 115, 105, 111, 110]).demand_next(false).unwrap();
+    pub static ref LIT15: preserves::value::IOValue = /* #f */ preserves::value::packed::from_bytes(&vec![128]).unwrap();
+    pub static ref LIT28: preserves::value::IOValue = /* 1 */ preserves::value::packed::from_bytes(&vec![145]).unwrap();
+    pub static ref LIT0: preserves::value::IOValue = /* Boolean */ preserves::value::packed::from_bytes(&vec![179, 7, 66, 111, 111, 108, 101, 97, 110]).unwrap();
+    pub static ref LIT5: preserves::value::IOValue = /* ByteString */ preserves::value::packed::from_bytes(&vec![179, 10, 66, 121, 116, 101, 83, 116, 114, 105, 110, 103]).unwrap();
+    pub static ref LIT2: preserves::value::IOValue = /* Double */ preserves::value::packed::from_bytes(&vec![179, 6, 68, 111, 117, 98, 108, 101]).unwrap();
+    pub static ref LIT1: preserves::value::IOValue = /* Float */ preserves::value::packed::from_bytes(&vec![179, 5, 70, 108, 111, 97, 116]).unwrap();
+    pub static ref LIT3: preserves::value::IOValue = /* SignedInteger */ preserves::value::packed::from_bytes(&vec![179, 13, 83, 105, 103, 110, 101, 100, 73, 110, 116, 101, 103, 101, 114]).unwrap();
+    pub static ref LIT4: preserves::value::IOValue = /* String */ preserves::value::packed::from_bytes(&vec![179, 6, 83, 116, 114, 105, 110, 103]).unwrap();
+    pub static ref LIT6: preserves::value::IOValue = /* Symbol */ preserves::value::packed::from_bytes(&vec![179, 6, 83, 121, 109, 98, 111, 108]).unwrap();
+    pub static ref LIT14: preserves::value::IOValue = /* and */ preserves::value::packed::from_bytes(&vec![179, 3, 97, 110, 100]).unwrap();
+    pub static ref LIT21: preserves::value::IOValue = /* any */ preserves::value::packed::from_bytes(&vec![179, 3, 97, 110, 121]).unwrap();
+    pub static ref LIT22: preserves::value::IOValue = /* atom */ preserves::value::packed::from_bytes(&vec![179, 4, 97, 116, 111, 109]).unwrap();
+    pub static ref LIT8: preserves::value::IOValue = /* bundle */ preserves::value::packed::from_bytes(&vec![179, 6, 98, 117, 110, 100, 108, 101]).unwrap();
+    pub static ref LIT18: preserves::value::IOValue = /* definitions */ preserves::value::packed::from_bytes(&vec![179, 11, 100, 101, 102, 105, 110, 105, 116, 105, 111, 110, 115]).unwrap();
+    pub static ref LIT12: preserves::value::IOValue = /* dict */ preserves::value::packed::from_bytes(&vec![179, 4, 100, 105, 99, 116]).unwrap();
+    pub static ref LIT27: preserves::value::IOValue = /* dictof */ preserves::value::packed::from_bytes(&vec![179, 6, 100, 105, 99, 116, 111, 102]).unwrap();
+    pub static ref LIT23: preserves::value::IOValue = /* embedded */ preserves::value::packed::from_bytes(&vec![179, 8, 101, 109, 98, 101, 100, 100, 101, 100]).unwrap();
+    pub static ref LIT19: preserves::value::IOValue = /* embeddedType */ preserves::value::packed::from_bytes(&vec![179, 12, 101, 109, 98, 101, 100, 100, 101, 100, 84, 121, 112, 101]).unwrap();
+    pub static ref LIT24: preserves::value::IOValue = /* lit */ preserves::value::packed::from_bytes(&vec![179, 3, 108, 105, 116]).unwrap();
+    pub static ref LIT7: preserves::value::IOValue = /* named */ preserves::value::packed::from_bytes(&vec![179, 5, 110, 97, 109, 101, 100]).unwrap();
+    pub static ref LIT13: preserves::value::IOValue = /* or */ preserves::value::packed::from_bytes(&vec![179, 2, 111, 114]).unwrap();
+    pub static ref LIT9: preserves::value::IOValue = /* rec */ preserves::value::packed::from_bytes(&vec![179, 3, 114, 101, 99]).unwrap();
+    pub static ref LIT16: preserves::value::IOValue = /* ref */ preserves::value::packed::from_bytes(&vec![179, 3, 114, 101, 102]).unwrap();
+    pub static ref LIT17: preserves::value::IOValue = /* schema */ preserves::value::packed::from_bytes(&vec![179, 6, 115, 99, 104, 101, 109, 97]).unwrap();
+    pub static ref LIT25: preserves::value::IOValue = /* seqof */ preserves::value::packed::from_bytes(&vec![179, 5, 115, 101, 113, 111, 102]).unwrap();
+    pub static ref LIT26: preserves::value::IOValue = /* setof */ preserves::value::packed::from_bytes(&vec![179, 5, 115, 101, 116, 111, 102]).unwrap();
+    pub static ref LIT10: preserves::value::IOValue = /* tuple */ preserves::value::packed::from_bytes(&vec![179, 5, 116, 117, 112, 108, 101]).unwrap();
+    pub static ref LIT11: preserves::value::IOValue = /* tuplePrefix */ preserves::value::packed::from_bytes(&vec![179, 11, 116, 117, 112, 108, 101, 80, 114, 101, 102, 105, 120]).unwrap();
+    pub static ref LIT20: preserves::value::IOValue = /* version */ preserves::value::packed::from_bytes(&vec![179, 7, 118, 101, 114, 115, 105, 111, 110]).unwrap();
 }
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
@@ -165,68 +165,68 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for AtomKind {
 impl std::convert::TryFrom<&preserves::value::IOValue> for Binding {
     type Error = ();
     fn try_from(value: &preserves::value::IOValue) -> std::result::Result<Self, Self::Error> {
-        let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-        if _tmp1.label() != &*LIT7 { return Err(()); }
-        let _tmp2 = ();
-        if _tmp1.fields().len() - 0 < 2 { return Err(()); }
-        let _tmp5 = (&_tmp1.fields()[0]).value().to_symbol().map_err(|_| ())?;
-        let _tmp7 = SimplePattern::try_from((&_tmp1.fields()[1]))?;
-        Ok(Binding {name: _tmp5.clone(), pattern: _tmp7})
+        let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+        if _tmp0.label() != &*LIT7 { return Err(()); }
+        let _tmp1 = ();
+        if _tmp0.fields().len() - 0 < 2 { return Err(()); }
+        let _tmp2 = (&_tmp0.fields()[0]).value().to_symbol().map_err(|_| ())?;
+        let _tmp3 = SimplePattern::try_from((&_tmp0.fields()[1]))?;
+        Ok(Binding {name: _tmp2.clone(), pattern: _tmp3})
     }
 }
 
 impl std::convert::TryFrom<&preserves::value::IOValue> for Bundle {
     type Error = ();
     fn try_from(value: &preserves::value::IOValue) -> std::result::Result<Self, Self::Error> {
-        let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-        if _tmp1.label() != &*LIT8 { return Err(()); }
-        let _tmp2 = ();
-        if _tmp1.fields().len() - 0 < 1 { return Err(()); }
-        let _tmp5 = Modules::try_from((&_tmp1.fields()[0]))?;
-        Ok(Bundle {modules: _tmp5})
+        let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+        if _tmp0.label() != &*LIT8 { return Err(()); }
+        let _tmp1 = ();
+        if _tmp0.fields().len() - 0 < 1 { return Err(()); }
+        let _tmp2 = Modules::try_from((&_tmp0.fields()[0]))?;
+        Ok(Bundle {modules: _tmp2})
     }
 }
 
 fn _parse_compound_pattern_rec(value: &preserves::value::IOValue) -> std::result::Result<CompoundPattern, ()> {
-    let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-    if _tmp1.label() != &*LIT9 { return Err(()); }
-    let _tmp2 = ();
-    if _tmp1.fields().len() - 0 < 2 { return Err(()); }
-    let _tmp5 = NamedPattern::try_from((&_tmp1.fields()[0]))?;
-    let _tmp7 = NamedPattern::try_from((&_tmp1.fields()[1]))?;
-    Ok(CompoundPattern::Rec {label: std::boxed::Box::new(_tmp5), fields: std::boxed::Box::new(_tmp7)})
+    let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+    if _tmp0.label() != &*LIT9 { return Err(()); }
+    let _tmp1 = ();
+    if _tmp0.fields().len() - 0 < 2 { return Err(()); }
+    let _tmp2 = NamedPattern::try_from((&_tmp0.fields()[0]))?;
+    let _tmp3 = NamedPattern::try_from((&_tmp0.fields()[1]))?;
+    Ok(CompoundPattern::Rec {label: std::boxed::Box::new(_tmp2), fields: std::boxed::Box::new(_tmp3)})
 }
 
 fn _parse_compound_pattern_tuple(value: &preserves::value::IOValue) -> std::result::Result<CompoundPattern, ()> {
-    let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-    if _tmp1.label() != &*LIT10 { return Err(()); }
-    let _tmp2 = ();
-    if _tmp1.fields().len() - 0 < 1 { return Err(()); }
-    let _tmp6 = (&_tmp1.fields()[0]).value().to_sequence().map_err(|_| ())?;
-    let mut _tmp5 = std::vec::Vec::new();
-    for _tmp7 in &_tmp6[0..] {let _tmp8 = NamedPattern::try_from(_tmp7)?; _tmp5.push(_tmp8);}
-    Ok(CompoundPattern::Tuple {patterns: _tmp5})
+    let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+    if _tmp0.label() != &*LIT10 { return Err(()); }
+    let _tmp1 = ();
+    if _tmp0.fields().len() - 0 < 1 { return Err(()); }
+    let _tmp3 = (&_tmp0.fields()[0]).value().to_sequence().map_err(|_| ())?;
+    let mut _tmp2 = std::vec::Vec::new();
+    for _tmp4 in &_tmp3[0..] {let _tmp5 = NamedPattern::try_from(_tmp4)?; _tmp2.push(_tmp5);}
+    Ok(CompoundPattern::Tuple {patterns: _tmp2})
 }
 
 fn _parse_compound_pattern_tuple_prefix(value: &preserves::value::IOValue) -> std::result::Result<CompoundPattern, ()> {
-    let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-    if _tmp1.label() != &*LIT11 { return Err(()); }
-    let _tmp2 = ();
-    if _tmp1.fields().len() - 0 < 2 { return Err(()); }
-    let _tmp6 = (&_tmp1.fields()[0]).value().to_sequence().map_err(|_| ())?;
-    let mut _tmp5 = std::vec::Vec::new();
-    for _tmp7 in &_tmp6[0..] {let _tmp8 = NamedPattern::try_from(_tmp7)?; _tmp5.push(_tmp8);}
-    let _tmp10 = NamedSimplePattern::try_from((&_tmp1.fields()[1]))?;
-    Ok(CompoundPattern::TuplePrefix {fixed: _tmp5, variable: std::boxed::Box::new(_tmp10)})
+    let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+    if _tmp0.label() != &*LIT11 { return Err(()); }
+    let _tmp1 = ();
+    if _tmp0.fields().len() - 0 < 2 { return Err(()); }
+    let _tmp3 = (&_tmp0.fields()[0]).value().to_sequence().map_err(|_| ())?;
+    let mut _tmp2 = std::vec::Vec::new();
+    for _tmp4 in &_tmp3[0..] {let _tmp5 = NamedPattern::try_from(_tmp4)?; _tmp2.push(_tmp5);}
+    let _tmp6 = NamedSimplePattern::try_from((&_tmp0.fields()[1]))?;
+    Ok(CompoundPattern::TuplePrefix {fixed: _tmp2, variable: std::boxed::Box::new(_tmp6)})
 }
 
 fn _parse_compound_pattern_dict(value: &preserves::value::IOValue) -> std::result::Result<CompoundPattern, ()> {
-    let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-    if _tmp1.label() != &*LIT12 { return Err(()); }
-    let _tmp2 = ();
-    if _tmp1.fields().len() - 0 < 1 { return Err(()); }
-    let _tmp5 = DictionaryEntries::try_from((&_tmp1.fields()[0]))?;
-    Ok(CompoundPattern::Dict {entries: std::boxed::Box::new(_tmp5)})
+    let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+    if _tmp0.label() != &*LIT12 { return Err(()); }
+    let _tmp1 = ();
+    if _tmp0.fields().len() - 0 < 1 { return Err(()); }
+    let _tmp2 = DictionaryEntries::try_from((&_tmp0.fields()[0]))?;
+    Ok(CompoundPattern::Dict {entries: std::boxed::Box::new(_tmp2)})
 }
 
 impl std::convert::TryFrom<&preserves::value::IOValue> for CompoundPattern {
@@ -241,38 +241,38 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for CompoundPattern {
 }
 
 fn _parse_definition_or(value: &preserves::value::IOValue) -> std::result::Result<Definition, ()> {
-    let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-    if _tmp1.label() != &*LIT13 { return Err(()); }
-    let _tmp2 = ();
-    if _tmp1.fields().len() - 0 < 1 { return Err(()); }
-    let _tmp5 = (&_tmp1.fields()[0]).value().to_sequence().map_err(|_| ())?;
-    if _tmp5.len() - 0 < 2 { return Err(()); }
-    let _tmp7 = NamedAlternative::try_from((&_tmp5[0]))?;
-    let _tmp9 = NamedAlternative::try_from((&_tmp5[1]))?;
-    let mut _tmp11 = std::vec::Vec::new();
-    for _tmp12 in &_tmp5[2..] {let _tmp13 = NamedAlternative::try_from(_tmp12)?; _tmp11.push(_tmp13);}
+    let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+    if _tmp0.label() != &*LIT13 { return Err(()); }
+    let _tmp1 = ();
+    if _tmp0.fields().len() - 0 < 1 { return Err(()); }
+    let _tmp2 = (&_tmp0.fields()[0]).value().to_sequence().map_err(|_| ())?;
+    if _tmp2.len() - 0 < 2 { return Err(()); }
+    let _tmp3 = NamedAlternative::try_from((&_tmp2[0]))?;
+    let _tmp4 = NamedAlternative::try_from((&_tmp2[1]))?;
+    let mut _tmp5 = std::vec::Vec::new();
+    for _tmp6 in &_tmp2[2..] {let _tmp7 = NamedAlternative::try_from(_tmp6)?; _tmp5.push(_tmp7);}
     Ok(Definition::Or {
-        pattern_0: std::boxed::Box::new(_tmp7),
-        pattern_1: std::boxed::Box::new(_tmp9),
-        pattern_n: _tmp11
+        pattern_0: std::boxed::Box::new(_tmp3),
+        pattern_1: std::boxed::Box::new(_tmp4),
+        pattern_n: _tmp5
     })
 }
 
 fn _parse_definition_and(value: &preserves::value::IOValue) -> std::result::Result<Definition, ()> {
-    let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-    if _tmp1.label() != &*LIT14 { return Err(()); }
-    let _tmp2 = ();
-    if _tmp1.fields().len() - 0 < 1 { return Err(()); }
-    let _tmp5 = (&_tmp1.fields()[0]).value().to_sequence().map_err(|_| ())?;
-    if _tmp5.len() - 0 < 2 { return Err(()); }
-    let _tmp7 = NamedPattern::try_from((&_tmp5[0]))?;
-    let _tmp9 = NamedPattern::try_from((&_tmp5[1]))?;
-    let mut _tmp11 = std::vec::Vec::new();
-    for _tmp12 in &_tmp5[2..] {let _tmp13 = NamedPattern::try_from(_tmp12)?; _tmp11.push(_tmp13);}
+    let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+    if _tmp0.label() != &*LIT14 { return Err(()); }
+    let _tmp1 = ();
+    if _tmp0.fields().len() - 0 < 1 { return Err(()); }
+    let _tmp2 = (&_tmp0.fields()[0]).value().to_sequence().map_err(|_| ())?;
+    if _tmp2.len() - 0 < 2 { return Err(()); }
+    let _tmp3 = NamedPattern::try_from((&_tmp2[0]))?;
+    let _tmp4 = NamedPattern::try_from((&_tmp2[1]))?;
+    let mut _tmp5 = std::vec::Vec::new();
+    for _tmp6 in &_tmp2[2..] {let _tmp7 = NamedPattern::try_from(_tmp6)?; _tmp5.push(_tmp7);}
     Ok(Definition::And {
-        pattern_0: std::boxed::Box::new(_tmp7),
-        pattern_1: std::boxed::Box::new(_tmp9),
-        pattern_n: _tmp11
+        pattern_0: std::boxed::Box::new(_tmp3),
+        pattern_1: std::boxed::Box::new(_tmp4),
+        pattern_n: _tmp5
     })
 }
 
@@ -366,11 +366,11 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for Modules {
 impl std::convert::TryFrom<&preserves::value::IOValue> for NamedAlternative {
     type Error = ();
     fn try_from(value: &preserves::value::IOValue) -> std::result::Result<Self, Self::Error> {
-        let _tmp1 = value.value().to_sequence().map_err(|_| ())?;
-        if _tmp1.len() - 0 < 2 { return Err(()); }
-        let _tmp3 = (&_tmp1[0]).value().to_string().map_err(|_| ())?;
-        let _tmp5 = Pattern::try_from((&_tmp1[1]))?;
-        Ok(NamedAlternative {variant_label: _tmp3.clone(), pattern: _tmp5})
+        let _tmp0 = value.value().to_sequence().map_err(|_| ())?;
+        if _tmp0.len() - 0 < 2 { return Err(()); }
+        let _tmp1 = (&_tmp0[0]).value().to_string().map_err(|_| ())?;
+        let _tmp2 = Pattern::try_from((&_tmp0[1]))?;
+        Ok(NamedAlternative {variant_label: _tmp1.clone(), pattern: _tmp2})
     }
 }
 
@@ -434,89 +434,89 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for Pattern {
 impl std::convert::TryFrom<&preserves::value::IOValue> for Ref {
     type Error = ();
     fn try_from(value: &preserves::value::IOValue) -> std::result::Result<Self, Self::Error> {
-        let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-        if _tmp1.label() != &*LIT16 { return Err(()); }
-        let _tmp2 = ();
-        if _tmp1.fields().len() - 0 < 2 { return Err(()); }
-        let _tmp5 = ModulePath::try_from((&_tmp1.fields()[0]))?;
-        let _tmp7 = (&_tmp1.fields()[1]).value().to_symbol().map_err(|_| ())?;
-        Ok(Ref {module: _tmp5, name: _tmp7.clone()})
+        let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+        if _tmp0.label() != &*LIT16 { return Err(()); }
+        let _tmp1 = ();
+        if _tmp0.fields().len() - 0 < 2 { return Err(()); }
+        let _tmp2 = ModulePath::try_from((&_tmp0.fields()[0]))?;
+        let _tmp3 = (&_tmp0.fields()[1]).value().to_symbol().map_err(|_| ())?;
+        Ok(Ref {module: _tmp2, name: _tmp3.clone()})
     }
 }
 
 impl std::convert::TryFrom<&preserves::value::IOValue> for Schema {
     type Error = ();
     fn try_from(value: &preserves::value::IOValue) -> std::result::Result<Self, Self::Error> {
-        let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-        if _tmp1.label() != &*LIT17 { return Err(()); }
-        let _tmp2 = ();
-        if _tmp1.fields().len() - 0 < 1 { return Err(()); }
-        let _tmp5 = (&_tmp1.fields()[0]).value().to_dictionary().map_err(|_| ())?;
-        let _tmp6 = _tmp5.get(&*LIT18).ok_or(())?;
-        let _tmp8 = Definitions::try_from(_tmp6)?;
-        let _tmp9 = _tmp5.get(&*LIT19).ok_or(())?;
-        let _tmp11 = EmbeddedTypeName::try_from(_tmp9)?;
-        let _tmp12 = _tmp5.get(&*LIT20).ok_or(())?;
-        let _tmp14 = Version::try_from(_tmp12)?;
-        Ok(Schema {definitions: _tmp8, embedded_type: _tmp11, version: _tmp14})
+        let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+        if _tmp0.label() != &*LIT17 { return Err(()); }
+        let _tmp1 = ();
+        if _tmp0.fields().len() - 0 < 1 { return Err(()); }
+        let _tmp2 = (&_tmp0.fields()[0]).value().to_dictionary().map_err(|_| ())?;
+        let _tmp3 = _tmp2.get(&*LIT18).ok_or(())?;
+        let _tmp4 = Definitions::try_from(_tmp3)?;
+        let _tmp5 = _tmp2.get(&*LIT19).ok_or(())?;
+        let _tmp6 = EmbeddedTypeName::try_from(_tmp5)?;
+        let _tmp7 = _tmp2.get(&*LIT20).ok_or(())?;
+        let _tmp8 = Version::try_from(_tmp7)?;
+        Ok(Schema {definitions: _tmp4, embedded_type: _tmp6, version: _tmp8})
     }
 }
 
 fn _parse_simple_pattern_any(value: &preserves::value::IOValue) -> std::result::Result<SimplePattern, ()> {if value != &*LIT21 { return Err(()); } let _tmp0 = (); Ok(SimplePattern::Any)}
 
 fn _parse_simple_pattern_atom(value: &preserves::value::IOValue) -> std::result::Result<SimplePattern, ()> {
-    let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-    if _tmp1.label() != &*LIT22 { return Err(()); }
-    let _tmp2 = ();
-    if _tmp1.fields().len() - 0 < 1 { return Err(()); }
-    let _tmp5 = AtomKind::try_from((&_tmp1.fields()[0]))?;
-    Ok(SimplePattern::Atom {atom_kind: std::boxed::Box::new(_tmp5)})
+    let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+    if _tmp0.label() != &*LIT22 { return Err(()); }
+    let _tmp1 = ();
+    if _tmp0.fields().len() - 0 < 1 { return Err(()); }
+    let _tmp2 = AtomKind::try_from((&_tmp0.fields()[0]))?;
+    Ok(SimplePattern::Atom {atom_kind: std::boxed::Box::new(_tmp2)})
 }
 
 fn _parse_simple_pattern_embedded(value: &preserves::value::IOValue) -> std::result::Result<SimplePattern, ()> {
-    let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-    if _tmp1.label() != &*LIT23 { return Err(()); }
-    let _tmp2 = ();
-    if _tmp1.fields().len() - 0 < 1 { return Err(()); }
-    let _tmp5 = SimplePattern::try_from((&_tmp1.fields()[0]))?;
-    Ok(SimplePattern::Embedded {interface: std::boxed::Box::new(_tmp5)})
+    let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+    if _tmp0.label() != &*LIT23 { return Err(()); }
+    let _tmp1 = ();
+    if _tmp0.fields().len() - 0 < 1 { return Err(()); }
+    let _tmp2 = SimplePattern::try_from((&_tmp0.fields()[0]))?;
+    Ok(SimplePattern::Embedded {interface: std::boxed::Box::new(_tmp2)})
 }
 
 fn _parse_simple_pattern_lit(value: &preserves::value::IOValue) -> std::result::Result<SimplePattern, ()> {
-    let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-    if _tmp1.label() != &*LIT24 { return Err(()); }
-    let _tmp2 = ();
-    if _tmp1.fields().len() - 0 < 1 { return Err(()); }
-    let _tmp5 = (&_tmp1.fields()[0]);
-    Ok(SimplePattern::Lit {value: _tmp5.clone()})
+    let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+    if _tmp0.label() != &*LIT24 { return Err(()); }
+    let _tmp1 = ();
+    if _tmp0.fields().len() - 0 < 1 { return Err(()); }
+    let _tmp2 = (&_tmp0.fields()[0]);
+    Ok(SimplePattern::Lit {value: _tmp2.clone()})
 }
 
 fn _parse_simple_pattern_seqof(value: &preserves::value::IOValue) -> std::result::Result<SimplePattern, ()> {
-    let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-    if _tmp1.label() != &*LIT25 { return Err(()); }
-    let _tmp2 = ();
-    if _tmp1.fields().len() - 0 < 1 { return Err(()); }
-    let _tmp5 = SimplePattern::try_from((&_tmp1.fields()[0]))?;
-    Ok(SimplePattern::Seqof {pattern: std::boxed::Box::new(_tmp5)})
+    let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+    if _tmp0.label() != &*LIT25 { return Err(()); }
+    let _tmp1 = ();
+    if _tmp0.fields().len() - 0 < 1 { return Err(()); }
+    let _tmp2 = SimplePattern::try_from((&_tmp0.fields()[0]))?;
+    Ok(SimplePattern::Seqof {pattern: std::boxed::Box::new(_tmp2)})
 }
 
 fn _parse_simple_pattern_setof(value: &preserves::value::IOValue) -> std::result::Result<SimplePattern, ()> {
-    let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-    if _tmp1.label() != &*LIT26 { return Err(()); }
-    let _tmp2 = ();
-    if _tmp1.fields().len() - 0 < 1 { return Err(()); }
-    let _tmp5 = SimplePattern::try_from((&_tmp1.fields()[0]))?;
-    Ok(SimplePattern::Setof {pattern: std::boxed::Box::new(_tmp5)})
+    let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+    if _tmp0.label() != &*LIT26 { return Err(()); }
+    let _tmp1 = ();
+    if _tmp0.fields().len() - 0 < 1 { return Err(()); }
+    let _tmp2 = SimplePattern::try_from((&_tmp0.fields()[0]))?;
+    Ok(SimplePattern::Setof {pattern: std::boxed::Box::new(_tmp2)})
 }
 
 fn _parse_simple_pattern_dictof(value: &preserves::value::IOValue) -> std::result::Result<SimplePattern, ()> {
-    let _tmp1 = value.value().to_record(None).map_err(|_| ())?;
-    if _tmp1.label() != &*LIT27 { return Err(()); }
-    let _tmp2 = ();
-    if _tmp1.fields().len() - 0 < 2 { return Err(()); }
-    let _tmp5 = SimplePattern::try_from((&_tmp1.fields()[0]))?;
-    let _tmp7 = SimplePattern::try_from((&_tmp1.fields()[1]))?;
-    Ok(SimplePattern::Dictof {key: std::boxed::Box::new(_tmp5), value: std::boxed::Box::new(_tmp7)})
+    let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
+    if _tmp0.label() != &*LIT27 { return Err(()); }
+    let _tmp1 = ();
+    if _tmp0.fields().len() - 0 < 2 { return Err(()); }
+    let _tmp2 = SimplePattern::try_from((&_tmp0.fields()[0]))?;
+    let _tmp3 = SimplePattern::try_from((&_tmp0.fields()[1]))?;
+    Ok(SimplePattern::Dictof {key: std::boxed::Box::new(_tmp2), value: std::boxed::Box::new(_tmp3)})
 }
 
 fn _parse_simple_pattern_ref(value: &preserves::value::IOValue) -> std::result::Result<SimplePattern, ()> {

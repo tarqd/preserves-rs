@@ -1,10 +1,8 @@
 use crate::*;
 use crate::syntax::block::Emittable;
 use crate::syntax::block::constructors::*;
+use crate::metaschema::*;
 use super::names;
-
-use preserves::value::{IOValue, NestedValue};
-use preserves::error::Error;
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
 pub enum TDefinition {
@@ -31,104 +29,113 @@ pub enum TField {
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
 pub struct TRecord(pub Vec<(String, TField)>);
 
-pub fn definition_type(d: &IOValue) -> Result<TDefinition, Error> {
-    if let Some(fs) = d.value().as_simple_record("or", Some(1)) {
-        let mut entries = Vec::new();
-        for e in fs[0].value().to_sequence()?.iter() {
-            let e = e.value().to_sequence()?;
-            entries.push((e[0].value().to_string()?.to_owned(), simple_type(&e[1])?));
-        }
-        Ok(TDefinition::Union(entries))
-    } else if let Some(fs) = d.value().as_simple_record("and", Some(1)) {
-        Ok(TDefinition::Simple(record_type(fs[0].value().to_sequence()?)?))
-    } else {
-        Ok(TDefinition::Simple(simple_type(d)?))
+pub fn definition_type(d: &Definition) -> TDefinition {
+    match d {
+        Definition::Or { pattern_0, pattern_1, pattern_n } => {
+            let mut entries = Vec::new();
+            entries.push((pattern_0.variant_label.to_owned(), pattern_type(&pattern_0.pattern)));
+            entries.push((pattern_1.variant_label.to_owned(), pattern_type(&pattern_1.pattern)));
+            for e in pattern_n {
+                entries.push((e.variant_label.to_owned(), pattern_type(&e.pattern)));
+            }
+            TDefinition::Union(entries)
+        },
+        Definition::And { pattern_0, pattern_1, pattern_n } => {
+            let mut arms: Vec<&NamedPattern> = pattern_n.iter().collect();
+            arms.insert(0, &**pattern_1);
+            arms.insert(0, &**pattern_0);
+            TDefinition::Simple(record_type(&arms))
+        },
+        Definition::Pattern(p) => TDefinition::Simple(pattern_type(p)),
     }
 }
 
-pub fn simple_type(p: &IOValue) -> Result<TSimple, Error> {
-    if let Some(t) = field_type(p)? {
-        Ok(TSimple::Field(t))
-    } else {
-        record_type(&vec![p.clone()])
+pub fn pattern_type(p: &Pattern) -> TSimple {
+    match p {
+        Pattern::SimplePattern(p) =>
+            TSimple::Field(field_type(p)),
+        Pattern::CompoundPattern(_) =>
+            record_type(&vec![&NamedPattern::Anonymous(Box::new(p.clone()))]),
     }
 }
 
-pub fn record_type(ps: &Vec<IOValue>) -> Result<TSimple, Error> {
-    let fs = gather_fields(ps, Vec::new())?;
+pub fn record_type(ps: &Vec<&NamedPattern>) -> TSimple {
+    let fs = gather_fields(ps, Vec::new());
     if fs.is_empty() {
-        Ok(TSimple::Field(TField::Unit))
+        TSimple::Field(TField::Unit)
     } else {
-        Ok(TSimple::Record(TRecord(fs)))
+        TSimple::Record(TRecord(fs))
     }
 }
 
-pub fn gather_fields(ps: &Vec<IOValue>, mut fs: Vec<(String, TField)>) ->
-    Result<Vec<(String, TField)>, Error>
+pub fn gather_fields(ps: &Vec<&NamedPattern>, mut fs: Vec<(String, TField)>) -> Vec<(String, TField)>
 {
     for p in ps.iter() {
-        fs = gather_field(p, fs)?;
+        fs = gather_field(p, fs);
     }
-    Ok(fs)
+    fs
 }
 
-pub fn gather_field(p: &IOValue, mut fs: Vec<(String, TField)>) ->
-    Result<Vec<(String, TField)>, Error>
-{
-    if let Some(n) = p.value().as_simple_record("named", Some(2)) {
-        let name = n[0].value().to_symbol()?;
-        fs.push((name.to_owned(), field_type(&n[1])?.unwrap()));
-        Ok(fs)
-    } else if let Some(label_and_fields) = p.value().as_simple_record("rec", Some(2)) {
-        Ok(gather_field(&label_and_fields[1], gather_field(&label_and_fields[0], fs)?)?)
-    } else if let Some(tfs) = p.value().as_simple_record("tuple", Some(1)) {
-        Ok(gather_fields(tfs[0].value().to_sequence()?, fs)?)
-    } else if let Some(tfs) = p.value().as_simple_record("tuplePrefix", Some(2)) {
-        Ok(gather_field(&tfs[1], gather_fields(tfs[0].value().to_sequence()?, fs)?)?)
-    } else if let Some(dfs) = p.value().as_simple_record("dict", Some(1)) {
-        let es = dfs[0].value().to_dictionary()?;
-        for (_k, p) in es.iter() {
-            fs = gather_field(p, fs)?;
+pub fn gather_field(p: &NamedPattern, mut fs: Vec<(String, TField)>) -> Vec<(String, TField)> {
+    match p {
+        NamedPattern::Named(b) => {
+            let Binding { name, pattern } = &**b;
+            fs.push((name.to_owned(), field_type(pattern)));
+            fs
+        },
+        NamedPattern::Anonymous(p) => match &**p {
+            Pattern::SimplePattern(_) =>
+                fs,
+            Pattern::CompoundPattern(c) => match &**c {
+                CompoundPattern::Rec { label, fields } =>
+                    gather_field(&*fields, gather_field(&*label, fs)),
+                CompoundPattern::Tuple { patterns } =>
+                    gather_fields(&patterns.iter().collect(), fs),
+                CompoundPattern::TuplePrefix { fixed, variable } =>
+                    gather_field(&promote(&**variable), gather_fields(&fixed.iter().collect(), fs)),
+                CompoundPattern::Dict { entries } => {
+                    for (_k, p) in &entries.0 {
+                        fs = gather_field(&promote(&p), fs);
+                    }
+                    fs
+                }
+            }
         }
-        Ok(fs)
-    } else {
-        Ok(fs)
     }
 }
 
-pub fn field_type(p: &IOValue) -> Result<Option<TField>, Error> {
-    if p.value().as_symbol() == Some(&"any".to_owned()) {
-        Ok(Some(TField::Base("preserves::value::IOValue".to_owned())))
-    } else if let Some(fs) = p.value().as_simple_record("atom", Some(1)) {
-        match fs[0].value().as_symbol().unwrap().as_str() {
-            "Boolean" => Ok(Some(TField::Base("bool".to_owned()))),
-            "Float" => Ok(Some(TField::Base("f32".to_owned()))),
-            "Double" => Ok(Some(TField::Base("f64".to_owned()))),
-            "SignedInteger" => Ok(Some(TField::Base("preserves::value::signed_integer::SignedInteger".to_owned()))),
-            "String" => Ok(Some(TField::Base("std::string::String".to_owned()))),
-            "ByteString" => Ok(Some(TField::Base("std::vec::Vec<u8>".to_owned()))),
-            "Symbol" => Ok(Some(TField::Base("std::string::String".to_owned()))),
-            _ => Err(Error::Message("Unexpected AtomKind".to_owned())),
+pub fn promote(p: &NamedSimplePattern) -> NamedPattern {
+    match p {
+        NamedSimplePattern::Anonymous(p) => NamedPattern::Anonymous(Box::new(Pattern::SimplePattern(p.clone()))),
+        NamedSimplePattern::Named(n) => NamedPattern::Named(n.clone()),
+    }
+}
+
+pub fn field_type(p: &SimplePattern) -> TField {
+    match p {
+        SimplePattern::Any => TField::Base("preserves::value::IOValue".to_owned()),
+        SimplePattern::Atom { atom_kind: k } =>
+            match **k {
+                AtomKind::Boolean => TField::Base("bool".to_owned()),
+                AtomKind::Float => TField::Base("f32".to_owned()),
+                AtomKind::Double => TField::Base("f64".to_owned()),
+                AtomKind::SignedInteger => TField::Base("preserves::value::signed_integer::SignedInteger".to_owned()),
+                AtomKind::String => TField::Base("std::string::String".to_owned()),
+                AtomKind::ByteString => TField::Base("std::vec::Vec<u8>".to_owned()),
+                AtomKind::Symbol => TField::Base("std::string::String".to_owned()),
+            },
+        SimplePattern::Embedded { .. } => TField::Base("_ptr".to_owned()),
+        SimplePattern::Lit { .. } => TField::Unit,
+        SimplePattern::Seqof { pattern: t } => TField::Array(Box::new(field_type(t))),
+        SimplePattern::Setof { pattern: t } => TField::Set(Box::new(field_type(t))),
+        SimplePattern::Dictof { key: k, value: v } =>
+            TField::Map(Box::new(field_type(k)), Box::new(field_type(v))),
+        SimplePattern::Ref(r) => {
+            let Ref { module: ModulePath(mp), name: n } = &**r;
+            let mut pieces = mp.clone();
+            pieces.push(n.to_owned());
+            TField::Ref(pieces)
         }
-    } else if let Some(_) = p.value().as_simple_record("embedded", Some(1)) {
-        Ok(Some(TField::Base("_ptr".to_owned())))
-    } else if let Some(_) = p.value().as_simple_record("lit", Some(1)) {
-        Ok(Some(TField::Unit))
-    } else if let Some(fs) = p.value().as_simple_record("seqof", Some(1)) {
-        Ok(Some(TField::Array(Box::new(field_type(&fs[0])?.unwrap()))))
-    } else if let Some(fs) = p.value().as_simple_record("setof", Some(1)) {
-        Ok(Some(TField::Set(Box::new(field_type(&fs[0])?.unwrap()))))
-    } else if let Some(fs) = p.value().as_simple_record("dictof", Some(2)) {
-        Ok(Some(TField::Map(Box::new(field_type(&fs[0])?.unwrap()),
-                            Box::new(field_type(&fs[1])?.unwrap()))))
-    } else if let Some(fs) = p.value().as_simple_record("ref", Some(2)) {
-        let mut pieces = fs[0].value().to_sequence()?.iter()
-            .map(|v| v.value().to_symbol().map(String::to_owned))
-            .collect::<Result<Vec<String>,_>>()?;
-        pieces.push(fs[1].value().to_symbol()?.to_owned());
-        Ok(Some(TField::Ref(pieces)))
-    } else {
-        Ok(None)
     }
 }
 
