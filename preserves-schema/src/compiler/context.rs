@@ -19,6 +19,7 @@ pub struct FunctionContext<'a> {
 
 pub struct Capture {
     pub field_name: String,
+    pub ty: types::TField,
     pub source_expr: String,
 }
 
@@ -56,10 +57,11 @@ impl<'a> FunctionContext<'a> {
         }
     }
 
-    pub fn capture(&mut self, field_name: &str, source_expr: &str) {
+    pub fn capture(&mut self, field_name: String, ty: types::TField, source_expr: String) {
         self.captures.push(Capture {
-            field_name: field_name.to_owned(),
-            source_expr: source_expr.to_owned(),
+            field_name: field_name,
+            ty: ty,
+            source_expr: source_expr,
         })
     }
 

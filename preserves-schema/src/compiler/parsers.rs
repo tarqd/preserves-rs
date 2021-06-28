@@ -23,7 +23,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &IOValue) {
                             let mut body = Vec::new();
                             let dest = pattern_parser(&mut ctxt, pat, "value", None, &mut body);
                             let dest = dest.as_ref().map(String::as_str);
-                            construct(&ctxt, ctorname, &TDefinition::Simple(simple_type(pat).unwrap()), dest, &mut body);
+                            construct(&ctxt, ctorname, false, &TDefinition::Simple(simple_type(pat).unwrap()), dest, &mut body);
                             item(seq!["fn ", fname.clone(), "(value: &preserves::value::IOValue) -> ",
                                       "std::result::Result<", names::render_constructor(n), ", ()> ",
                                       block(body)])
@@ -35,11 +35,11 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &IOValue) {
                 for e in fs[0].value().to_sequence().unwrap() {
                     pattern_parser(&mut ctxt, e, "value", None, &mut body);
                 }
-                construct(&ctxt, item(names::render_constructor(n)), &definition_type(d).unwrap(), None, &mut body);
+                construct(&ctxt, item(names::render_constructor(n)), true, &definition_type(d).unwrap(), None, &mut body);
             } else {
                 let dest = pattern_parser(&mut ctxt, d, "value", None, &mut body);
                 let dest = dest.as_ref().map(String::as_str);
-                construct(&ctxt, item(names::render_constructor(n)), &definition_type(d).unwrap(), dest, &mut body);
+                construct(&ctxt, item(names::render_constructor(n)), true, &definition_type(d).unwrap(), dest, &mut body);
             }
 
             item(seq!["impl std::convert::TryFrom", anglebrackets!["&preserves::value::IOValue"], " for ",
@@ -54,6 +54,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &IOValue) {
 fn construct(
     ctxt: &FunctionContext,
     ctorname: Item,
+    is_struct: bool,
     ty: &TDefinition,
     dest: Option<&str>,
     body: &mut Vec<Item>,
@@ -62,33 +63,27 @@ fn construct(
         TDefinition::Simple(TSimple::Field(TField::Unit)) =>
             body.push(item(seq!["Ok(", ctorname, ")"])),
         TDefinition::Simple(TSimple::Field(fieldty)) =>
-            body.push(item(seq!["Ok(", ctorname, parens![store_wrap(fieldty, dest.unwrap())], ")"])),
+            body.push(item(seq!["Ok(", ctorname, parens![store_wrap(is_struct, fieldty, dest.unwrap())], ")"])),
         _ =>
             body.push(item(seq!["Ok(", ctorname, " ", braces(
                 ctxt.captures.iter().map(
-                    |c| item(seq![c.field_name.clone(), ": ", c.source_expr.clone()])).collect()),
+                    |c| item(seq![c.field_name.clone(), ": ", store_wrap(is_struct, &c.ty, &c.source_expr)])).collect()),
                                 ")"])),
     }
 }
 
-fn store_wrap(ty: &TField, expr: &str) -> String {
+fn store_wrap(is_struct: bool, ty: &TField, expr: &str) -> String {
     match ty {
         TField::Unit
             | TField::Array(_)
             | TField::Set(_)
             | TField::Map(_, _) => expr.to_owned(),
-        TField::Ref(_) => format!("std::boxed::Box::new({})", expr),
-        TField::Base(_) => format!("{}.clone()", expr),
-    }
-}
-
-fn item_store_wrap(ty: &TField, expr: &str) -> String {
-    match ty {
-        TField::Unit
-            | TField::Array(_)
-            | TField::Set(_)
-            | TField::Map(_, _)
-            | TField::Ref(_) => expr.to_owned(),
+        TField::Ref(_) =>
+            if is_struct {
+                expr.to_owned()
+            } else {
+                format!("std::boxed::Box::new({})", expr)
+            },
         TField::Base(_) => format!("{}.clone()", expr),
     }
 }
@@ -139,7 +134,7 @@ fn simple_pattern_parser(
         let item_dest = simple_pattern_parser(ctxt, &fs[0], &tmp, None, &mut inner);
         inner.push(item(seq![
             dest.to_owned(), ".push(",
-            item_store_wrap(&field_type(&fs[0]).unwrap().unwrap(), &item_dest.unwrap()), ");"]));
+            store_wrap(true, &field_type(&fs[0]).unwrap().unwrap(), &item_dest.unwrap()), ");"]));
         push_let_mut(body, &dest, item("std::vec::Vec::new()"));
         body.push(item(seq!["for ", tmp.to_owned(),
                             " in &", src.to_owned(), brackets![seq![n.to_string() , ".."]],
@@ -151,7 +146,7 @@ fn simple_pattern_parser(
         let item_dest = simple_pattern_parser(ctxt, &fs[0], &tmp, None, &mut inner);
         inner.push(item(seq![
             dest.to_owned(), ".insert(",
-            item_store_wrap(&field_type(&fs[0]).unwrap().unwrap(), &item_dest.unwrap()), ");"]));
+            store_wrap(true, &field_type(&fs[0]).unwrap().unwrap(), &item_dest.unwrap()), ");"]));
         push_let_mut(body, &dest, item("preserves::value::Set::new()"));
         body.push(item(seq!["for ", tmp.to_owned(),
                             " in ", src.to_owned(), ".value().to_set().map_err(|_| ())?",
@@ -165,8 +160,8 @@ fn simple_pattern_parser(
         let value_dest = simple_pattern_parser(ctxt, &fs[1], &tmp_value, None, &mut inner);
         inner.push(item(seq![
             dest.to_owned(), ".insert(",
-            item_store_wrap(&field_type(&fs[0]).unwrap().unwrap(), &key_dest.unwrap()), ", ",
-            item_store_wrap(&field_type(&fs[1]).unwrap().unwrap(), &value_dest.unwrap()), ");"]));
+            store_wrap(true, &field_type(&fs[0]).unwrap().unwrap(), &key_dest.unwrap()), ", ",
+            store_wrap(true, &field_type(&fs[1]).unwrap().unwrap(), &value_dest.unwrap()), ");"]));
         push_let_mut(body, &dest, item("preserves::value::Map::new()"));
         body.push(item(seq!["for (", tmp_key.to_owned(), ", ", tmp_value.to_owned(), ")",
                             " in ", src.to_owned(), ".value().to_dictionary().map_err(|_| ())?",
@@ -234,9 +229,10 @@ fn pattern_parser(
             match r.label().value().as_symbol().unwrap().as_ref() {
                 "named" => {
                     let dest = simple_pattern_parser(ctxt, &r.fields()[1], src, sequence_base, body).unwrap();
-                    let capture_expr = store_wrap(&field_type(&r.fields()[1]).unwrap().unwrap(), &dest);
-                    ctxt.capture(&names::render_fieldname(r.fields()[0].value().as_symbol().unwrap()),
-                                 &capture_expr);
+                    let capture_ty = field_type(&r.fields()[1]).unwrap().unwrap();
+                    ctxt.capture(names::render_fieldname(r.fields()[0].value().as_symbol().unwrap()),
+                                 capture_ty,
+                                 dest.to_owned());
                     Some(dest)
                 }
                 "rec" => {

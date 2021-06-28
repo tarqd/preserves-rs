@@ -6,19 +6,19 @@ use super::names;
 use preserves::value::{IOValue, NestedValue};
 use preserves::error::Error;
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
 pub enum TDefinition {
     Union(Vec<(String, TSimple)>),
     Simple(TSimple),
 }
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
 pub enum TSimple {
     Field(TField),
     Record(TRecord),
 }
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
 pub enum TField {
     Unit,
     Array(Box<TField>),
@@ -28,7 +28,7 @@ pub enum TField {
     Base(String),
 }
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
 pub struct TRecord(pub Vec<(String, TField)>);
 
 pub fn definition_type(d: &IOValue) -> Result<TDefinition, Error> {
@@ -156,15 +156,15 @@ pub fn render_recordlike_type(is_struct: bool, n: &str, d: &TSimple) -> impl Emi
     seq![names::render_constructor(n), match d {
         TSimple::Record(TRecord(fs)) => seq![" ", braces(
             fs.iter().map(|(n, d)| item(
-                seq![ppub, names::render_fieldname(n), ": ", render_field_type(true, d)]
+                seq![ppub, names::render_fieldname(n), ": ", render_field_type(!is_struct, d)]
             )).collect())],
         TSimple::Field(TField::Unit) => semi,
-        TSimple::Field(t) => seq![parens![seq![ppub, render_field_type(true, t)]], semi],
+        TSimple::Field(t) => seq![parens![seq![ppub, render_field_type(!is_struct, t)]], semi],
     }]
 }
 
 pub fn render_definition_type(n: &str, t: &TDefinition) -> impl Emittable {
-    seq!["#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]\n",
+    seq!["#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]\n",
          match t {
              TDefinition::Union(items) =>
                  seq!["pub enum ", names::render_constructor(n), " ", braces(

@@ -36,16 +36,16 @@ lazy_static! {
     pub static ref LIT20: preserves::value::IOValue = /* version */ preserves::value::PackedReader::decode_bytes(&vec![179, 7, 118, 101, 114, 115, 105, 111, 110]).demand_next(false).unwrap();
 }
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub enum AtomKind {Boolean, Float, Double, SignedInteger, String, ByteString, Symbol}
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
-pub struct Binding {pub name: std::string::String, pub pattern: std::boxed::Box<SimplePattern>}
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
+pub struct Binding {pub name: std::string::String, pub pattern: SimplePattern}
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
-pub struct Bundle {pub modules: std::boxed::Box<Modules>}
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
+pub struct Bundle {pub modules: Modules}
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub enum CompoundPattern {
     Rec {label: std::boxed::Box<NamedPattern>, fields: std::boxed::Box<NamedPattern>},
     Tuple {patterns: std::vec::Vec<NamedPattern>},
@@ -56,7 +56,7 @@ pub enum CompoundPattern {
     Dict {entries: std::boxed::Box<DictionaryEntries>}
 }
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub enum Definition {
     Or {
         pattern_0: std::boxed::Box<NamedAlternative>,
@@ -71,47 +71,47 @@ pub enum Definition {
     Pattern(std::boxed::Box<Pattern>)
 }
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub struct Definitions(pub preserves::value::Map<std::string::String, Definition>);
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub struct DictionaryEntries(pub preserves::value::Map<preserves::value::IOValue, NamedSimplePattern>);
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub enum EmbeddedTypeName {Ref(std::boxed::Box<Ref>), False}
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub struct ModulePath(pub std::vec::Vec<std::string::String>);
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub struct Modules(pub preserves::value::Map<ModulePath, Schema>);
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
-pub struct NamedAlternative {pub variant_label: std::string::String, pub pattern: std::boxed::Box<Pattern>}
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
+pub struct NamedAlternative {pub variant_label: std::string::String, pub pattern: Pattern}
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub enum NamedPattern {Named(std::boxed::Box<Binding>), Anonymous(std::boxed::Box<Pattern>)}
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub enum NamedSimplePattern {Named(std::boxed::Box<Binding>), Anonymous(std::boxed::Box<SimplePattern>)}
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub enum Pattern {
     SimplePattern(std::boxed::Box<SimplePattern>),
     CompoundPattern(std::boxed::Box<CompoundPattern>)
 }
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
-pub struct Ref {pub module: std::boxed::Box<ModulePath>, pub name: std::string::String}
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
+pub struct Ref {pub module: ModulePath, pub name: std::string::String}
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub struct Schema {
-    pub definitions: std::boxed::Box<Definitions>,
-    pub embedded_type: std::boxed::Box<EmbeddedTypeName>,
-    pub version: std::boxed::Box<Version>
+    pub definitions: Definitions,
+    pub embedded_type: EmbeddedTypeName,
+    pub version: Version
 }
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub enum SimplePattern {
     Any,
     Atom {atom_kind: std::boxed::Box<AtomKind>},
@@ -123,7 +123,7 @@ pub enum SimplePattern {
     Ref(std::boxed::Box<Ref>)
 }
 
-#[derive(Debug, PartialOrd, Ord, PartialEq, Eq)]
+#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub struct Version;
 
 fn _parse_atom_kind_boolean(value: &preserves::value::IOValue) -> std::result::Result<AtomKind, ()> {if value != &*LIT0 { return Err(()); } let _tmp0 = (); Ok(AtomKind::Boolean)}
@@ -171,7 +171,7 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for Binding {
         if _tmp1.fields().len() - 0 < 2 { return Err(()); }
         let _tmp5 = (&_tmp1.fields()[0]).value().to_symbol().map_err(|_| ())?;
         let _tmp7 = SimplePattern::try_from((&_tmp1.fields()[1]))?;
-        Ok(Binding {name: _tmp5.clone(), pattern: std::boxed::Box::new(_tmp7)})
+        Ok(Binding {name: _tmp5.clone(), pattern: _tmp7})
     }
 }
 
@@ -183,7 +183,7 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for Bundle {
         let _tmp2 = ();
         if _tmp1.fields().len() - 0 < 1 { return Err(()); }
         let _tmp5 = Modules::try_from((&_tmp1.fields()[0]))?;
-        Ok(Bundle {modules: std::boxed::Box::new(_tmp5)})
+        Ok(Bundle {modules: _tmp5})
     }
 }
 
@@ -370,7 +370,7 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for NamedAlternative {
         if _tmp1.len() - 0 < 2 { return Err(()); }
         let _tmp3 = (&_tmp1[0]).value().to_string().map_err(|_| ())?;
         let _tmp5 = Pattern::try_from((&_tmp1[1]))?;
-        Ok(NamedAlternative {variant_label: _tmp3.clone(), pattern: std::boxed::Box::new(_tmp5)})
+        Ok(NamedAlternative {variant_label: _tmp3.clone(), pattern: _tmp5})
     }
 }
 
@@ -440,7 +440,7 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for Ref {
         if _tmp1.fields().len() - 0 < 2 { return Err(()); }
         let _tmp5 = ModulePath::try_from((&_tmp1.fields()[0]))?;
         let _tmp7 = (&_tmp1.fields()[1]).value().to_symbol().map_err(|_| ())?;
-        Ok(Ref {module: std::boxed::Box::new(_tmp5), name: _tmp7.clone()})
+        Ok(Ref {module: _tmp5, name: _tmp7.clone()})
     }
 }
 
@@ -458,11 +458,7 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for Schema {
         let _tmp11 = EmbeddedTypeName::try_from(_tmp9)?;
         let _tmp12 = _tmp5.get(&*LIT20).ok_or(())?;
         let _tmp14 = Version::try_from(_tmp12)?;
-        Ok(Schema {
-            definitions: std::boxed::Box::new(_tmp8),
-            embedded_type: std::boxed::Box::new(_tmp11),
-            version: std::boxed::Box::new(_tmp14)
-        })
+        Ok(Schema {definitions: _tmp8, embedded_type: _tmp11, version: _tmp14})
     }
 }
 
