@@ -720,6 +720,22 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         self.as_dictionary().ok_or_else(|| self.expected(ExpectedKind::Dictionary))
     }
 
+    pub fn is_embedded(&self) -> bool {
+        self.as_embedded().is_some()
+    }
+
+    pub fn as_embedded(&self) -> Option<&D> {
+        if let Value::Domain(ref d) = *self {
+            Some(d)
+        } else {
+            None
+        }
+    }
+
+    pub fn to_embedded(&self) -> Result<&D, Error> {
+        self.as_embedded().ok_or_else(|| self.expected(ExpectedKind::Embedded))
+    }
+
     pub fn copy_via<M: NestedValue<E>, E: Domain, F>(&self, f: &F) -> Value<M, E>
     where
         F: Fn(&D) -> Value<M, E>

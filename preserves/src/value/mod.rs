@@ -21,6 +21,7 @@ pub use repr::Map;
 pub use repr::NestedValue;
 pub use repr::PlainValue;
 pub use repr::RcValue;
+pub use repr::Record;
 pub use repr::Set;
 pub use repr::UnwrappedIOValue;
 pub use repr::Value;
