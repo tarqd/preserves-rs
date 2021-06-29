@@ -24,7 +24,7 @@ pub enum TField {
     Array(Box<TField>),
     Set(Box<TField>),
     Map(Box<TField>, Box<TField>),
-    Ref(Vec<String>, String),
+    Ref(Ref),
     Base(String),
 }
 
@@ -140,16 +140,13 @@ pub fn field_type(p: &SimplePattern) -> TField {
                 AtomKind::ByteString => TField::Base("std::vec::Vec<u8>".to_owned()),
                 AtomKind::Symbol => TField::Base("std::string::String".to_owned()),
             },
-        SimplePattern::Embedded { .. } => TField::Base("_ptr".to_owned()),
+        SimplePattern::Embedded { .. } => TField::Base("_Ptr".to_owned()),
         SimplePattern::Lit { .. } => TField::Unit,
         SimplePattern::Seqof { pattern: t } => TField::Array(Box::new(field_type(t))),
         SimplePattern::Setof { pattern: t } => TField::Set(Box::new(field_type(t))),
         SimplePattern::Dictof { key: k, value: v } =>
             TField::Map(Box::new(field_type(k)), Box::new(field_type(v))),
-        SimplePattern::Ref(r) => {
-            let Ref { module: ModulePath(mp), name: n } = &**r;
-            TField::Ref(mp.clone(), n.to_owned())
-        }
+        SimplePattern::Ref(r) => TField::Ref((**r).clone()),
     }
 }
 
@@ -165,11 +162,11 @@ pub fn render_field_type(
         TField::Map(k, v) => seq!["preserves::value::Map",
                                   anglebrackets![render_field_type(ctxt, false, k),
                                                  render_field_type(ctxt, false, v)]],
-        TField::Ref(mp, n) =>
+        TField::Ref(r) =>
             if box_needed {
-                seq!["std::boxed::Box", anglebrackets![ctxt.render_ref(mp.clone(), n.to_owned())]]
+                seq!["std::boxed::Box", anglebrackets![ctxt.render_ref(r)]]
             } else {
-                seq![ctxt.render_ref(mp.clone(), n.to_owned())]
+                seq![ctxt.render_ref(r)]
             },
         TField::Base(n) => seq![n.to_owned()],
     }

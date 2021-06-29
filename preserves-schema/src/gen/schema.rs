@@ -36,6 +36,8 @@ lazy_static! {
     pub static ref LIT20: preserves::value::IOValue = /* version */ preserves::value::packed::from_bytes(&vec![179, 7, 118, 101, 114, 115, 105, 111, 110]).unwrap();
 }
 
+pub type _Ptr = preserves::value::IOValue;
+
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]
 pub enum AtomKind {Boolean, Float, Double, SignedInteger, String, ByteString, Symbol}
 

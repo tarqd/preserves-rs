@@ -1,7 +1,9 @@
 use preserves::value::{Map, IOValue};
 
+use crate::*;
 use crate::syntax::block::Item;
 use crate::syntax::block::constructors::*;
+use crate::gen::schema::*;
 
 use super::CompilerConfig;
 use super::types;
@@ -49,15 +51,20 @@ impl<'m> ModuleContext<'m> {
         self.functiondefs.push(i)
     }
 
-    pub fn render_ref(&self, mp: Vec<String>, n: String) -> Item {
-        if mp.len() == 0 {
-            item(n)
-        } else {
-            let mut items = Vec::new();
-            items.push(item(self.config.fully_qualified_module_prefix.to_owned()));
-            for p in mp { items.push(item(p)); }
-            items.push(item(n));
-            item(name(items))
+    pub fn render_ref(&self, r: &Ref) -> Item {
+        match self.config.module_aliases.get(&r.module.0) {
+            None =>
+                if r.module.0.is_empty() {
+                    item(r.name.to_owned())
+                } else {
+                    let mut items = Vec::new();
+                    items.push(item(self.config.fully_qualified_module_prefix.to_owned()));
+                    for p in &r.module.0 { items.push(item(p.to_owned())); }
+                    items.push(item(r.name.to_owned()));
+                    item(name(items))
+                }
+            Some(s) =>
+                item(name![s.to_owned(), r.name.to_owned()])
         }
     }
 }

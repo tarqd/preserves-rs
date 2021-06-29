@@ -123,10 +123,13 @@ fn simple_pattern_unparser(
         SimplePattern::Any =>
             item(seq![src.as_ref().unwrap().to_owned(), ".clone()"]),
         SimplePattern::Atom { atom_kind: k } => {
-            if let AtomKind::Symbol = &**k {
-                item(seq!["preserves::value::Value::symbol(", src.as_ref().unwrap().to_owned(), ").wrap()"])
-            } else {
-                item(seq!["preserves::value::Value::from(", src.as_ref().unwrap().to_owned(), ").wrap()"])
+            match &**k {
+                AtomKind::Symbol =>
+                    item(seq!["preserves::value::Value::symbol(", src.as_ref().unwrap().to_owned(), ").wrap()"]),
+                AtomKind::ByteString =>
+                    item(seq!["preserves::value::Value::ByteString(", src.as_ref().unwrap().to_owned(), ".clone()).wrap()"]),
+                _ =>
+                    item(seq!["preserves::value::Value::from(", src.as_ref().unwrap().to_owned(), ").wrap()"])
             }
         }
         SimplePattern::Embedded { .. } =>

@@ -85,7 +85,7 @@ fn store_wrap(is_struct: bool, ty: &TField, expr: &str) -> String {
             | TField::Array(_)
             | TField::Set(_)
             | TField::Map(_, _) => expr.to_owned(),
-        TField::Ref(_, _) =>
+        TField::Ref(_) =>
             if is_struct {
                 expr.to_owned()
             } else {
@@ -173,8 +173,7 @@ fn simple_pattern_parser(
             dest
         },
         SimplePattern::Ref(r) => {
-            let Ref { module: ModulePath(module), name } = &**r;
-            let tf = name![ctxt.m.render_ref(module.clone(), name.to_owned()), "try_from"];
+            let tf = name![ctxt.m.render_ref(&**r), "try_from"];
             push_let(body,
                      item(dest.to_owned()),
                      item(seq![tf, parens![src.to_owned()], "?"]));

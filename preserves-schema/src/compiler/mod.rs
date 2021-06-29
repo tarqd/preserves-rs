@@ -5,6 +5,7 @@ pub mod parsers;
 pub mod unparsers;
 pub mod codegen;
 
+use crate::*;
 use crate::gen::schema::*;
 use crate::syntax::block::Formatter;
 use crate::syntax::block::constructors::*;
@@ -33,6 +34,7 @@ pub struct CompilerConfig {
     pub output_dir: PathBuf,
     pub fully_qualified_module_prefix: String,
     pub support_crate: String,
+    pub module_aliases: Map<ModulePath, String>,
 }
 
 impl CompilerConfig {
@@ -45,6 +47,7 @@ impl CompilerConfig {
             output_dir: output_dir,
             fully_qualified_module_prefix: fully_qualified_module_prefix,
             support_crate: "preserves_schema".to_owned(),
+            module_aliases: Map::new(),
         }
     }
 
@@ -96,7 +99,10 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
         DirBuilder::new().recursive(true).create(output_path.parent().unwrap())?;
         let mut m = context::ModuleContext::new(config);
 
-        // TODO: embedded type
+        m.define_type(item(seq!["pub type _Ptr = ", match &v.embedded_type {
+            EmbeddedTypeName::False => item("preserves::value::IOValue".to_owned()),
+            EmbeddedTypeName::Ref(r) => m.render_ref(&**r),
+        }, ";"]));
 
         for (n, d) in &v.definitions.0 {
             m.define_type(item(types::render_definition_type(&m, n, &types::definition_type(d))));
