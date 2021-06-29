@@ -162,6 +162,20 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for AtomKind {
     }
 }
 
+impl std::convert::From<&AtomKind> for preserves::value::IOValue {
+    fn from(value: &AtomKind) -> Self {
+        match value {
+            AtomKind::Boolean => (&*LIT0).clone(),
+            AtomKind::Float => (&*LIT1).clone(),
+            AtomKind::Double => (&*LIT2).clone(),
+            AtomKind::SignedInteger => (&*LIT3).clone(),
+            AtomKind::String => (&*LIT4).clone(),
+            AtomKind::ByteString => (&*LIT5).clone(),
+            AtomKind::Symbol => (&*LIT6).clone(),
+        }
+    }
+}
+
 impl std::convert::TryFrom<&preserves::value::IOValue> for Binding {
     type Error = ();
     fn try_from(value: &preserves::value::IOValue) -> std::result::Result<Self, Self::Error> {
@@ -175,6 +189,18 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for Binding {
     }
 }
 
+impl std::convert::From<&Binding> for preserves::value::IOValue {
+    fn from(value: &Binding) -> Self {
+        let Binding {name: _tmp0, pattern: _tmp1} = value;
+        {
+            let mut _tmp2 = preserves::value::Record(vec![(&*LIT7).clone()]);
+            _tmp2.fields_vec_mut().push(preserves::value::Value::symbol(_tmp0).wrap());
+            _tmp2.fields_vec_mut().push(preserves::value::IOValue::from(_tmp1));
+            _tmp2.finish().wrap()
+        }
+    }
+}
+
 impl std::convert::TryFrom<&preserves::value::IOValue> for Bundle {
     type Error = ();
     fn try_from(value: &preserves::value::IOValue) -> std::result::Result<Self, Self::Error> {
@@ -184,6 +210,17 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for Bundle {
         if _tmp0.fields().len() - 0 < 1 { return Err(()); }
         let _tmp2 = Modules::try_from((&_tmp0.fields()[0]))?;
         Ok(Bundle {modules: _tmp2})
+    }
+}
+
+impl std::convert::From<&Bundle> for preserves::value::IOValue {
+    fn from(value: &Bundle) -> Self {
+        let Bundle {modules: _tmp0} = value;
+        {
+            let mut _tmp1 = preserves::value::Record(vec![(&*LIT8).clone()]);
+            _tmp1.fields_vec_mut().push(preserves::value::IOValue::from(_tmp0));
+            _tmp1.finish().wrap()
+        }
     }
 }
 
@@ -240,6 +277,47 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for CompoundPattern {
     }
 }
 
+impl std::convert::From<&CompoundPattern> for preserves::value::IOValue {
+    fn from(value: &CompoundPattern) -> Self {
+        match value {
+            CompoundPattern::Rec {label: _tmp0, fields: _tmp1} => {
+                let mut _tmp2 = preserves::value::Record(vec![(&*LIT9).clone()]);
+                _tmp2.fields_vec_mut().push(preserves::value::IOValue::from(_tmp0.as_ref()));
+                _tmp2.fields_vec_mut().push(preserves::value::IOValue::from(_tmp1.as_ref()));
+                _tmp2.finish().wrap()
+            },
+            CompoundPattern::Tuple {patterns: _tmp0} => {
+                let mut _tmp1 = preserves::value::Record(vec![(&*LIT10).clone()]);
+                _tmp1.fields_vec_mut().push(
+                    {
+                        let mut _tmp2 = vec![];
+                        for _tmp3 in _tmp0 {_tmp2.push(preserves::value::IOValue::from(_tmp3));}
+                        preserves::value::Value::Sequence(_tmp2).wrap()
+                    }
+                );
+                _tmp1.finish().wrap()
+            },
+            CompoundPattern::TuplePrefix {fixed: _tmp0, variable: _tmp1} => {
+                let mut _tmp2 = preserves::value::Record(vec![(&*LIT11).clone()]);
+                _tmp2.fields_vec_mut().push(
+                    {
+                        let mut _tmp3 = vec![];
+                        for _tmp4 in _tmp0 {_tmp3.push(preserves::value::IOValue::from(_tmp4));}
+                        preserves::value::Value::Sequence(_tmp3).wrap()
+                    }
+                );
+                _tmp2.fields_vec_mut().push(preserves::value::IOValue::from(_tmp1.as_ref()));
+                _tmp2.finish().wrap()
+            },
+            CompoundPattern::Dict {entries: _tmp0} => {
+                let mut _tmp1 = preserves::value::Record(vec![(&*LIT12).clone()]);
+                _tmp1.fields_vec_mut().push(preserves::value::IOValue::from(_tmp0.as_ref()));
+                _tmp1.finish().wrap()
+            },
+        }
+    }
+}
+
 fn _parse_definition_or(value: &preserves::value::IOValue) -> std::result::Result<Definition, ()> {
     let _tmp0 = value.value().to_record(None).map_err(|_| ())?;
     if _tmp0.label() != &*LIT13 { return Err(()); }
@@ -291,6 +369,40 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for Definition {
     }
 }
 
+impl std::convert::From<&Definition> for preserves::value::IOValue {
+    fn from(value: &Definition) -> Self {
+        match value {
+            Definition::Or {pattern_0: _tmp0, pattern_1: _tmp1, pattern_n: _tmp2} => {
+                let mut _tmp3 = preserves::value::Record(vec![(&*LIT13).clone()]);
+                _tmp3.fields_vec_mut().push(
+                    {
+                        let mut _tmp4 = vec![];
+                        _tmp4.push(preserves::value::IOValue::from(_tmp0.as_ref()));
+                        _tmp4.push(preserves::value::IOValue::from(_tmp1.as_ref()));
+                        for _tmp5 in _tmp2 {_tmp4.push(preserves::value::IOValue::from(_tmp5));}
+                        preserves::value::Value::Sequence(_tmp4).wrap()
+                    }
+                );
+                _tmp3.finish().wrap()
+            },
+            Definition::And {pattern_0: _tmp0, pattern_1: _tmp1, pattern_n: _tmp2} => {
+                let mut _tmp3 = preserves::value::Record(vec![(&*LIT14).clone()]);
+                _tmp3.fields_vec_mut().push(
+                    {
+                        let mut _tmp4 = vec![];
+                        _tmp4.push(preserves::value::IOValue::from(_tmp0.as_ref()));
+                        _tmp4.push(preserves::value::IOValue::from(_tmp1.as_ref()));
+                        for _tmp5 in _tmp2 {_tmp4.push(preserves::value::IOValue::from(_tmp5));}
+                        preserves::value::Value::Sequence(_tmp4).wrap()
+                    }
+                );
+                _tmp3.finish().wrap()
+            },
+            Definition::Pattern(_tmp0) => preserves::value::IOValue::from(_tmp0.as_ref()),
+        }
+    }
+}
+
 impl std::convert::TryFrom<&preserves::value::IOValue> for Definitions {
     type Error = ();
     fn try_from(value: &preserves::value::IOValue) -> std::result::Result<Self, Self::Error> {
@@ -304,6 +416,16 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for Definitions {
     }
 }
 
+impl std::convert::From<&Definitions> for preserves::value::IOValue {
+    fn from(value: &Definitions) -> Self {
+        let Definitions(_tmp0) = value;
+        preserves::value::Value::Dictionary(_tmp0.iter().map(|(_tmp1, _tmp2)| (
+            preserves::value::Value::symbol(_tmp1).wrap(),
+            preserves::value::IOValue::from(_tmp2)
+        )).collect()).wrap()
+    }
+}
+
 impl std::convert::TryFrom<&preserves::value::IOValue> for DictionaryEntries {
     type Error = ();
     fn try_from(value: &preserves::value::IOValue) -> std::result::Result<Self, Self::Error> {
@@ -314,6 +436,13 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for DictionaryEntries {
             _tmp0.insert(_tmp3.clone(), _tmp4);
         }
         Ok(DictionaryEntries(_tmp0))
+    }
+}
+
+impl std::convert::From<&DictionaryEntries> for preserves::value::IOValue {
+    fn from(value: &DictionaryEntries) -> Self {
+        let DictionaryEntries(_tmp0) = value;
+        preserves::value::Value::Dictionary(_tmp0.iter().map(|(_tmp1, _tmp2)| (_tmp1.clone(), preserves::value::IOValue::from(_tmp2))).collect()).wrap()
     }
 }
 
@@ -337,6 +466,15 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for EmbeddedTypeName {
     }
 }
 
+impl std::convert::From<&EmbeddedTypeName> for preserves::value::IOValue {
+    fn from(value: &EmbeddedTypeName) -> Self {
+        match value {
+            EmbeddedTypeName::Ref(_tmp0) => preserves::value::IOValue::from(_tmp0.as_ref()),
+            EmbeddedTypeName::False => (&*LIT15).clone(),
+        }
+    }
+}
+
 impl std::convert::TryFrom<&preserves::value::IOValue> for ModulePath {
     type Error = ();
     fn try_from(value: &preserves::value::IOValue) -> std::result::Result<Self, Self::Error> {
@@ -347,6 +485,17 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for ModulePath {
             _tmp0.push(_tmp3.clone());
         }
         Ok(ModulePath(_tmp0))
+    }
+}
+
+impl std::convert::From<&ModulePath> for preserves::value::IOValue {
+    fn from(value: &ModulePath) -> Self {
+        let ModulePath(_tmp0) = value;
+        {
+            let mut _tmp1 = vec![];
+            for _tmp2 in _tmp0 {_tmp1.push(preserves::value::Value::symbol(_tmp2).wrap());}
+            preserves::value::Value::Sequence(_tmp1).wrap()
+        }
     }
 }
 
@@ -363,6 +512,13 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for Modules {
     }
 }
 
+impl std::convert::From<&Modules> for preserves::value::IOValue {
+    fn from(value: &Modules) -> Self {
+        let Modules(_tmp0) = value;
+        preserves::value::Value::Dictionary(_tmp0.iter().map(|(_tmp1, _tmp2)| (preserves::value::IOValue::from(_tmp1), preserves::value::IOValue::from(_tmp2))).collect()).wrap()
+    }
+}
+
 impl std::convert::TryFrom<&preserves::value::IOValue> for NamedAlternative {
     type Error = ();
     fn try_from(value: &preserves::value::IOValue) -> std::result::Result<Self, Self::Error> {
@@ -371,6 +527,18 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for NamedAlternative {
         let _tmp1 = (&_tmp0[0]).value().to_string().map_err(|_| ())?;
         let _tmp2 = Pattern::try_from((&_tmp0[1]))?;
         Ok(NamedAlternative {variant_label: _tmp1.clone(), pattern: _tmp2})
+    }
+}
+
+impl std::convert::From<&NamedAlternative> for preserves::value::IOValue {
+    fn from(value: &NamedAlternative) -> Self {
+        let NamedAlternative {variant_label: _tmp0, pattern: _tmp1} = value;
+        {
+            let mut _tmp2 = vec![];
+            _tmp2.push(preserves::value::Value::from(_tmp0).wrap());
+            _tmp2.push(preserves::value::IOValue::from(_tmp1));
+            preserves::value::Value::Sequence(_tmp2).wrap()
+        }
     }
 }
 
@@ -393,6 +561,15 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for NamedPattern {
     }
 }
 
+impl std::convert::From<&NamedPattern> for preserves::value::IOValue {
+    fn from(value: &NamedPattern) -> Self {
+        match value {
+            NamedPattern::Named(_tmp0) => preserves::value::IOValue::from(_tmp0.as_ref()),
+            NamedPattern::Anonymous(_tmp0) => preserves::value::IOValue::from(_tmp0.as_ref()),
+        }
+    }
+}
+
 fn _parse_named_simple_pattern_named(value: &preserves::value::IOValue) -> std::result::Result<NamedSimplePattern, ()> {
     let _tmp0 = Binding::try_from(value)?;
     Ok(NamedSimplePattern::Named(std::boxed::Box::new(_tmp0)))
@@ -409,6 +586,15 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for NamedSimplePattern {
         if let Ok(r) = _parse_named_simple_pattern_named(value) { return Ok(r); }
         if let Ok(r) = _parse_named_simple_pattern_anonymous(value) { return Ok(r); }
         Err(())
+    }
+}
+
+impl std::convert::From<&NamedSimplePattern> for preserves::value::IOValue {
+    fn from(value: &NamedSimplePattern) -> Self {
+        match value {
+            NamedSimplePattern::Named(_tmp0) => preserves::value::IOValue::from(_tmp0.as_ref()),
+            NamedSimplePattern::Anonymous(_tmp0) => preserves::value::IOValue::from(_tmp0.as_ref()),
+        }
     }
 }
 
@@ -431,6 +617,15 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for Pattern {
     }
 }
 
+impl std::convert::From<&Pattern> for preserves::value::IOValue {
+    fn from(value: &Pattern) -> Self {
+        match value {
+            Pattern::SimplePattern(_tmp0) => preserves::value::IOValue::from(_tmp0.as_ref()),
+            Pattern::CompoundPattern(_tmp0) => preserves::value::IOValue::from(_tmp0.as_ref()),
+        }
+    }
+}
+
 impl std::convert::TryFrom<&preserves::value::IOValue> for Ref {
     type Error = ();
     fn try_from(value: &preserves::value::IOValue) -> std::result::Result<Self, Self::Error> {
@@ -441,6 +636,18 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for Ref {
         let _tmp2 = ModulePath::try_from((&_tmp0.fields()[0]))?;
         let _tmp3 = (&_tmp0.fields()[1]).value().to_symbol().map_err(|_| ())?;
         Ok(Ref {module: _tmp2, name: _tmp3.clone()})
+    }
+}
+
+impl std::convert::From<&Ref> for preserves::value::IOValue {
+    fn from(value: &Ref) -> Self {
+        let Ref {module: _tmp0, name: _tmp1} = value;
+        {
+            let mut _tmp2 = preserves::value::Record(vec![(&*LIT16).clone()]);
+            _tmp2.fields_vec_mut().push(preserves::value::IOValue::from(_tmp0));
+            _tmp2.fields_vec_mut().push(preserves::value::Value::symbol(_tmp1).wrap());
+            _tmp2.finish().wrap()
+        }
     }
 }
 
@@ -459,6 +666,25 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for Schema {
         let _tmp7 = _tmp2.get(&*LIT20).ok_or(())?;
         let _tmp8 = Version::try_from(_tmp7)?;
         Ok(Schema {definitions: _tmp4, embedded_type: _tmp6, version: _tmp8})
+    }
+}
+
+impl std::convert::From<&Schema> for preserves::value::IOValue {
+    fn from(value: &Schema) -> Self {
+        let Schema {definitions: _tmp0, embedded_type: _tmp1, version: _tmp2} = value;
+        {
+            let mut _tmp3 = preserves::value::Record(vec![(&*LIT17).clone()]);
+            _tmp3.fields_vec_mut().push(
+                {
+                    let mut _tmp4 = preserves::value::Map::new();
+                    _tmp4.insert((&*LIT18).clone(), preserves::value::IOValue::from(_tmp0));
+                    _tmp4.insert((&*LIT19).clone(), preserves::value::IOValue::from(_tmp1));
+                    _tmp4.insert((&*LIT20).clone(), preserves::value::IOValue::from(_tmp2));
+                    preserves::value::Value::Dictionary(_tmp4).wrap()
+                }
+            );
+            _tmp3.finish().wrap()
+        }
     }
 }
 
@@ -539,8 +765,50 @@ impl std::convert::TryFrom<&preserves::value::IOValue> for SimplePattern {
     }
 }
 
+impl std::convert::From<&SimplePattern> for preserves::value::IOValue {
+    fn from(value: &SimplePattern) -> Self {
+        match value {
+            SimplePattern::Any => (&*LIT21).clone(),
+            SimplePattern::Atom {atom_kind: _tmp0} => {
+                let mut _tmp1 = preserves::value::Record(vec![(&*LIT22).clone()]);
+                _tmp1.fields_vec_mut().push(preserves::value::IOValue::from(_tmp0.as_ref()));
+                _tmp1.finish().wrap()
+            },
+            SimplePattern::Embedded {interface: _tmp0} => {
+                let mut _tmp1 = preserves::value::Record(vec![(&*LIT23).clone()]);
+                _tmp1.fields_vec_mut().push(preserves::value::IOValue::from(_tmp0.as_ref()));
+                _tmp1.finish().wrap()
+            },
+            SimplePattern::Lit {value: _tmp0} => {
+                let mut _tmp1 = preserves::value::Record(vec![(&*LIT24).clone()]);
+                _tmp1.fields_vec_mut().push(_tmp0.clone());
+                _tmp1.finish().wrap()
+            },
+            SimplePattern::Seqof {pattern: _tmp0} => {
+                let mut _tmp1 = preserves::value::Record(vec![(&*LIT25).clone()]);
+                _tmp1.fields_vec_mut().push(preserves::value::IOValue::from(_tmp0.as_ref()));
+                _tmp1.finish().wrap()
+            },
+            SimplePattern::Setof {pattern: _tmp0} => {
+                let mut _tmp1 = preserves::value::Record(vec![(&*LIT26).clone()]);
+                _tmp1.fields_vec_mut().push(preserves::value::IOValue::from(_tmp0.as_ref()));
+                _tmp1.finish().wrap()
+            },
+            SimplePattern::Dictof {key: _tmp0, value: _tmp1} => {
+                let mut _tmp2 = preserves::value::Record(vec![(&*LIT27).clone()]);
+                _tmp2.fields_vec_mut().push(preserves::value::IOValue::from(_tmp0.as_ref()));
+                _tmp2.fields_vec_mut().push(preserves::value::IOValue::from(_tmp1.as_ref()));
+                _tmp2.finish().wrap()
+            },
+            SimplePattern::Ref(_tmp0) => preserves::value::IOValue::from(_tmp0.as_ref()),
+        }
+    }
+}
+
 impl std::convert::TryFrom<&preserves::value::IOValue> for Version {
     type Error = ();
     fn try_from(value: &preserves::value::IOValue) -> std::result::Result<Self, Self::Error> {if value != &*LIT28 { return Err(()); } let _tmp0 = (); Ok(Version)}
 }
+
+impl std::convert::From<&Version> for preserves::value::IOValue {fn from(value: &Version) -> Self {let Version = value; (&*LIT28).clone()}}
 

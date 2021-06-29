@@ -31,22 +31,37 @@ pub struct TRecord(pub Vec<(String, TField)>);
 
 pub fn definition_type(d: &Definition) -> TDefinition {
     match d {
-        Definition::Or { pattern_0, pattern_1, pattern_n } => {
-            let mut entries = Vec::new();
-            entries.push((pattern_0.variant_label.to_owned(), pattern_type(&pattern_0.pattern)));
-            entries.push((pattern_1.variant_label.to_owned(), pattern_type(&pattern_1.pattern)));
-            for e in pattern_n {
-                entries.push((e.variant_label.to_owned(), pattern_type(&e.pattern)));
-            }
-            TDefinition::Union(entries)
-        },
-        Definition::And { pattern_0, pattern_1, pattern_n } => {
-            let mut arms = vec![&**pattern_0, &**pattern_1];
-            arms.extend(pattern_n);
-            TDefinition::Simple(record_type(&arms))
-        },
-        Definition::Pattern(p) => TDefinition::Simple(pattern_type(p)),
+        Definition::Or { pattern_0, pattern_1, pattern_n } =>
+            TDefinition::Union(or_definition_type(pattern_0, pattern_1, pattern_n)),
+        Definition::And { pattern_0, pattern_1, pattern_n } =>
+            TDefinition::Simple(and_definition_type(pattern_0, pattern_1, pattern_n)),
+        Definition::Pattern(p) =>
+            TDefinition::Simple(pattern_type(p)),
     }
+}
+
+pub fn or_definition_type(
+    p0: &NamedAlternative,
+    p1: &NamedAlternative,
+    pn: &Vec<NamedAlternative>,
+) -> Vec<(String, TSimple)> {
+    let mut entries = Vec::new();
+    entries.push((p0.variant_label.to_owned(), pattern_type(&p0.pattern)));
+    entries.push((p1.variant_label.to_owned(), pattern_type(&p1.pattern)));
+    for e in pn {
+        entries.push((e.variant_label.to_owned(), pattern_type(&e.pattern)));
+    }
+    entries
+}
+
+pub fn and_definition_type(
+    p0: &NamedPattern,
+    p1: &NamedPattern,
+    pn: &Vec<NamedPattern>,
+) -> TSimple {
+    let mut arms = vec![p0, p1];
+    arms.extend(pn);
+    record_type(&arms)
 }
 
 pub fn pattern_type(p: &Pattern) -> TSimple {

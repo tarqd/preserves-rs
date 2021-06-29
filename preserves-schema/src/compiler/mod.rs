@@ -2,6 +2,8 @@ pub mod types;
 pub mod names;
 pub mod context;
 pub mod parsers;
+pub mod unparsers;
+pub mod codegen;
 
 use std::path::PathBuf;
 use preserves::value::Map;
@@ -40,6 +42,7 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
         for (n, d) in &v.definitions.0 {
             m.define_type(item(types::render_definition_type(n, &types::definition_type(d))));
             parsers::gen_definition_parser(&mut m, n, d);
+            unparsers::gen_definition_unparser(&mut m, n, d);
         }
 
         //---------------------------------------------------------------------------

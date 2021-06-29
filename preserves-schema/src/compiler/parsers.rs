@@ -1,10 +1,12 @@
 use crate::*;
+use crate::metaschema::*;
 use crate::syntax::block::Item;
 use crate::syntax::block::constructors::*;
+
+use super::codegen::*;
+use super::context::{ModuleContext, FunctionContext};
 use super::names;
 use super::types::*;
-use crate::metaschema::*;
-use super::context::{ModuleContext, FunctionContext};
 
 pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
     m.define_function(
@@ -23,7 +25,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 let mut body = Vec::new();
                                 let dest = pattern_parser(&mut ctxt, pat, "value", None, &mut body);
                                 let dest = dest.as_ref().map(String::as_str);
-                                construct(&ctxt, ctorname, false, &TDefinition::Simple(pattern_type(pat)), dest, &mut body);
+                                construct(&ctxt, ctorname, false, &pattern_type(pat), dest, &mut body);
                                 item(seq!["fn ", fname.clone(), "(value: &preserves::value::IOValue) -> ",
                                           "std::result::Result<", names::render_constructor(n), ", ()> ",
                                           block(body)])
@@ -35,15 +37,15 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 Definition::And { pattern_0, pattern_1, pattern_n } => {
                     let mut ps = vec![&**pattern_0, &**pattern_1];
                     ps.extend(pattern_n);
-                    for e in ps {
+                    for e in &ps {
                         named_pattern_parser(&mut ctxt, e, "value", None, &mut body);
                     }
-                    construct(&ctxt, item(names::render_constructor(n)), true, &definition_type(d), None, &mut body);
+                    construct(&ctxt, item(names::render_constructor(n)), true, &record_type(&ps), None, &mut body);
                 }
                 Definition::Pattern(p) => {
                     let dest = pattern_parser(&mut ctxt, p, "value", None, &mut body);
                     let dest = dest.as_ref().map(String::as_str);
-                    construct(&ctxt, item(names::render_constructor(n)), true, &definition_type(d), dest, &mut body);
+                    construct(&ctxt, item(names::render_constructor(n)), true, &pattern_type(p), dest, &mut body);
                 }
             }
 
@@ -60,16 +62,16 @@ fn construct(
     ctxt: &FunctionContext,
     ctorname: Item,
     is_struct: bool,
-    ty: &TDefinition,
+    ty: &TSimple,
     dest: Option<&str>,
     body: &mut Vec<Item>,
 ) {
     match ty {
-        TDefinition::Simple(TSimple::Field(TField::Unit)) =>
+        TSimple::Field(TField::Unit) =>
             body.push(item(seq!["Ok(", ctorname, ")"])),
-        TDefinition::Simple(TSimple::Field(fieldty)) =>
+        TSimple::Field(fieldty) =>
             body.push(item(seq!["Ok(", ctorname, parens![store_wrap(is_struct, fieldty, dest.unwrap())], ")"])),
-        _ =>
+        TSimple::Record(_) =>
             body.push(item(seq!["Ok(", ctorname, " ", braces(
                 ctxt.captures.iter().map(
                     |c| item(seq![c.field_name.clone(), ": ", store_wrap(is_struct, &c.ty, &c.source_expr)])).collect()),
@@ -93,14 +95,6 @@ fn store_wrap(is_struct: bool, ty: &TField, expr: &str) -> String {
     }
 }
 
-fn push_let(body: &mut Vec<Item>, name: &str, expr: Item) {
-    body.push(item(seq!["let ", name.to_owned(), " = ", expr, ";"]))
-}
-
-fn push_let_mut(body: &mut Vec<Item>, name: &str, expr: Item) {
-    body.push(item(seq!["let mut ", name.to_owned(), " = ", expr, ";"]))
-}
-
 fn simple_pattern_parser(
     ctxt: &mut FunctionContext,
     p: &SimplePattern,
@@ -111,7 +105,7 @@ fn simple_pattern_parser(
     let dest = ctxt.gentempname();
     match p {
         SimplePattern::Any => {
-            push_let(body, &dest, item(src.to_owned()));
+            push_let(body, item(dest.to_owned()), item(src.to_owned()));
             dest
         },
         SimplePattern::Atom { atom_kind: k } => {
@@ -124,17 +118,17 @@ fn simple_pattern_parser(
                 AtomKind::ByteString => "to_bytestring",
                 AtomKind::Symbol => "to_symbol",
             };
-            push_let(body, &dest, item(seq![src.to_owned(), ".value().", converter, "().map_err(|_| ())?"]));
+            push_let(body, item(dest.to_owned()), item(seq![src.to_owned(), ".value().", converter, "().map_err(|_| ())?"]));
             dest
         },
         SimplePattern::Embedded { .. } => {
-            push_let(body, &dest, item(seq![src.to_owned(), ".value().to_embedded().map_err(|_| ())?"]));
+            push_let(body, item(dest.to_owned()), item(seq![src.to_owned(), ".value().to_embedded().map_err(|_| ())?"]));
             dest
         },
         SimplePattern::Lit { value } => {
             body.push(item(seq!["if ", src.to_owned(), " != ", ctxt.m.define_literal(value),
                                 " { return Err(()); }"]));
-            push_let(body, &dest, item("()"));
+            push_let(body, item(dest.to_owned()), item("()"));
             dest
         },
         SimplePattern::Seqof { pattern } => {
@@ -144,7 +138,7 @@ fn simple_pattern_parser(
             let item_dest = simple_pattern_parser(ctxt, pattern, &tmp, None, &mut inner);
             inner.push(item(seq![dest.to_owned(), ".push(",
                                  store_wrap(true, &field_type(pattern), &item_dest), ");"]));
-            push_let_mut(body, &dest, item("std::vec::Vec::new()"));
+            push_let_mut(body, item(dest.to_owned()), item("std::vec::Vec::new()"));
             body.push(item(seq!["for ", tmp.to_owned(),
                                 " in &", src.to_owned(), brackets![seq![n.to_string() , ".."]],
                                 " ", block(inner)]));
@@ -156,7 +150,7 @@ fn simple_pattern_parser(
             let item_dest = simple_pattern_parser(ctxt, pattern, &tmp, None, &mut inner);
             inner.push(item(seq![dest.to_owned(), ".insert(",
                                  store_wrap(true, &field_type(pattern), &item_dest), ");"]));
-            push_let_mut(body, &dest, item("preserves::value::Set::new()"));
+            push_let_mut(body, item(dest.to_owned()), item("preserves::value::Set::new()"));
             body.push(item(seq!["for ", tmp.to_owned(),
                                 " in ", src.to_owned(), ".value().to_set().map_err(|_| ())?",
                                 " ", block(inner)]));
@@ -172,7 +166,7 @@ fn simple_pattern_parser(
                 dest.to_owned(), ".insert(",
                 store_wrap(true, &field_type(key), &key_dest), ", ",
                 store_wrap(true, &field_type(value), &value_dest), ");"]));
-            push_let_mut(body, &dest, item("preserves::value::Map::new()"));
+            push_let_mut(body, item(dest.to_owned()), item("preserves::value::Map::new()"));
             body.push(item(seq!["for (", tmp_key.to_owned(), ", ", tmp_value.to_owned(), ")",
                                 " in ", src.to_owned(), ".value().to_dictionary().map_err(|_| ())?",
                                 " ", block(inner)]));
@@ -183,9 +177,9 @@ fn simple_pattern_parser(
             let mut mp = module.clone();
             mp.push(name.to_owned());
             let tf = name![names::render_ref(mp), "try_from"];
-            push_let(body, &dest, item(seq![tf,
-                                            parens![src.to_owned()],
-                                            "?"]));
+            push_let(body,
+                     item(dest.to_owned()),
+                     item(seq![tf, parens![src.to_owned()], "?"]));
             dest
         },
     }
@@ -201,7 +195,9 @@ fn sequenceify(
         Some(n) => (src.to_owned(), n),
         None => {
             let tmp = ctxt.gentempname();
-            push_let(body, &tmp, item(seq![src.to_owned(), ".value().to_sequence().map_err(|_| ())?"]));
+            push_let(body,
+                     item(tmp.to_owned()),
+                     item(seq![src.to_owned(), ".value().to_sequence().map_err(|_| ())?"]));
             (tmp, 0)
         }
     }
@@ -257,7 +253,7 @@ fn pattern_parser(
             match &**c {
                 CompoundPattern::Rec { label, fields } => {
                     let rtmp = ctxt.gentempname();
-                    push_let(body, &rtmp, item(seq![src.to_owned(), ".value().to_record(None).map_err(|_| ())?"]));
+                    push_let(body, item(rtmp.to_owned()), item(seq![src.to_owned(), ".value().to_record(None).map_err(|_| ())?"]));
                     named_pattern_parser(ctxt, &**label, &format!("{}.label()", rtmp), None, body);
                     named_pattern_parser(ctxt, &**fields, &format!("{}.fields()", rtmp), Some(0), body);
                 },
@@ -268,14 +264,14 @@ fn pattern_parser(
                 CompoundPattern::TuplePrefix { fixed, variable } => {
                     let (src, n) = sequenceify(ctxt, src, sequence_base, body);
                     fixed_sequence_parser(ctxt, n, fixed, &src, body);
-                    named_pattern_parser(ctxt, &promote(&**variable), &src, Some(n + fixed.len()), body);
+                    named_pattern_parser(ctxt, &promote(variable), &src, Some(n + fixed.len()), body);
                 },
                 CompoundPattern::Dict { entries } => {
                     let dtmp = ctxt.gentempname();
-                    push_let(body, &dtmp, item(seq![src.to_owned(), ".value().to_dictionary().map_err(|_| ())?"]));
+                    push_let(body, item(dtmp.to_owned()), item(seq![src.to_owned(), ".value().to_dictionary().map_err(|_| ())?"]));
                     for (key_lit, value_pat) in entries.0.iter() {
                         let vtmp = ctxt.gentempname();
-                        push_let(body, &vtmp, item(seq![
+                        push_let(body, item(vtmp.to_owned()), item(seq![
                             dtmp.to_owned(), ".get", parens![ctxt.m.define_literal(key_lit)],
                             ".ok_or(())?"]));
                         named_pattern_parser(ctxt, &promote(value_pat), &vtmp, None, body);

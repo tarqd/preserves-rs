@@ -13,7 +13,6 @@ pub struct ModuleContext {
 pub struct FunctionContext<'a> {
     pub m: &'a mut ModuleContext,
     pub temp_counter: usize,
-    pub temps: Map<types::TDefinition, Vec<String>>,
     pub captures: Vec<Capture>,
 }
 
@@ -52,7 +51,6 @@ impl<'a> FunctionContext<'a> {
         FunctionContext {
             m: m,
             temp_counter: 0,
-            temps: Map::new(),
             captures: Vec::new(),
         }
     }
@@ -65,9 +63,27 @@ impl<'a> FunctionContext<'a> {
         })
     }
 
+    pub fn lookup_capture(&self, field_name: &str) -> &Capture {
+        for c in &self.captures {
+            if c.field_name == field_name {
+                return c;
+            }
+        }
+        panic!("No capture for field {:?} available", field_name)
+    }
+
     pub fn gentempname(&mut self) -> String {
         let i = self.temp_counter;
         self.temp_counter += 1;
         format!("_tmp{}", i)
+    }
+
+    pub fn branch<R, F: FnOnce(&mut Self) -> R>(&mut self, f: F) -> R {
+        let saved_temp_counter = self.temp_counter;
+        let saved_capture_count = self.captures.len();
+        let result = f(self);
+        self.temp_counter = saved_temp_counter;
+        self.captures.truncate(saved_capture_count);
+        result
     }
 }

@@ -30,14 +30,15 @@ mod tests {
 
     #[test]
     fn metaschema_parsing() -> Result<(), std::io::Error> {
-        use preserves::value::Reader;
+        use preserves::value::{IOValue, Reader};
         use std::convert::TryFrom;
+        use std::convert::From;
 
         let mut f = std::fs::File::open("../../../schema/schema.bin")?;
         let mut reader = preserves::value::PackedReader::decode_read(&mut f);
         let schema = reader.demand_next(false)?;
-        println!("{:#?}", crate::metaschema::Schema::try_from(&schema));
-
+        let parsed = crate::metaschema::Schema::try_from(&schema).expect("successful parse");
+        assert_eq!(schema, IOValue::from(&parsed));
         Ok(())
     }
 }
