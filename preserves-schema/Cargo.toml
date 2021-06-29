@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2018"
 
 [dependencies]
-preserves = { path = "../preserves" }
+preserves = { path = "../preserves", version = "0.14.0" }
 
 structopt = "0.3.14"
 glob = "0.3.0"
