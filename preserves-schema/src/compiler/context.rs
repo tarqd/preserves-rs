@@ -1,17 +1,20 @@
 use preserves::value::{Map, IOValue};
 
 use crate::syntax::block::Item;
+use crate::syntax::block::constructors::*;
 
+use super::CompilerConfig;
 use super::types;
 
-pub struct ModuleContext {
+pub struct ModuleContext<'m> {
+    pub config: &'m CompilerConfig,
     pub literals: Map<IOValue, String>,
     pub typedefs: Vec<Item>,
     pub functiondefs: Vec<Item>,
 }
 
-pub struct FunctionContext<'a> {
-    pub m: &'a mut ModuleContext,
+pub struct FunctionContext<'a, 'm> {
+    pub m: &'a mut ModuleContext<'m>,
     pub temp_counter: usize,
     pub captures: Vec<Capture>,
 }
@@ -22,9 +25,10 @@ pub struct Capture {
     pub source_expr: String,
 }
 
-impl ModuleContext {
-    pub fn new() -> Self {
+impl<'m> ModuleContext<'m> {
+    pub fn new(config: &'m CompilerConfig) -> Self {
         ModuleContext {
+            config: config,
             literals: Map::new(),
             typedefs: Vec::new(),
             functiondefs: Vec::new(),
@@ -44,10 +48,22 @@ impl ModuleContext {
         let i = f(FunctionContext::new(self));
         self.functiondefs.push(i)
     }
+
+    pub fn render_ref(&self, mp: Vec<String>, n: String) -> Item {
+        if mp.len() == 0 {
+            item(n)
+        } else {
+            let mut items = Vec::new();
+            items.push(item(self.config.fully_qualified_module_prefix.to_owned()));
+            for p in mp { items.push(item(p)); }
+            items.push(item(n));
+            item(name(items))
+        }
+    }
 }
 
-impl<'a> FunctionContext<'a> {
-    pub fn new(m: &'a mut ModuleContext) -> Self {
+impl<'a, 'm> FunctionContext<'a, 'm> {
+    pub fn new(m: &'a mut ModuleContext<'m>) -> Self {
         FunctionContext {
             m: m,
             temp_counter: 0,

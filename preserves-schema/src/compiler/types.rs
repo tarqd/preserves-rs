@@ -1,7 +1,9 @@
 use crate::*;
 use crate::syntax::block::Emittable;
 use crate::syntax::block::constructors::*;
-use crate::metaschema::*;
+use crate::gen::schema::*;
+
+use super::context::ModuleContext;
 use super::names;
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
@@ -22,7 +24,7 @@ pub enum TField {
     Array(Box<TField>),
     Set(Box<TField>),
     Map(Box<TField>, Box<TField>),
-    Ref(Vec<String>),
+    Ref(Vec<String>, String),
     Base(String),
 }
 
@@ -146,51 +148,62 @@ pub fn field_type(p: &SimplePattern) -> TField {
             TField::Map(Box::new(field_type(k)), Box::new(field_type(v))),
         SimplePattern::Ref(r) => {
             let Ref { module: ModulePath(mp), name: n } = &**r;
-            let mut pieces = mp.clone();
-            pieces.push(n.to_owned());
-            TField::Ref(pieces)
+            TField::Ref(mp.clone(), n.to_owned())
         }
     }
 }
 
-pub fn render_field_type(box_needed: bool, t: &TField) -> impl Emittable {
+pub fn render_field_type(
+    ctxt: &ModuleContext,
+    box_needed: bool,
+    t: &TField,
+) -> impl Emittable {
     match t {
         TField::Unit => seq!["()"],
-        TField::Array(t) => seq!["std::vec::Vec<", render_field_type(false, t), ">"],
-        TField::Set(t) => seq!["preserves::value::Set<", render_field_type(false, t), ">"],
+        TField::Array(t) => seq!["std::vec::Vec<", render_field_type(ctxt, false, t), ">"],
+        TField::Set(t) => seq!["preserves::value::Set<", render_field_type(ctxt, false, t), ">"],
         TField::Map(k, v) => seq!["preserves::value::Map",
-                                  anglebrackets![render_field_type(false, k),
-                                                 render_field_type(false, v)]],
-        TField::Ref(pieces) =>
+                                  anglebrackets![render_field_type(ctxt, false, k),
+                                                 render_field_type(ctxt, false, v)]],
+        TField::Ref(mp, n) =>
             if box_needed {
-                seq!["std::boxed::Box", anglebrackets![names::render_ref(pieces.clone())]]
+                seq!["std::boxed::Box", anglebrackets![ctxt.render_ref(mp.clone(), n.to_owned())]]
             } else {
-                seq![names::render_ref(pieces.clone())]
+                seq![ctxt.render_ref(mp.clone(), n.to_owned())]
             },
         TField::Base(n) => seq![n.to_owned()],
     }
 }
 
-pub fn render_recordlike_type(is_struct: bool, n: &str, d: &TSimple) -> impl Emittable {
+pub fn render_recordlike_type(
+    ctxt: &ModuleContext,
+    is_struct: bool,
+    n: &str,
+    d: &TSimple,
+) -> impl Emittable {
     let semi = if is_struct { seq![";"] } else { seq![] };
     let ppub = if is_struct { "pub " } else { "" };
     seq![names::render_constructor(n), match d {
         TSimple::Record(TRecord(fs)) => seq![" ", braces(
             fs.iter().map(|(n, d)| item(
-                seq![ppub, names::render_fieldname(n), ": ", render_field_type(!is_struct, d)]
+                seq![ppub, names::render_fieldname(n), ": ", render_field_type(ctxt, !is_struct, d)]
             )).collect())],
         TSimple::Field(TField::Unit) => semi,
-        TSimple::Field(t) => seq![parens![seq![ppub, render_field_type(!is_struct, t)]], semi],
+        TSimple::Field(t) => seq![parens![seq![ppub, render_field_type(ctxt, !is_struct, t)]], semi],
     }]
 }
 
-pub fn render_definition_type(n: &str, t: &TDefinition) -> impl Emittable {
+pub fn render_definition_type(
+    ctxt: &ModuleContext,
+    n: &str,
+    t: &TDefinition,
+) -> impl Emittable {
     seq!["#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]\n",
          match t {
              TDefinition::Union(items) =>
                  seq!["pub enum ", names::render_constructor(n), " ", braces(
-                     items.iter().map(|(n, d)| item(render_recordlike_type(false, n, d))).collect())],
+                     items.iter().map(|(n, d)| item(render_recordlike_type(ctxt, false, n, d))).collect())],
              TDefinition::Simple(s) =>
-                 seq!["pub struct ", render_recordlike_type(true, n, s)],
+                 seq!["pub struct ", render_recordlike_type(ctxt, true, n, s)],
          }]
 }

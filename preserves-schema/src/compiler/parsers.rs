@@ -1,5 +1,5 @@
 use crate::*;
-use crate::metaschema::*;
+use crate::gen::schema::*;
 use crate::syntax::block::Item;
 use crate::syntax::block::constructors::*;
 
@@ -85,7 +85,7 @@ fn store_wrap(is_struct: bool, ty: &TField, expr: &str) -> String {
             | TField::Array(_)
             | TField::Set(_)
             | TField::Map(_, _) => expr.to_owned(),
-        TField::Ref(_) =>
+        TField::Ref(_, _) =>
             if is_struct {
                 expr.to_owned()
             } else {
@@ -174,9 +174,7 @@ fn simple_pattern_parser(
         },
         SimplePattern::Ref(r) => {
             let Ref { module: ModulePath(module), name } = &**r;
-            let mut mp = module.clone();
-            mp.push(name.to_owned());
-            let tf = name![names::render_ref(mp), "try_from"];
+            let tf = name![ctxt.m.render_ref(module.clone(), name.to_owned()), "try_from"];
             push_let(body,
                      item(dest.to_owned()),
                      item(seq![tf, parens![src.to_owned()], "?"]));

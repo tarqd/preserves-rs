@@ -1,5 +1,5 @@
 use crate::*;
-use crate::metaschema::*;
+use crate::gen::schema::*;
 use crate::syntax::block::constructors::*;
 use crate::syntax::block::{Emittable, Item};
 

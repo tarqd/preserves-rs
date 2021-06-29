@@ -2,7 +2,7 @@
 
 use std::convert::TryFrom;
 use preserves::value::NestedValue;
-use lazy_static::lazy_static;
+use crate::support::*;
 
 lazy_static! {
     pub static ref LIT15: preserves::value::IOValue = /* #f */ preserves::value::packed::from_bytes(&vec![128]).unwrap();
