@@ -1,7 +1,12 @@
 [package]
 name = "preserves-schema"
 version = "0.1.0"
+authors = ["Tony Garnock-Jones <tonyg@leastfixedpoint.com>"]
 edition = "2018"
+description = "Implementation of Preserves Schema code generation and support for Rust."
+homepage = "https://preserves.gitlab.io/"
+repository = "https://gitlab.com/preserves/preserves"
+license = "Apache-2.0"
 
 [dependencies]
 preserves = { path = "../preserves", version = "0.14.0" }
