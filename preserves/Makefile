@@ -4,6 +4,9 @@ TESTARGS=--lib --bins --examples --tests
 watch:
 	cargo watch -c -x 'test $(TESTARGS) -- --nocapture'
 
+test:
+	cargo test $(TESTARGS) -- --nocapture
+
 bench: benches/testdata.bin
 	cargo bench --benches
 
