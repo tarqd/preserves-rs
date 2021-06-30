@@ -133,8 +133,8 @@ pub fn field_type(p: &SimplePattern) -> TField {
         SimplePattern::Atom { atom_kind: k } =>
             match **k {
                 AtomKind::Boolean => TField::Base("bool".to_owned()),
-                AtomKind::Float => TField::Base("f32".to_owned()),
-                AtomKind::Double => TField::Base("f64".to_owned()),
+                AtomKind::Float => TField::Base("preserves::value::Float".to_owned()),
+                AtomKind::Double => TField::Base("preserves::value::Double".to_owned()),
                 AtomKind::SignedInteger => TField::Base("preserves::value::signed_integer::SignedInteger".to_owned()),
                 AtomKind::String => TField::Base("std::string::String".to_owned()),
                 AtomKind::ByteString => TField::Base("std::vec::Vec<u8>".to_owned()),
