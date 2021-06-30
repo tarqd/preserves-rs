@@ -56,7 +56,7 @@ impl CompilerConfig {
         for i in inputs {
             let mut f = File::open(&i)?;
             let mut reader = PackedReader::decode_read(&mut f);
-            let blob = _Any::from_io_value(&reader.demand_next(false)?)?;
+            let blob = reader.demand_next(false)?;
 
             if let Ok(s) = Schema::try_from(blob.clone()) {
                 let prefix = i.file_stem().ok_or_else(
@@ -126,7 +126,7 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
         lines.push("lazy_static! {".to_owned());
         for (value, name) in m.literals {
             let bs = preserves::value::PackedWriter::encode(&value.to_io_value()).unwrap();
-            lines.push(format!("    pub static ref {}: _Any = /* {:?} */ _Any::from_io_value(&preserves::value::packed::from_bytes(&vec!{:?}).unwrap()).unwrap();",
+            lines.push(format!("    pub static ref {}: preserves::value::IOValue = /* {:?} */ preserves::value::packed::from_bytes(&vec!{:?}).unwrap();",
                                name,
                                value,
                                bs));

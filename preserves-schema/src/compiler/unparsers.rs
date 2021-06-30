@@ -82,7 +82,7 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
             }
 
             item(seq!["impl std::convert::From", anglebrackets![seq!["&", names::render_constructor(n)]],
-                      " for _Any ", block![
+                      " for preserves::value::IOValue ", block![
                           seq!["fn from(value: &", names::render_constructor(n), ") -> Self ",
                                block(body)]]])
         });
@@ -121,7 +121,7 @@ fn simple_pattern_unparser(
     let src = &vc.src;
     match p {
         SimplePattern::Any =>
-            item(seq![src.as_ref().unwrap().to_owned(), ".clone()"]),
+            item(seq![src.as_ref().unwrap().to_owned(), ".to_io_value()"]),
         SimplePattern::Atom { atom_kind: k } => {
             match &**k {
                 AtomKind::Symbol =>
@@ -166,7 +166,7 @@ fn simple_pattern_unparser(
                       ").collect()).wrap()"])
         }
         SimplePattern::Ref(_r) =>
-            item(seq!["_Any::from(", src.as_ref().unwrap().to_owned(),
+            item(seq!["preserves::value::IOValue::from(", src.as_ref().unwrap().to_owned(),
                       if vc.is_struct { "" } else { ".as_ref()" },
                       ")"]),
     }

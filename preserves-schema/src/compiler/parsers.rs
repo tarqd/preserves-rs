@@ -26,7 +26,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 let dest = pattern_parser(&mut ctxt, pat, "value", None, &mut body);
                                 let dest = dest.as_ref().map(String::as_str);
                                 construct(&ctxt, ctorname, false, &pattern_type(pat), dest, &mut body);
-                                item(seq!["fn ", fname.clone(), "(value: &_Any) -> ",
+                                item(seq!["fn ", fname.clone(), "(value: &preserves::value::IOValue) -> ",
                                           "std::result::Result<", names::render_constructor(n), ", ()> ",
                                           block(body)])
                             });
@@ -49,10 +49,10 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
             }
 
-            item(seq!["impl std::convert::TryFrom", anglebrackets!["_Any"], " for ",
+            item(seq!["impl std::convert::TryFrom", anglebrackets!["preserves::value::IOValue"], " for ",
                       names::render_constructor(n), " ", block![
                           seq!["type Error = ();"],
-                          seq!["fn try_from(value: _Any) -> ",
+                          seq!["fn try_from(value: preserves::value::IOValue) -> ",
                                "std::result::Result<Self, Self::Error> ",
                                block(body)]]])
         });
@@ -95,6 +95,8 @@ fn store_wrap(is_struct: bool, ty: &TField, expr: &str) -> String {
     }
 }
 
+const MAP_ERR_Q: &str = ".map_err(|_| ())?";
+
 fn simple_pattern_parser(
     ctxt: &mut FunctionContext,
     p: &SimplePattern,
@@ -105,7 +107,7 @@ fn simple_pattern_parser(
     let dest = ctxt.gentempname();
     match p {
         SimplePattern::Any => {
-            push_let(body, item(dest.to_owned()), item(src.to_owned()));
+            push_let(body, item(dest.to_owned()), item(seq!["_Any::from_io_value", parens![src.to_owned()], MAP_ERR_Q]));
             dest
         },
         SimplePattern::Atom { atom_kind: k } => {
@@ -118,11 +120,11 @@ fn simple_pattern_parser(
                 AtomKind::ByteString => "to_bytestring",
                 AtomKind::Symbol => "to_symbol",
             };
-            push_let(body, item(dest.to_owned()), item(seq![src.to_owned(), ".value().", converter, "().map_err(|_| ())?"]));
+            push_let(body, item(dest.to_owned()), item(seq![src.to_owned(), ".value().", converter, "()", MAP_ERR_Q]));
             dest
         },
         SimplePattern::Embedded { .. } => {
-            push_let(body, item(dest.to_owned()), item(seq![src.to_owned(), ".value().to_embedded().map_err(|_| ())?"]));
+            push_let(body, item(dest.to_owned()), item(seq![src.to_owned(), ".value().to_embedded()", MAP_ERR_Q]));
             dest
         },
         SimplePattern::Lit { value } => {
@@ -152,7 +154,7 @@ fn simple_pattern_parser(
                                  store_wrap(true, &field_type(pattern), &item_dest), ");"]));
             push_let_mut(body, item(dest.to_owned()), item("preserves::value::Set::new()"));
             body.push(item(seq!["for ", tmp.to_owned(),
-                                " in ", src.to_owned(), ".value().to_set().map_err(|_| ())?",
+                                " in ", src.to_owned(), ".value().to_set()", MAP_ERR_Q,
                                 " ", block(inner)]));
             dest
         },
@@ -168,7 +170,7 @@ fn simple_pattern_parser(
                 store_wrap(true, &field_type(value), &value_dest), ");"]));
             push_let_mut(body, item(dest.to_owned()), item("preserves::value::Map::new()"));
             body.push(item(seq!["for (", tmp_key.to_owned(), ", ", tmp_value.to_owned(), ")",
-                                " in ", src.to_owned(), ".value().to_dictionary().map_err(|_| ())?",
+                                " in ", src.to_owned(), ".value().to_dictionary()", MAP_ERR_Q,
                                 " ", block(inner)]));
             dest
         },
@@ -194,7 +196,7 @@ fn sequenceify(
             let tmp = ctxt.gentempname();
             push_let(body,
                      item(tmp.to_owned()),
-                     item(seq![src.to_owned(), ".value().to_sequence().map_err(|_| ())?"]));
+                     item(seq![src.to_owned(), ".value().to_sequence()", MAP_ERR_Q]));
             (tmp, 0)
         }
     }
@@ -250,7 +252,7 @@ fn pattern_parser(
             match &**c {
                 CompoundPattern::Rec { label, fields } => {
                     let rtmp = ctxt.gentempname();
-                    push_let(body, item(rtmp.to_owned()), item(seq![src.to_owned(), ".value().to_record(None).map_err(|_| ())?"]));
+                    push_let(body, item(rtmp.to_owned()), item(seq![src.to_owned(), ".value().to_record(None)", MAP_ERR_Q]));
                     named_pattern_parser(ctxt, &**label, &format!("{}.label()", rtmp), None, body);
                     named_pattern_parser(ctxt, &**fields, &format!("{}.fields()", rtmp), Some(0), body);
                 },
@@ -265,7 +267,7 @@ fn pattern_parser(
                 },
                 CompoundPattern::Dict { entries } => {
                     let dtmp = ctxt.gentempname();
-                    push_let(body, item(dtmp.to_owned()), item(seq![src.to_owned(), ".value().to_dictionary().map_err(|_| ())?"]));
+                    push_let(body, item(dtmp.to_owned()), item(seq![src.to_owned(), ".value().to_dictionary()", MAP_ERR_Q]));
                     for (key_lit, value_pat) in entries.0.iter() {
                         let vtmp = ctxt.gentempname();
                         push_let(body, item(vtmp.to_owned()), item(seq![
