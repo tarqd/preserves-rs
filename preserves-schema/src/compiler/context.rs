@@ -3,7 +3,13 @@ use crate::syntax::block::Item;
 use crate::syntax::block::constructors::*;
 use crate::gen::schema::*;
 
+use convert_case::{Case, Casing};
+
+use lazy_static::lazy_static;
+
 use preserves::value::Map;
+use preserves::value::NestedValue;
+use preserves::value::Value;
 
 use super::CompilerConfig;
 use super::names;
@@ -28,6 +34,10 @@ pub struct Capture {
     pub source_expr: String,
 }
 
+lazy_static! {
+    static ref ID_RE: regex::Regex = regex::Regex::new(r"^[a-zA-Z][a-zA-Z_0-9]*$").unwrap();
+}
+
 impl<'m> ModuleContext<'m> {
     pub fn new(config: &'m CompilerConfig) -> Self {
         ModuleContext {
@@ -39,7 +49,15 @@ impl<'m> ModuleContext<'m> {
     }
 
     pub fn define_literal(&mut self, v: &_Any) -> String {
-        let next_id = format!("LIT{}", self.literals.len());
+        let prefix = format!("LIT_{}", self.literals.len());
+        let next_id = match v.value() {
+            Value::Boolean(b) => prefix + "_" + &b.to_string(),
+            Value::Symbol(s) => if ID_RE.is_match(&s) { prefix + "_" + s } else { prefix },
+            Value::String(s) => if ID_RE.is_match(&s) { prefix + "_" + s } else { prefix },
+            Value::SignedInteger(n) => prefix + "_" + &n.to_string(),
+            _ => prefix
+        };
+        let next_id = next_id.to_case(Case::UpperSnake);
         "&*".to_owned() + self.literals.entry(v.clone()).or_insert(next_id)
     }
 
