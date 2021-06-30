@@ -117,13 +117,15 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
         let mut lines: Vec<String> = Vec::new();
 
         lines.push("#![allow(unused_parens)]".to_owned());
+        lines.push("#![allow(unused_imports)]".to_owned());
         lines.push("".to_owned());
         lines.push("use std::convert::TryFrom;".to_owned());
+        lines.push("use preserves::value::Domain;".to_owned());
         lines.push("use preserves::value::NestedValue;".to_owned());
-        lines.push(format!("use {}::support::*;", &config.support_crate));
+        lines.push(format!("use {}::support as _support;", &config.support_crate));
         lines.push("".to_owned());
 
-        lines.push("lazy_static! {".to_owned());
+        lines.push("_support::lazy_static! {".to_owned());
         for (value, name) in m.literals {
             let bs = preserves::value::PackedWriter::encode(&value.to_io_value()).unwrap();
             lines.push(format!("    pub static ref {}: preserves::value::IOValue = /* {:?} */ preserves::value::packed::from_bytes(&vec!{:?}).unwrap();",
