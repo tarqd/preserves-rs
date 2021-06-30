@@ -1,10 +1,10 @@
 use std::borrow::Cow;
-use std::io::{Read, Error};
+use std::io::Read;
 use std::marker::PhantomData;
 use super::repr::{NestedValue, IOValue};
+use super::IOResult;
 use crate::error::{self, ExpectedKind, Received, io_eof};
 
-pub type IOResult<T> = std::result::Result<T, Error>;
 pub type ReaderResult<T> = std::result::Result<T, error::Error>;
 
 pub trait Reader<'de> {

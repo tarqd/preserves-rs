@@ -4,18 +4,29 @@ use std::borrow::Cow;
 use std::convert::TryFrom;
 use std::convert::TryInto;
 use std::marker::PhantomData;
-use super::super::signed_integer::SignedInteger;
-use super::super::repr::{Value, NestedValue, Domain, IOValue, FALSE, TRUE, Map, Set, Record, Annotations};
 
 use super::constants::Tag;
-use super::super::reader::{
-    BinarySource,
-    BytesBinarySource,
-    ConfiguredReader,
-    IOBinarySource,
+use super::super::{
+    FALSE,
     IOResult,
-    Reader,
-    ReaderResult,
+    IOValue,
+    Map,
+    NestedValue,
+    Record,
+    Set,
+    TRUE,
+    Value,
+
+    reader::{
+        BinarySource,
+        BytesBinarySource,
+        ConfiguredReader,
+        IOBinarySource,
+        Reader,
+        ReaderResult,
+    },
+    repr::Annotations,
+    signed_integer::SignedInteger,
 };
 
 use crate::error::{self, ExpectedKind, Received, is_eof_io_error, io_syntax_error};
@@ -264,7 +275,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
             }
             Tag::Embedded => {
                 let v = self.demand_next(read_annotations)?;
-                Value::Domain(IOValue::from_preserves(v)).wrap()
+                Value::Domain(v).wrap()
             }
             Tag::SmallInteger(v) => {
                 // TODO: prebuild these in value.rs

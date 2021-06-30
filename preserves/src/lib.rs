@@ -11,7 +11,7 @@ pub mod value;
 #[cfg(test)]
 mod dom {
     use super::value::{
-        Value, IOValue, NestedValue, PlainValue, Domain,
+        Value, IOValue, IOResult, NestedValue, PlainValue, Domain,
         PackedWriter,
     };
 
@@ -22,7 +22,7 @@ mod dom {
     }
 
     impl Domain for Dom {
-        fn from_preserves(v: IOValue) -> Self {
+        fn from_preserves(v: IOValue) -> IOResult<Self> {
             panic!("Cannot decode IOValue to Dom: {:?}", v);
         }
 

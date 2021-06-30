@@ -16,11 +16,12 @@ use std::vec::Vec;
 pub use std::collections::BTreeSet as Set;
 pub use std::collections::BTreeMap as Map;
 
+use super::IOResult;
 use super::signed_integer::SignedInteger;
 use crate::error::{Error, ExpectedKind, Received};
 
 pub trait Domain: Sized + Debug + Clone + Eq + Hash + Ord {
-    fn from_preserves(v: IOValue) -> Self;
+    fn from_preserves(v: IOValue) -> IOResult<Self>;
     fn as_preserves(&self) -> IOValue;
 }
 
@@ -39,19 +40,19 @@ pub trait NestedValue<D: Domain>: Sized + Debug + Clone + Eq + Hash + Ord {
         self.value().fmt(f)
     }
 
-    fn copy_via<M: NestedValue<E>, E: Domain, F>(&self, f: &F) -> M
+    fn copy_via<M: NestedValue<E>, E: Domain, F>(&self, f: &F) -> IOResult<M>
     where
-        F: Fn(&D) -> Value<M, E>
+        F: Fn(&D) -> IOResult<Value<M, E>>
     {
-        M::wrap(self.annotations().copy_via(f), self.value().copy_via(f))
+        Ok(M::wrap(self.annotations().copy_via(f)?, self.value().copy_via(f)?))
     }
 
     fn to_io_value(&self) -> IOValue {
-        self.copy_via(&|d| d.as_preserves().value().clone())
+        self.copy_via(&|d| Ok(d.as_preserves().value().clone())).unwrap()
     }
 
-    fn from_io_value(v: &IOValue) -> Self {
-        v.copy_via(&|d| Value::Domain(D::from_preserves(d.clone())))
+    fn from_io_value(v: &IOValue) -> IOResult<Self> {
+        v.copy_via(&|d| Ok(Value::Domain(D::from_preserves(d.clone())?)))
     }
 }
 
@@ -739,11 +740,11 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         self.as_embedded().ok_or_else(|| self.expected(ExpectedKind::Embedded))
     }
 
-    pub fn copy_via<M: NestedValue<E>, E: Domain, F>(&self, f: &F) -> Value<M, E>
+    pub fn copy_via<M: NestedValue<E>, E: Domain, F>(&self, f: &F) -> IOResult<Value<M, E>>
     where
-        F: Fn(&D) -> Value<M, E>
+        F: Fn(&D) -> IOResult<Value<M, E>>
     {
-        match self {
+        Ok(match self {
             Value::Boolean(b) => Value::Boolean(*b),
             Value::Float(f) => Value::Float(f.clone()),
             Value::Double(d) => Value::Double(d.clone()),
@@ -752,13 +753,17 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
             Value::ByteString(ref v) => Value::ByteString(v.clone()),
             Value::Symbol(ref v) => Value::Symbol(v.clone()),
             Value::Record(ref r) =>
-                Value::Record(Record(r.fields_vec().iter().map(|a| a.copy_via(f)).collect())),
-            Value::Sequence(ref v) => Value::Sequence(v.iter().map(|a| a.copy_via(f)).collect()),
-            Value::Set(ref v) => Value::Set(v.iter().map(|a| a.copy_via(f)).collect()),
+                Value::Record(Record(r.fields_vec().iter().map(|a| a.copy_via(f))
+                                     .collect::<Result<Vec<_>, _>>()?)),
+            Value::Sequence(ref v) => Value::Sequence(v.iter().map(|a| a.copy_via(f))
+                                                      .collect::<IOResult<Vec<_>>>()?),
+            Value::Set(ref v) => Value::Set(v.iter().map(|a| a.copy_via(f))
+                                            .collect::<IOResult<Set<_>>>()?),
             Value::Dictionary(ref v) =>
-                Value::Dictionary(v.iter().map(|(a,b)| (a.copy_via(f), b.copy_via(f))).collect()),
-            Value::Domain(d) => f(d),
-        }
+                Value::Dictionary(v.iter().map(|(a,b)| Ok((a.copy_via(f)?, b.copy_via(f)?)))
+                                  .collect::<IOResult<Map<_, _>>>()?),
+            Value::Domain(d) => f(d)?,
+        })
     }
 }
 
@@ -808,7 +813,8 @@ pub fn serialize_nested_value<S, N, D: Domain>(v: &N, serializer: S) ->
 pub fn deserialize_nested_value<'de, D, N, Dom: Domain>(deserializer: D) ->
     Result<N, D::Error> where D: serde::Deserializer<'de>, N: NestedValue<Dom> + serde::Deserialize<'de>
 {
-    Ok(N::from_io_value(&super::magic::input_value(deserializer)?))
+    N::from_io_value(&super::magic::input_value(deserializer)?)
+        .map_err(|e| serde::de::Error::custom(format!("{:?}", e)))
 }
 
 //---------------------------------------------------------------------------
@@ -847,16 +853,17 @@ impl<N: NestedValue<D>, D: Domain> Annotations<N, D> {
         self
     }
 
-    pub fn copy_via<M: NestedValue<E>, E: Domain, F>(&self, f: &F) -> Annotations<M, E>
+    pub fn copy_via<M: NestedValue<E>, E: Domain, F>(&self, f: &F) -> IOResult<Annotations<M, E>>
     where
-        F: Fn(&D) -> Value<M, E>
+        F: Fn(&D) -> IOResult<Value<M, E>>
     {
-        match self.0 {
+        Ok(match self.0 {
             None =>
                 Annotations(None, PhantomData),
             Some(ref b) =>
-                Annotations(Some(b.iter().map(|a| a.copy_via(f)).collect()), PhantomData),
-        }
+                Annotations(Some(b.iter().map(|a| a.copy_via(f)).collect::<Result<Vec<_>, _>>()?),
+                            PhantomData),
+        })
     }
 }
 
@@ -1060,8 +1067,8 @@ pub struct IOValue(Arc<AnnotatedValue<IOValue, IOValue>>);
 pub type UnwrappedIOValue = Value<IOValue, IOValue>;
 
 impl Domain for IOValue {
-    fn from_preserves(v: IOValue) -> Self {
-        v
+    fn from_preserves(v: IOValue) -> IOResult<Self> {
+        Ok(v)
     }
 
     fn as_preserves(&self) -> IOValue {
@@ -1106,8 +1113,8 @@ impl NestedValue<IOValue> for IOValue {
         self.clone()
     }
 
-    fn from_io_value(v: &IOValue) -> Self {
-        v.clone()
+    fn from_io_value(v: &IOValue) -> IOResult<Self> {
+        Ok(v.clone())
     }
 }
 

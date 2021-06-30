@@ -33,6 +33,8 @@ pub use repr::FALSE;
 pub use repr::TRUE;
 pub use repr::EMPTY_SEQ;
 
+pub type IOResult<T> = std::result::Result<T, std::io::Error>;
+
 pub fn invert_map<A, B>(m: &Map<A, B>) -> Map<B, A>
     where A: Clone, B: Clone + Ord
 {

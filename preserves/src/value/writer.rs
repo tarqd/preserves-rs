@@ -1,7 +1,7 @@
 use num::bigint::BigInt;
 use std::io::Error;
 use super::signed_integer::SignedIntegerRepr;
-use super::repr::{Domain, Value, NestedValue, IOValue, UnwrappedIOValue, Float, Double};
+use super::repr::{Value, NestedValue, IOValue, UnwrappedIOValue, Float, Double};
 
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -87,11 +87,11 @@ pub trait Writer: Sized {
             Value::SignedInteger(n) => match n.repr() {
                 SignedIntegerRepr::I128(i) => self.write_i128(*i),
                 SignedIntegerRepr::U128(u) => self.write_u128(*u),
-                SignedIntegerRepr::Big(ref n) => self.write_int(n),
+                SignedIntegerRepr::Big(n) => self.write_int(n),
             }
-            Value::String(ref s) => self.write_string(s),
-            Value::ByteString(ref bs) => self.write_bytes(bs),
-            Value::Symbol(ref s) => self.write_symbol(s),
+            Value::String(s) => self.write_string(s),
+            Value::ByteString(bs) => self.write_bytes(bs),
+            Value::Symbol(s) => self.write_symbol(s),
             Value::Record(r) => {
                 let mut c = self.start_record(Some(r.arity()))?;
                 c.extend()?;
@@ -104,7 +104,7 @@ pub trait Writer: Sized {
                 }
                 self.end_seq(c)
             }
-            Value::Sequence(ref vs) => {
+            Value::Sequence(vs) => {
                 let mut c = self.start_sequence(Some(vs.len()))?;
                 for v in vs {
                     c.extend()?;
@@ -113,7 +113,7 @@ pub trait Writer: Sized {
                 }
                 self.end_seq(c)
             }
-            Value::Set(ref vs) => {
+            Value::Set(vs) => {
                 let mut c = self.start_set(Some(vs.len()))?;
                 for v in vs {
                     c.extend()?;
@@ -122,7 +122,7 @@ pub trait Writer: Sized {
                 }
                 self.end_set(c)
             }
-            Value::Dictionary(ref vs) => {
+            Value::Dictionary(vs) => {
                 let mut c = self.start_dictionary(Some(vs.len()))?;
                 for (k, v) in vs {
                     c.extend()?;
@@ -132,9 +132,9 @@ pub trait Writer: Sized {
                 }
                 self.end_set(c)
             }
-            Value::Domain(ref d) => {
+            Value::Domain(d) => {
                 let mut c = self.start_embedded()?;
-                c.write(&d.as_preserves())?;
+                c.write(&d)?;
                 self.end_embedded(c)
             }
         }
