@@ -242,13 +242,13 @@ impl<N: NestedValue<D>, D: Domain> Debug for Value<N, D> {
             Value::Float(Float(v)) => write!(f, "{:?}f", v),
             Value::Double(Double(v)) => write!(f, "{:?}", v),
             Value::SignedInteger(v) => write!(f, "{}", v),
-            Value::String(ref v) => write!(f, "{:?}", v), // TODO: proper escaping!
-            Value::ByteString(ref v) => {
+            Value::String(v) => write!(f, "{:?}", v), // TODO: proper escaping!
+            Value::ByteString(v) => {
                 f.write_str("#x\"")?;
                 for b in v { write!(f, "{:02x}", b)? }
                 f.write_str("\"")
             }
-            Value::Symbol(ref v) => {
+            Value::Symbol(v) => {
                 // TODO: proper escaping!
                 if v.is_empty() {
                     f.write_str("||")
@@ -256,7 +256,7 @@ impl<N: NestedValue<D>, D: Domain> Debug for Value<N, D> {
                     write!(f, "{}", v)
                 }
             }
-            Value::Record(ref r) => {
+            Value::Record(r) => {
                 f.write_str("<")?;
                 r.label().fmt(f)?;
                 for v in r.fields() {
@@ -265,13 +265,13 @@ impl<N: NestedValue<D>, D: Domain> Debug for Value<N, D> {
                 }
                 f.write_str(">")
             }
-            Value::Sequence(ref v) => v.fmt(f),
-            Value::Set(ref v) => {
+            Value::Sequence(v) => v.fmt(f),
+            Value::Set(v) => {
                 f.write_str("#")?;
                 f.debug_set().entries(v.iter()).finish()
             }
-            Value::Dictionary(ref v) => f.debug_map().entries(v.iter()).finish(),
-            Value::Domain(ref d) => write!(f, "#!{:?}", d),
+            Value::Dictionary(v) => f.debug_map().entries(v.iter()).finish(),
+            Value::Domain(d) => write!(f, "#!{:?}", d),
         }
     }
 }
@@ -292,15 +292,15 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_boolean(&self) -> Option<bool> {
-        if let Value::Boolean(b) = *self {
-            Some(b)
+        if let Value::Boolean(b) = self {
+            Some(*b)
         } else {
             None
         }
     }
 
     pub fn as_boolean_mut(&mut self) -> Option<&mut bool> {
-        if let Value::Boolean(ref mut b) = *self {
+        if let Value::Boolean(b) = self {
             Some(b)
         } else {
             None
@@ -315,48 +315,80 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
         self.as_float().is_some()
     }
 
-    pub fn as_float(&self) -> Option<f32> {
-        if let Value::Float(Float(f)) = *self {
+    pub fn as_float(&self) -> Option<&Float> {
+        if let Value::Float(f) = self {
             Some(f)
         } else {
             None
         }
     }
 
-    pub fn as_float_mut(&mut self) -> Option<&mut f32> {
-        if let Value::Float(Float(ref mut f)) = *self {
+    pub fn as_float_mut(&mut self) -> Option<&mut Float> {
+        if let Value::Float(f) = self {
             Some(f)
         } else {
             None
         }
     }
 
-    pub fn to_float(&self) -> Result<f32, Error> {
+    pub fn to_float(&self) -> Result<&Float, Error> {
         self.as_float().ok_or_else(|| self.expected(ExpectedKind::Float))
+    }
+
+    pub fn is_f32(&self) -> bool {
+        self.is_float()
+    }
+
+    pub fn as_f32(&self) -> Option<f32> {
+        self.as_float().map(|f| f.0)
+    }
+
+    pub fn as_f32_mut(&mut self) -> Option<&mut f32> {
+        self.as_float_mut().map(|f| &mut f.0)
+    }
+
+    pub fn to_f32(&self) -> Result<f32, Error> {
+        self.to_float().map(|f| f.0)
     }
 
     pub fn is_double(&self) -> bool {
         self.as_double().is_some()
     }
 
-    pub fn as_double(&self) -> Option<f64> {
-        if let Value::Double(Double(f)) = *self {
+    pub fn as_double(&self) -> Option<&Double> {
+        if let Value::Double(f) = self {
             Some(f)
         } else {
             None
         }
     }
 
-    pub fn as_double_mut(&mut self) -> Option<&mut f64> {
-        if let Value::Double(Double(ref mut f)) = *self {
+    pub fn as_double_mut(&mut self) -> Option<&mut Double> {
+        if let Value::Double(f) = self {
             Some(f)
         } else {
             None
         }
     }
 
-    pub fn to_double(&self) -> Result<f64, Error> {
+    pub fn to_double(&self) -> Result<&Double, Error> {
         self.as_double().ok_or_else(|| self.expected(ExpectedKind::Double))
+    }
+
+    pub fn is_f64(&self) -> bool {
+        self.is_double()
+    }
+
+    pub fn as_f64(&self) -> Option<f64> {
+        self.as_double().map(|f| f.0)
+    }
+
+    pub fn as_f64_mut(&mut self) -> Option<&mut f64> {
+        self.as_double_mut().map(|f| &mut f.0)
+    }
+
+    pub fn to_f64(&self) -> Result<f64, Error> {
+        self.to_double().map(|f| f.0)
     }
 
     pub fn is_signedinteger(&self) -> bool {
@@ -364,7 +396,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_signedinteger(&self) -> Option<&SignedInteger> {
-        if let Value::SignedInteger(ref n) = *self {
+        if let Value::SignedInteger(n) = self {
             Some(n)
         } else {
             None
@@ -372,7 +404,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_signedinteger_mut(&mut self) -> Option<&mut SignedInteger> {
-        if let Value::SignedInteger(ref mut n) = *self {
+        if let Value::SignedInteger(n) = self {
             Some(n)
         } else {
             None
@@ -499,7 +531,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_string(&self) -> Option<&String> {
-        if let Value::String(ref s) = *self {
+        if let Value::String(s) = self {
             Some(s)
         } else {
             None
@@ -507,7 +539,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_string_mut(&mut self) -> Option<&mut String> {
-        if let Value::String(ref mut s) = *self {
+        if let Value::String(s) = self {
             Some(s)
         } else {
             None
@@ -523,7 +555,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_bytestring(&self) -> Option<&Vec<u8>> {
-        if let Value::ByteString(ref s) = *self {
+        if let Value::ByteString(s) = self {
             Some(s)
         } else {
             None
@@ -531,7 +563,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_bytestring_mut(&mut self) -> Option<&mut Vec<u8>> {
-        if let Value::ByteString(ref mut s) = *self {
+        if let Value::ByteString(s) = self {
             Some(s)
         } else {
             None
@@ -551,7 +583,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_symbol(&self) -> Option<&String> {
-        if let Value::Symbol(ref s) = *self {
+        if let Value::Symbol(s) = self {
             Some(s)
         } else {
             None
@@ -559,7 +591,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_symbol_mut(&mut self) -> Option<&mut String> {
-        if let Value::Symbol(ref mut s) = *self {
+        if let Value::Symbol(s) = self {
             Some(s)
         } else {
             None
@@ -581,7 +613,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_record(&self, arity: Option<usize>) -> Option<&Record<N>> {
-        if let Value::Record(ref r) = *self {
+        if let Value::Record(r) = self {
             match arity {
                 Some(expected) if r.arity() == expected => Some(r),
                 Some(_other) => None,
@@ -593,7 +625,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_record_mut(&mut self, arity: Option<usize>) -> Option<&mut Record<N>> {
-        if let Value::Record(ref mut r) = *self {
+        if let Value::Record(r) = self {
             match arity {
                 Some(expected) if r.arity() == expected => Some(r),
                 Some(_other) => None,
@@ -629,7 +661,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     pub fn as_simple_record(&self, label: &str, arity: Option<usize>) -> Option<&[N]> {
         self.as_record(arity).and_then(|r| {
             match r.label().value() {
-                Value::Symbol(ref s) if s == label => Some(r.fields()),
+                Value::Symbol(s) if s == label => Some(r.fields()),
                 _ => None
             }
         })
@@ -657,7 +689,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_sequence(&self) -> Option<&Vec<N>> {
-        if let Value::Sequence(ref s) = *self {
+        if let Value::Sequence(s) = self {
             Some(s)
         } else {
             None
@@ -665,7 +697,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_sequence_mut(&mut self) -> Option<&mut Vec<N>> {
-        if let Value::Sequence(ref mut s) = *self {
+        if let Value::Sequence(s) = self {
             Some(s)
         } else {
             None
@@ -681,7 +713,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_set(&self) -> Option<&Set<N>> {
-        if let Value::Set(ref s) = *self {
+        if let Value::Set(s) = self {
             Some(s)
         } else {
             None
@@ -689,7 +721,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_set_mut(&mut self) -> Option<&mut Set<N>> {
-        if let Value::Set(ref mut s) = *self {
+        if let Value::Set(s) = self {
             Some(s)
         } else {
             None
@@ -705,7 +737,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_dictionary(&self) -> Option<&Map<N, N>> {
-        if let Value::Dictionary(ref s) = *self {
+        if let Value::Dictionary(s) = self {
             Some(s)
         } else {
             None
@@ -713,7 +745,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_dictionary_mut(&mut self) -> Option<&mut Map<N, N>> {
-        if let Value::Dictionary(ref mut s) = *self {
+        if let Value::Dictionary(s) = self {
             Some(s)
         } else {
             None
@@ -729,7 +761,7 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
     }
 
     pub fn as_embedded(&self) -> Option<&D> {
-        if let Value::Domain(ref d) = *self {
+        if let Value::Domain(d) = self {
             Some(d)
         } else {
             None
@@ -748,18 +780,18 @@ impl<N: NestedValue<D>, D: Domain> Value<N, D> {
             Value::Boolean(b) => Value::Boolean(*b),
             Value::Float(f) => Value::Float(f.clone()),
             Value::Double(d) => Value::Double(d.clone()),
-            Value::SignedInteger(ref n) => Value::SignedInteger(n.clone()),
-            Value::String(ref s) => Value::String(s.clone()),
-            Value::ByteString(ref v) => Value::ByteString(v.clone()),
-            Value::Symbol(ref v) => Value::Symbol(v.clone()),
-            Value::Record(ref r) =>
+            Value::SignedInteger(n) => Value::SignedInteger(n.clone()),
+            Value::String(s) => Value::String(s.clone()),
+            Value::ByteString(v) => Value::ByteString(v.clone()),
+            Value::Symbol(v) => Value::Symbol(v.clone()),
+            Value::Record(r) =>
                 Value::Record(Record(r.fields_vec().iter().map(|a| a.copy_via(f))
                                      .collect::<Result<Vec<_>, _>>()?)),
-            Value::Sequence(ref v) => Value::Sequence(v.iter().map(|a| a.copy_via(f))
+            Value::Sequence(v) => Value::Sequence(v.iter().map(|a| a.copy_via(f))
                                                       .collect::<IOResult<Vec<_>>>()?),
-            Value::Set(ref v) => Value::Set(v.iter().map(|a| a.copy_via(f))
+            Value::Set(v) => Value::Set(v.iter().map(|a| a.copy_via(f))
                                             .collect::<IOResult<Set<_>>>()?),
-            Value::Dictionary(ref v) =>
+            Value::Dictionary(v) =>
                 Value::Dictionary(v.iter().map(|(a,b)| Ok((a.copy_via(f)?, b.copy_via(f)?)))
                                   .collect::<IOResult<Map<_, _>>>()?),
             Value::Domain(d) => f(d)?,
@@ -833,9 +865,9 @@ impl<N: NestedValue<D>, D: Domain> Annotations<N, D> {
     }
 
     pub fn maybe_slice(&self) -> Option<&[N]> {
-        match self.0 {
+        match &self.0 {
             None => None,
-            Some(ref b) => Some(&&b[..]),
+            Some(b) => Some(&b[..]),
         }
     }
 
@@ -857,10 +889,10 @@ impl<N: NestedValue<D>, D: Domain> Annotations<N, D> {
     where
         F: Fn(&D) -> IOResult<Value<M, E>>
     {
-        Ok(match self.0 {
+        Ok(match &self.0 {
             None =>
                 Annotations(None, PhantomData),
-            Some(ref b) =>
+            Some(b) =>
                 Annotations(Some(b.iter().map(|a| a.copy_via(f)).collect::<Result<Vec<_>, _>>()?),
                             PhantomData),
         })

@@ -41,8 +41,8 @@ pub trait Reader<'de> {
     fn next_u64(&mut self) -> ReaderResult<u64> { self.demand_next(false)?.value().to_u64() }
     fn next_i128(&mut self) -> ReaderResult<i128> { self.demand_next(false)?.value().to_i128() }
     fn next_u128(&mut self) -> ReaderResult<u128> { self.demand_next(false)?.value().to_u128() }
-    fn next_float(&mut self) -> ReaderResult<f32> { self.demand_next(false)?.value().to_float() }
-    fn next_double(&mut self) -> ReaderResult<f64> { self.demand_next(false)?.value().to_double() }
+    fn next_f32(&mut self) -> ReaderResult<f32> { self.demand_next(false)?.value().to_f32() }
+    fn next_f64(&mut self) -> ReaderResult<f64> { self.demand_next(false)?.value().to_f64() }
     fn next_char(&mut self) -> ReaderResult<char> { self.demand_next(false)?.value().to_char() }
 
     fn next_str(&mut self) -> ReaderResult<Cow<'de, str>> {

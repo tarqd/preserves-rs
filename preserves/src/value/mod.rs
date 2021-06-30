@@ -16,6 +16,8 @@ pub use reader::Reader;
 pub use repr::AnnotatedValue;
 pub use repr::ArcValue;
 pub use repr::Domain;
+pub use repr::Double;
+pub use repr::Float;
 pub use repr::IOValue;
 pub use repr::Map;
 pub use repr::NestedValue;

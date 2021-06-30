@@ -103,12 +103,12 @@ impl<'r, 'de, 'a, R: Reader<'de>> serde::de::Deserializer<'de> for &'a mut Deser
 
     fn deserialize_f32<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_f32(self.read.next_float()?)
+        visitor.visit_f32(self.read.next_f32()?)
     }
 
     fn deserialize_f64<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_f64(self.read.next_double()?)
+        visitor.visit_f64(self.read.next_f64()?)
     }
 
     fn deserialize_char<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>

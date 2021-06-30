@@ -118,17 +118,17 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer<'de>
 
     fn deserialize_f32<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        match self.input.value().as_double() {
+        match self.input.value().as_f64() {
             Some(d) => visitor.visit_f32(d as f32),
-            None => visitor.visit_f32(self.input.value().to_float()?),
+            None => visitor.visit_f32(self.input.value().to_f32()?),
         }
     }
 
     fn deserialize_f64<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        match self.input.value().as_float() {
+        match self.input.value().as_f32() {
             Some(f) => visitor.visit_f64(f as f64),
-            None => visitor.visit_f64(self.input.value().to_double()?),
+            None => visitor.visit_f64(self.input.value().to_f64()?),
         }
     }
 

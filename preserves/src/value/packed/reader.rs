@@ -401,7 +401,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
     fn next_u64(&mut self) -> ReaderResult<u64>   { self.next_unsigned(|n| n.to_u64()) }
     fn next_u128(&mut self) -> ReaderResult<u128> { self.next_unsigned(|n| n.to_u128()) }
 
-    fn next_float(&mut self) -> ReaderResult<f32> {
+    fn next_f32(&mut self) -> ReaderResult<f32> {
         match self.peek_next_nonannotation_tag()? {
             Tag::Float => {
                 self.skip()?;
@@ -419,7 +419,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
         }
     }
 
-    fn next_double(&mut self) -> ReaderResult<f64> {
+    fn next_f64(&mut self) -> ReaderResult<f64> {
         match self.peek_next_nonannotation_tag()? {
             Tag::Float => {
                 self.skip()?;
