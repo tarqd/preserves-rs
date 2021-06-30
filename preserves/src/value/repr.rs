@@ -11,6 +11,7 @@ use std::marker::PhantomData;
 use std::ops::Index;
 use std::ops::IndexMut;
 use std::string::String;
+use std::sync::Arc;
 use std::vec::Vec;
 
 pub use std::collections::BTreeSet as Set;
@@ -23,6 +24,16 @@ use crate::error::{Error, ExpectedKind, Received};
 pub trait Domain: Sized + Debug + Clone + Eq + Hash + Ord {
     fn from_preserves(v: IOValue) -> IOResult<Self>;
     fn as_preserves(&self) -> IOValue;
+}
+
+impl<D: Domain> Domain for Arc<D> {
+    fn from_preserves(v: IOValue) -> IOResult<Self> {
+        Ok(Arc::new(D::from_preserves(v)?))
+    }
+
+    fn as_preserves(&self) -> IOValue {
+        D::as_preserves(self)
+    }
 }
 
 pub trait NestedValue<D: Domain>: Sized + Debug + Clone + Eq + Hash + Ord {
@@ -1045,8 +1056,6 @@ impl<'de, Dom: Domain> serde::Deserialize<'de> for RcValue<Dom> {
 }
 
 //---------------------------------------------------------------------------
-
-use std::sync::Arc;
 
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ArcValue<D: Domain>(Arc<AnnotatedValue<ArcValue<D>, D>>);
