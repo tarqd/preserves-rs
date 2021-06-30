@@ -11,7 +11,7 @@ use super::types::*;
 pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
     m.define_function(
         |mut ctxt| {
-            let mut body = Vec::new();
+            let mut body = vec![item("let value = &value;")];
 
             match d {
                 Definition::Or { pattern_0, pattern_1, pattern_n } => {
@@ -26,7 +26,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 let dest = pattern_parser(&mut ctxt, pat, "value", None, &mut body);
                                 let dest = dest.as_ref().map(String::as_str);
                                 construct(&ctxt, ctorname, false, &pattern_type(pat), dest, &mut body);
-                                item(seq!["fn ", fname.clone(), "(value: &preserves::value::IOValue) -> ",
+                                item(seq!["fn ", fname.clone(), "(value: &_Any) -> ",
                                           "std::result::Result<", names::render_constructor(n), ", ()> ",
                                           block(body)])
                             });
@@ -49,10 +49,10 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
             }
 
-            item(seq!["impl std::convert::TryFrom", anglebrackets!["&preserves::value::IOValue"], " for ",
+            item(seq!["impl std::convert::TryFrom", anglebrackets!["_Any"], " for ",
                       names::render_constructor(n), " ", block![
                           seq!["type Error = ();"],
-                          seq!["fn try_from(value: &preserves::value::IOValue) -> ",
+                          seq!["fn try_from(value: _Any) -> ",
                                "std::result::Result<Self, Self::Error> ",
                                block(body)]]])
         });
@@ -176,7 +176,7 @@ fn simple_pattern_parser(
             let tf = name![ctxt.m.render_ref(&**r), "try_from"];
             push_let(body,
                      item(dest.to_owned()),
-                     item(seq![tf, parens![src.to_owned()], "?"]));
+                     item(seq![tf, parens![seq![src.to_owned(), ".clone()"]], "?"]));
             dest
         },
     }

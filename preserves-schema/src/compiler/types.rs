@@ -129,7 +129,7 @@ pub fn promote(p: &NamedSimplePattern) -> NamedPattern {
 
 pub fn field_type(p: &SimplePattern) -> TField {
     match p {
-        SimplePattern::Any => TField::Base("preserves::value::IOValue".to_owned()),
+        SimplePattern::Any => TField::Base("_Any".to_owned()),
         SimplePattern::Atom { atom_kind: k } =>
             match **k {
                 AtomKind::Boolean => TField::Base("bool".to_owned()),
@@ -195,7 +195,7 @@ pub fn render_definition_type(
     n: &str,
     t: &TDefinition,
 ) -> impl Emittable {
-    seq!["#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone)]\n",
+    seq!["#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]\n",
          match t {
              TDefinition::Union(items) =>
                  seq!["pub enum ", names::render_constructor(n), " ", braces(

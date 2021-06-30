@@ -1,16 +1,16 @@
-use preserves::value::{Map, IOValue};
-
 use crate::*;
 use crate::syntax::block::Item;
 use crate::syntax::block::constructors::*;
 use crate::gen::schema::*;
+
+use preserves::value::Map;
 
 use super::CompilerConfig;
 use super::types;
 
 pub struct ModuleContext<'m> {
     pub config: &'m CompilerConfig,
-    pub literals: Map<IOValue, String>,
+    pub literals: Map<_Any, String>,
     pub typedefs: Vec<Item>,
     pub functiondefs: Vec<Item>,
 }
@@ -37,7 +37,7 @@ impl<'m> ModuleContext<'m> {
         }
     }
 
-    pub fn define_literal(&mut self, v: &IOValue) -> String {
+    pub fn define_literal(&mut self, v: &_Any) -> String {
         let next_id = format!("LIT{}", self.literals.len());
         "&*".to_owned() + self.literals.entry(v.clone()).or_insert(next_id)
     }

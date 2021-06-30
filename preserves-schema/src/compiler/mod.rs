@@ -12,6 +12,7 @@ use crate::syntax::block::constructors::*;
 
 use glob::glob;
 use preserves::value::Map;
+use preserves::value::NestedValue;
 use preserves::value::PackedReader;
 use preserves::value::Reader;
 use preserves::value::Set;
@@ -55,9 +56,9 @@ impl CompilerConfig {
         for i in inputs {
             let mut f = File::open(&i)?;
             let mut reader = PackedReader::decode_read(&mut f);
-            let blob = reader.demand_next(false)?;
+            let blob = _Any::from_io_value(&reader.demand_next(false)?)?;
 
-            if let Ok(s) = Schema::try_from(&blob) {
+            if let Ok(s) = Schema::try_from(blob.clone()) {
                 let prefix = i.file_stem().ok_or_else(
                     || Error::new(ErrorKind::InvalidData, format!("Bad schema file stem: {:?}", i)))?
                     .to_str().ok_or_else(
@@ -66,7 +67,7 @@ impl CompilerConfig {
                 return Ok(());
             }
 
-            if let Ok(Bundle { modules }) = Bundle::try_from(&blob) {
+            if let Ok(Bundle { modules }) = Bundle::try_from(blob) {
                 for (ModulePath(k), v) in modules.0 {
                     self.bundle.insert(k, v);
                 }
@@ -103,6 +104,7 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
             EmbeddedTypeName::False => item("preserves::value::IOValue".to_owned()),
             EmbeddedTypeName::Ref(r) => m.render_ref(&**r),
         }, ";"]));
+        m.define_type(item(seq!["pub type _Any = preserves::value::ArcValue<_Ptr>;"]));
 
         for (n, d) in &v.definitions.0 {
             m.define_type(item(types::render_definition_type(&m, n, &types::definition_type(d))));
@@ -123,8 +125,8 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
 
         lines.push("lazy_static! {".to_owned());
         for (value, name) in m.literals {
-            let bs = preserves::value::PackedWriter::encode(&value).unwrap();
-            lines.push(format!("    pub static ref {}: preserves::value::IOValue = /* {:?} */ preserves::value::packed::from_bytes(&vec!{:?}).unwrap();",
+            let bs = preserves::value::PackedWriter::encode(&value.to_io_value()).unwrap();
+            lines.push(format!("    pub static ref {}: _Any = /* {:?} */ _Any::from_io_value(&preserves::value::packed::from_bytes(&vec!{:?}).unwrap()).unwrap();",
                                name,
                                value,
                                bs));
