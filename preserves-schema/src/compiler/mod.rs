@@ -102,7 +102,7 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
 
         m.define_type(item(seq!["pub type _Ptr = ", match &v.embedded_type {
             EmbeddedTypeName::False => item("preserves::value::IOValue".to_owned()),
-            EmbeddedTypeName::Ref(r) => m.render_ref(&**r),
+            EmbeddedTypeName::Ref(r) => item(seq!["std::sync::Arc", anglebrackets![m.render_ref(&**r)]]),
         }, ";"]));
         m.define_type(item(seq!["pub type _Any = preserves::value::ArcValue<_Ptr>;"]));
 

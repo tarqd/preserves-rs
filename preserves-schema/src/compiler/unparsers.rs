@@ -133,7 +133,7 @@ fn simple_pattern_unparser(
             }
         }
         SimplePattern::Embedded { .. } =>
-            item(seq!["preserves::value::Value::Domain(", src.as_ref().unwrap().to_owned(), ").wrap()"]),
+            item(seq!["preserves::value::Value::Domain(", src.as_ref().unwrap().to_owned(), ".clone()).wrap()"]),
         SimplePattern::Lit { value } =>
             item(seq![parens![ctxt.m.define_literal(value)], ".clone()"]),
         SimplePattern::Seqof { pattern } => {
