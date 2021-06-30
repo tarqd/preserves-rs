@@ -7,3 +7,7 @@ pub fn render_constructor(n: &str) -> String {
 pub fn render_fieldname(n: &str) -> String {
     n.to_case(Case::Snake)
 }
+
+pub fn render_modname(n: &str) -> String {
+    n.to_case(Case::Snake)
+}

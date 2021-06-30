@@ -6,6 +6,7 @@ use crate::gen::schema::*;
 use preserves::value::Map;
 
 use super::CompilerConfig;
+use super::names;
 use super::types;
 
 pub struct ModuleContext<'m> {
@@ -59,7 +60,7 @@ impl<'m> ModuleContext<'m> {
                 } else {
                     let mut items = Vec::new();
                     items.push(item(self.config.fully_qualified_module_prefix.to_owned()));
-                    for p in &r.module.0 { items.push(item(p.to_owned())); }
+                    for p in &r.module.0 { items.push(item(names::render_modname(p))) }
                     items.push(item(r.name.to_owned()));
                     item(name(items))
                 }

@@ -95,8 +95,9 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
     for (k, v) in config.bundle.iter() {
         let mut output_path = config.output_dir.clone();
         output_path.extend(k);
-        output_path.set_extension("rs");
         let module_name = output_path.file_stem().unwrap().to_str().unwrap().to_owned();
+        let module_name = names::render_modname(&module_name);
+        output_path.set_file_name(format!("{}.rs", module_name));
         DirBuilder::new().recursive(true).create(output_path.parent().unwrap())?;
         let mut m = context::ModuleContext::new(config);
 
