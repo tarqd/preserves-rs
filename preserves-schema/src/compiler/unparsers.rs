@@ -7,7 +7,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use super::codegen::*;
-use super::context::{ModuleContext, FunctionContext};
+use super::context::{ModuleContextMode, ModuleContext, FunctionContext};
 use super::names;
 use super::types::*;
 
@@ -82,7 +82,7 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
             }
 
             item(seq!["impl std::convert::From", anglebrackets![seq!["&", names::render_constructor(n)]],
-                      " for preserves::value::IOValue ", block![
+                      " for ", ctxt.m.target(), " ", block![
                           seq!["fn from(value: &", names::render_constructor(n), ") -> Self ",
                                block(body)]]])
         });
@@ -120,8 +120,14 @@ fn simple_pattern_unparser(
 ) -> Item {
     let src = &vc.src;
     match p {
-        SimplePattern::Any =>
-            item(seq![src.as_ref().unwrap().to_owned(), ".to_io_value()"]),
+        SimplePattern::Any => {
+            match ctxt.m.mode {
+                ModuleContextMode::TargetIOValue =>
+                    item(seq![src.as_ref().unwrap().to_owned(), ".to_io_value()"]),
+                ModuleContextMode::TargetAny =>
+                    item(seq![src.as_ref().unwrap().to_owned(), ".clone()"]),
+            }
+        }
         SimplePattern::Atom { atom_kind: k } => {
             match &**k {
                 AtomKind::Symbol =>
@@ -132,8 +138,14 @@ fn simple_pattern_unparser(
                     item(seq!["preserves::value::Value::from(", src.as_ref().unwrap().to_owned(), ").wrap()"])
             }
         }
-        SimplePattern::Embedded { .. } =>
-            item(seq!["preserves::value::Value::Domain(", src.as_ref().unwrap().to_owned(), ".as_preserves()).wrap()"]),
+        SimplePattern::Embedded { .. } => {
+            match ctxt.m.mode {
+                ModuleContextMode::TargetIOValue =>
+                    item(seq!["preserves::value::Value::Domain(", src.as_ref().unwrap().to_owned(), ".as_preserves()).wrap()"]),
+                ModuleContextMode::TargetAny =>
+                    item(seq!["preserves::value::Value::Domain(", src.as_ref().unwrap().to_owned(), ").wrap()"]),
+            }
+        }
         SimplePattern::Lit { value } =>
             item(seq![parens![ctxt.m.define_literal(value)], ".clone()"]),
         SimplePattern::Seqof { pattern } => {
@@ -166,7 +178,7 @@ fn simple_pattern_unparser(
                       ").collect()).wrap()"])
         }
         SimplePattern::Ref(_r) =>
-            item(seq!["preserves::value::IOValue::from(", src.as_ref().unwrap().to_owned(),
+            item(seq![ctxt.m.target(), "::from(", src.as_ref().unwrap().to_owned(),
                       if vc.is_struct { "" } else { ".as_ref()" },
                       ")"]),
     }

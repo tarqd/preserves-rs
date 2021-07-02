@@ -4,7 +4,7 @@ use crate::syntax::block::Item;
 use crate::syntax::block::constructors::*;
 
 use super::codegen::*;
-use super::context::{ModuleContext, FunctionContext};
+use super::context::{ModuleContextMode, ModuleContext, FunctionContext};
 use super::names;
 use super::types::*;
 
@@ -18,7 +18,8 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                     let mut ps = vec![&**pattern_0, &**pattern_1];
                     ps.extend(pattern_n);
                     for NamedAlternative { variant_label: name, pattern: pat } in ps {
-                        let fname = seq!["_parse_", names::render_fieldname(n), "_", names::render_fieldname(name)];
+                        let fname = seq![ctxt.m.target_prefix(), "parse_",
+                                         names::render_fieldname(n), "_", names::render_fieldname(name)];
                         let ctorname = item(name![names::render_constructor(n), names::render_constructor(name)]);
                         ctxt.m.define_function(
                             |mut ctxt| {
@@ -26,7 +27,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 let dest = pattern_parser(&mut ctxt, pat, "value", None, &mut body);
                                 let dest = dest.as_ref().map(String::as_str);
                                 construct(&ctxt, ctorname, false, &pattern_type(pat), dest, &mut body);
-                                item(seq!["fn ", fname.clone(), "(value: &preserves::value::IOValue) -> ",
+                                item(seq!["fn ", fname.clone(), "(value: &", ctxt.m.target(), ") -> ",
                                           "std::result::Result<", names::render_constructor(n), ", _support::ParseError> ",
                                           block(body)])
                             });
@@ -49,10 +50,10 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
             }
 
-            item(seq!["impl std::convert::TryFrom", anglebrackets!["preserves::value::IOValue"], " for ",
+            item(seq!["impl std::convert::TryFrom", anglebrackets![ctxt.m.target()], " for ",
                       names::render_constructor(n), " ", block![
                           seq!["type Error = _support::ParseError;"],
-                          seq!["fn try_from(value: preserves::value::IOValue) -> ",
+                          seq!["fn try_from(value: ", ctxt.m.target(), ") -> ",
                                "std::result::Result<Self, Self::Error> ",
                                block(body)]]])
         });
@@ -105,7 +106,12 @@ fn simple_pattern_parser(
     let dest = ctxt.gentempname();
     match p {
         SimplePattern::Any => {
-            push_let(body, item(dest.to_owned()), item(seq!["_Any::from_io_value", parens![src.to_owned()], "?"]));
+            match ctxt.m.mode {
+                ModuleContextMode::TargetIOValue =>
+                    push_let(body, item(dest.to_owned()), item(seq!["_Any::from_io_value", parens![src.to_owned()], "?"])),
+                ModuleContextMode::TargetAny =>
+                    push_let(body, item(dest.to_owned()), item(src.to_owned())),
+            }
             dest
         },
         SimplePattern::Atom { atom_kind: k } => {
@@ -122,10 +128,16 @@ fn simple_pattern_parser(
             dest
         },
         SimplePattern::Embedded { .. } => {
-            push_let(body, item(dest.to_owned()), item(seq![
-                "_Ptr::from_preserves",
-                parens![seq![src.to_owned(), ".value().to_embedded()?", ".clone()"]],
-                "?"]));
+            match ctxt.m.mode {
+                ModuleContextMode::TargetIOValue =>
+                    push_let(body, item(dest.to_owned()), item(seq![
+                        "_Ptr::from_preserves",
+                        parens![seq![src.to_owned(), ".value().to_embedded()?", ".clone()"]],
+                        "?"])),
+                ModuleContextMode::TargetAny =>
+                    push_let(body, item(dest.to_owned()), item(seq![
+                        parens![seq![src.to_owned(), ".value().to_embedded()?"]]])),
+            }
             dest
         },
         SimplePattern::Lit { value } => {

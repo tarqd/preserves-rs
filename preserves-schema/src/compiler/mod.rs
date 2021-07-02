@@ -92,6 +92,9 @@ pub fn expand_inputs(globs: &Vec<String>) -> Result<Vec<PathBuf>, Error> {
 }
 
 pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
+    let modes: Vec<context::ModuleContextMode> =
+        vec![context::ModuleContextMode::TargetIOValue, context::ModuleContextMode::TargetAny];
+
     for (k, v) in config.bundle.iter() {
         let mut output_path = config.output_dir.clone();
         output_path.extend(k);
@@ -109,8 +112,11 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
 
         for (n, d) in &v.definitions.0 {
             m.define_type(item(types::render_definition_type(&m, n, &types::definition_type(d))));
-            parsers::gen_definition_parser(&mut m, n, d);
-            unparsers::gen_definition_unparser(&mut m, n, d);
+            for mode in &modes {
+                m.mode = *mode;
+                parsers::gen_definition_parser(&mut m, n, d);
+                unparsers::gen_definition_unparser(&mut m, n, d);
+            }
         }
 
         //---------------------------------------------------------------------------
@@ -126,16 +132,28 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
         lines.push(format!("use {}::support as _support;", &config.support_crate));
         lines.push("".to_owned());
 
-        lines.push("_support::lazy_static! {".to_owned());
-        for (value, name) in m.literals {
-            let bs = preserves::value::PackedWriter::encode(&value.to_io_value()).unwrap();
-            lines.push(format!("    pub static ref {}: preserves::value::IOValue = /* {:?} */ preserves::value::packed::from_bytes(&vec!{:?}).unwrap();",
-                               name,
-                               value,
-                               bs));
+        for mode in &modes {
+            m.mode = *mode;
+            lines.push(format!("mod {} {{", m.target_prefix()));
+            lines.push("    use super::_Any;".to_owned());
+            lines.push("    use preserves::value::NestedValue;".to_owned());
+            lines.push("    use preserves::value::packed::from_bytes;".to_owned());
+            lines.push(format!("    use {}::support as _support;", &config.support_crate));
+            lines.push("    _support::lazy_static! {".to_owned());
+            for (value, name) in &m.literals {
+                let bs = preserves::value::PackedWriter::encode(&value.to_io_value()).unwrap();
+                lines.push(format!(
+                    "        pub static ref {}: {} = /* {:?} */ {}::from_io_value(&from_bytes(&vec!{:?}).unwrap()).unwrap();",
+                    name,
+                    m.target(),
+                    value,
+                    m.target(),
+                    bs));
+            }
+            lines.push("    }".to_owned());
+            lines.push("}".to_owned());
+            lines.push("".to_owned());
         }
-        lines.push("}".to_owned());
-        lines.push("".to_owned());
 
         for i in m.typedefs {
             lines.push(Formatter::to_string(i));

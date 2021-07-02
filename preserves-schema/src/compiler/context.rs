@@ -15,11 +15,18 @@ use super::CompilerConfig;
 use super::names;
 use super::types;
 
+#[derive(Clone, Copy)]
+pub enum ModuleContextMode {
+    TargetIOValue,
+    TargetAny,
+}
+
 pub struct ModuleContext<'m> {
     pub config: &'m CompilerConfig,
     pub literals: Map<_Any, String>,
     pub typedefs: Vec<Item>,
     pub functiondefs: Vec<Item>,
+    pub mode: ModuleContextMode,
 }
 
 pub struct FunctionContext<'a, 'm> {
@@ -45,6 +52,7 @@ impl<'m> ModuleContext<'m> {
             literals: Map::new(),
             typedefs: Vec::new(),
             functiondefs: Vec::new(),
+            mode: ModuleContextMode::TargetIOValue,
         }
     }
 
@@ -58,7 +66,7 @@ impl<'m> ModuleContext<'m> {
             _ => prefix
         };
         let next_id = next_id.to_case(Case::UpperSnake);
-        "&*".to_owned() + self.literals.entry(v.clone()).or_insert(next_id)
+        "&*".to_owned() + self.target_prefix() + "::" + self.literals.entry(v.clone()).or_insert(next_id)
     }
 
     pub fn define_type(&mut self, i: Item) {
@@ -84,6 +92,20 @@ impl<'m> ModuleContext<'m> {
                 }
             Some(s) =>
                 item(name![s.to_owned(), r.name.to_owned()])
+        }
+    }
+
+    pub fn target(&self) -> &'static str {
+        match self.mode {
+            ModuleContextMode::TargetIOValue => "preserves::value::IOValue",
+            ModuleContextMode::TargetAny => "_Any",
+        }
+    }
+
+    pub fn target_prefix(&self) -> &'static str {
+        match self.mode {
+            ModuleContextMode::TargetIOValue => "_io_",
+            ModuleContextMode::TargetAny => "_any_",
         }
     }
 }
