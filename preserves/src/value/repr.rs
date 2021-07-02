@@ -21,12 +21,15 @@ use super::IOResult;
 use super::signed_integer::SignedInteger;
 use crate::error::{Error, ExpectedKind, Received};
 
-pub trait Domain: Sized + Debug + Clone + Eq + Hash + Ord {
+pub trait PreDomain: Sized + Debug + Eq + Hash + Ord {
     fn from_preserves(v: IOValue) -> IOResult<Self>;
     fn as_preserves(&self) -> IOValue;
 }
 
-impl<D: Domain> Domain for Arc<D> {
+pub trait Domain: PreDomain + Clone {}
+
+impl<D: PreDomain> Domain for Arc<D> {}
+impl<D: PreDomain> PreDomain for Arc<D> {
     fn from_preserves(v: IOValue) -> IOResult<Self> {
         Ok(Arc::new(D::from_preserves(v)?))
     }
@@ -1109,7 +1112,8 @@ impl<'de, Dom: Domain> serde::Deserialize<'de> for ArcValue<Dom> {
 pub struct IOValue(Arc<AnnotatedValue<IOValue, IOValue>>);
 pub type UnwrappedIOValue = Value<IOValue, IOValue>;
 
-impl Domain for IOValue {
+impl Domain for IOValue {}
+impl PreDomain for IOValue {
     fn from_preserves(v: IOValue) -> IOResult<Self> {
         Ok(v)
     }

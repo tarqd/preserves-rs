@@ -22,6 +22,7 @@ pub use repr::IOValue;
 pub use repr::Map;
 pub use repr::NestedValue;
 pub use repr::PlainValue;
+pub use repr::PreDomain;
 pub use repr::RcValue;
 pub use repr::Record;
 pub use repr::Set;
