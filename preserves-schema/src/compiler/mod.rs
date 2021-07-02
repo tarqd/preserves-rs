@@ -127,7 +127,7 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
         lines.push("#![allow(unused_imports)]".to_owned());
         lines.push("".to_owned());
         lines.push("use std::convert::TryFrom;".to_owned());
-        lines.push("use preserves::value::Domain;".to_owned());
+        lines.push("use preserves::value::Embeddable;".to_owned());
         lines.push("use preserves::value::NestedValue;".to_owned());
         lines.push(format!("use {}::support as _support;", &config.support_crate));
         lines.push("".to_owned());

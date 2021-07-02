@@ -275,7 +275,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
             }
             Tag::Embedded => {
                 let v = self.demand_next(read_annotations)?;
-                Value::Domain(v).wrap()
+                Value::Embedded(v).wrap()
             }
             Tag::SmallInteger(v) => {
                 // TODO: prebuild these in value.rs

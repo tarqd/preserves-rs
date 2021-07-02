@@ -132,7 +132,7 @@ pub trait Writer: Sized {
                 }
                 self.end_set(c)
             }
-            Value::Domain(d) => {
+            Value::Embedded(d) => {
                 let mut c = self.start_embedded()?;
                 c.write(&d)?;
                 self.end_embedded(c)

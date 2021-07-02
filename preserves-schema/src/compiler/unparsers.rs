@@ -141,9 +141,9 @@ fn simple_pattern_unparser(
         SimplePattern::Embedded { .. } => {
             match ctxt.m.mode {
                 ModuleContextMode::TargetIOValue =>
-                    item(seq!["preserves::value::Value::Domain(", src.as_ref().unwrap().to_owned(), ".as_preserves()).wrap()"]),
+                    item(seq!["preserves::value::Value::Embedded(", src.as_ref().unwrap().to_owned(), ".as_preserves()).wrap()"]),
                 ModuleContextMode::TargetAny =>
-                    item(seq!["preserves::value::Value::Domain(", src.as_ref().unwrap().to_owned(), ").wrap()"]),
+                    item(seq!["preserves::value::Value::Embedded(", src.as_ref().unwrap().to_owned(), ").wrap()"]),
             }
         }
         SimplePattern::Lit { value } =>

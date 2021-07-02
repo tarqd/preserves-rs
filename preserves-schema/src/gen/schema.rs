@@ -2,7 +2,7 @@
 #![allow(unused_imports)]
 
 use std::convert::TryFrom;
-use preserves::value::Domain;
+use preserves::value::Embeddable;
 use preserves::value::NestedValue;
 use crate::support as _support;
 

@@ -11,7 +11,7 @@ pub mod value;
 #[cfg(test)]
 mod dom {
     use super::value::{
-        Value, IOValue, IOResult, NestedValue, PlainValue, PreDomain, Domain,
+        Value, IOValue, IOResult, NestedValue, PlainValue, Domain,
         PackedWriter,
     };
 
@@ -21,8 +21,7 @@ mod dom {
         Two,
     }
 
-    impl Domain for Dom {}
-    impl PreDomain for Dom {
+    impl Domain for Dom {
         fn from_preserves(v: IOValue) -> IOResult<Self> {
             panic!("Cannot decode IOValue to Dom: {:?}", v);
         }
@@ -37,7 +36,7 @@ mod dom {
 
     #[test] fn test_one() {
         let v: PlainValue<_> = Value::from(vec![Value::from(1).wrap(),
-                                                Value::Domain(Dom::One).wrap(),
+                                                Value::Embedded(Dom::One).wrap(),
                                                 Value::from(2).wrap()])
             .wrap();
         assert_eq!(PackedWriter::encode(&v.to_io_value()).unwrap(),
@@ -46,7 +45,7 @@ mod dom {
 
     #[test] fn test_two() {
         let v: PlainValue<_> = Value::from(vec![Value::from(1).wrap(),
-                                                Value::Domain(Dom::Two).wrap(),
+                                                Value::Embedded(Dom::Two).wrap(),
                                                 Value::from(2).wrap()])
             .wrap();
         assert_eq!(PackedWriter::encode(&v.to_io_value()).unwrap(),
