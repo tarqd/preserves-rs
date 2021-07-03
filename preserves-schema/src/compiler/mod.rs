@@ -12,7 +12,6 @@ use crate::syntax::block::constructors::*;
 
 use glob::glob;
 use preserves::value::Map;
-use preserves::value::NestedValue;
 use preserves::value::PackedReader;
 use preserves::value::Reader;
 use preserves::value::Set;
@@ -92,9 +91,6 @@ pub fn expand_inputs(globs: &Vec<String>) -> Result<Vec<PathBuf>, Error> {
 }
 
 pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
-    let modes: Vec<context::ModuleContextMode> =
-        vec![context::ModuleContextMode::TargetIOValue, context::ModuleContextMode::TargetAny];
-
     for (k, v) in config.bundle.iter() {
         let mut output_path = config.output_dir.clone();
         output_path.extend(k);
@@ -104,14 +100,28 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
         DirBuilder::new().recursive(true).create(output_path.parent().unwrap())?;
         let mut m = context::ModuleContext::new(config);
 
-        m.define_type(item(seq!["pub type _Ptr = ", match &v.embedded_type {
-            EmbeddedTypeName::False => item("preserves::value::IOValue".to_owned()),
-            EmbeddedTypeName::Ref(r) => item(seq!["std::sync::Arc", anglebrackets![m.render_ref(&**r)]]),
-        }, ";"]));
-        m.define_type(item(seq!["pub type _Any = preserves::value::ArcValue<_Ptr>;"]));
+        let mut modes: Vec<context::ModuleContextMode> =
+            vec![context::ModuleContextMode::TargetAny];
+
+        match &v.embedded_type {
+            EmbeddedTypeName::False => {
+                m.define_type(item(seq!["pub type _Ptr = preserves::value::IOValue;"]));
+                m.define_type(item(seq!["pub type _Any = preserves::value::IOValue;"]));
+            }
+            EmbeddedTypeName::Ref(r) => {
+                modes.push(context::ModuleContextMode::TargetIOValue);
+                m.define_type(item(seq!["pub type _Dom = ", m.render_ref(&**r), ";"]));
+                m.define_type(item(seq!["pub type _Ptr = std::sync::Arc<_Dom>;"]));
+                m.define_type(item(seq!["pub type _Any = preserves::value::ArcValue<_Ptr>;"]));
+            }
+        }
+
+        let modes = modes; // rebind as non-mutable
 
         for (n, d) in &v.definitions.0 {
             m.define_type(item(types::render_definition_type(&m, n, &types::definition_type(d))));
+            m.define_type(item(seq!["impl preserves::value::Domain for ",
+                                    names::render_constructor(n), " {}"]));
             for mode in &modes {
                 m.mode = *mode;
                 parsers::gen_definition_parser(&mut m, n, d);
@@ -136,18 +146,15 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
             m.mode = *mode;
             lines.push(format!("mod {} {{", m.target_prefix()));
             lines.push("    use super::_Any;".to_owned());
-            lines.push("    use preserves::value::NestedValue;".to_owned());
-            lines.push("    use preserves::value::packed::from_bytes;".to_owned());
             lines.push(format!("    use {}::support as _support;", &config.support_crate));
             lines.push("    _support::lazy_static! {".to_owned());
             for (value, name) in &m.literals {
-                let bs = preserves::value::PackedWriter::encode(&value.to_io_value()).unwrap();
+                let bs = preserves::value::PackedWriter::encode(&value).unwrap();
                 lines.push(format!(
-                    "        pub static ref {}: {} = /* {:?} */ {}::from_io_value(&from_bytes(&vec!{:?}).unwrap()).unwrap();",
+                    "        pub static ref {}: {} = /* {:?} */ _support::decode_lit(&vec!{:?}).unwrap();",
                     name,
                     m.target(),
                     value,
-                    m.target(),
                     bs));
             }
             lines.push("    }".to_owned());

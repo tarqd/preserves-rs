@@ -123,7 +123,7 @@ fn simple_pattern_unparser(
         SimplePattern::Any => {
             match ctxt.m.mode {
                 ModuleContextMode::TargetIOValue =>
-                    item(seq![src.as_ref().unwrap().to_owned(), ".to_io_value()"]),
+                    item(seq!["_support::encode_embedded", parens![src.as_ref().unwrap().to_owned()]]),
                 ModuleContextMode::TargetAny =>
                     item(seq![src.as_ref().unwrap().to_owned(), ".clone()"]),
             }
@@ -141,7 +141,7 @@ fn simple_pattern_unparser(
         SimplePattern::Embedded { .. } => {
             match ctxt.m.mode {
                 ModuleContextMode::TargetIOValue =>
-                    item(seq!["preserves::value::Value::Embedded(", src.as_ref().unwrap().to_owned(), ".as_preserves()).wrap()"]),
+                    item(seq!["preserves::value::Value::Embedded(preserves::value::IOValue::from(&**", src.as_ref().unwrap().to_owned(), ")).wrap()"]),
                 ModuleContextMode::TargetAny =>
                     item(seq!["preserves::value::Value::Embedded(", src.as_ref().unwrap().to_owned(), ".clone()).wrap()"]),
             }

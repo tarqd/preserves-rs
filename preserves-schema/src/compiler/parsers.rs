@@ -108,7 +108,7 @@ fn simple_pattern_parser(
         SimplePattern::Any => {
             match ctxt.m.mode {
                 ModuleContextMode::TargetIOValue =>
-                    push_let(body, item(dest.to_owned()), item(seq!["_Any::from_io_value", parens![src.to_owned()], "?"])),
+                    push_let(body, item(dest.to_owned()), item(seq!["_support::decode_embedded", parens![src.to_owned()], "?"])),
                 ModuleContextMode::TargetAny =>
                     push_let(body, item(dest.to_owned()), item(src.to_owned())),
             }
@@ -131,9 +131,9 @@ fn simple_pattern_parser(
             match ctxt.m.mode {
                 ModuleContextMode::TargetIOValue =>
                     push_let(body, item(dest.to_owned()), item(seq![
-                        "_Ptr::from_preserves",
-                        parens![seq![src.to_owned(), ".value().to_embedded()?", ".clone()"]],
-                        "?"])),
+                        "std::sync::Arc::new(_Dom::try_from",
+                        parens![seq![src.to_owned(), ".value().to_embedded()?"]],
+                        "?)"])),
                 ModuleContextMode::TargetAny =>
                     push_let(body, item(dest.to_owned()), item(seq![
                         parens![seq![src.to_owned(), ".value().to_embedded()?"]]])),
