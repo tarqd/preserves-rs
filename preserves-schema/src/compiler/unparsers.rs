@@ -143,7 +143,7 @@ fn simple_pattern_unparser(
                 ModuleContextMode::TargetIOValue =>
                     item(seq!["preserves::value::Value::Embedded(", src.as_ref().unwrap().to_owned(), ".as_preserves()).wrap()"]),
                 ModuleContextMode::TargetAny =>
-                    item(seq!["preserves::value::Value::Embedded(", src.as_ref().unwrap().to_owned(), ").wrap()"]),
+                    item(seq!["preserves::value::Value::Embedded(", src.as_ref().unwrap().to_owned(), ".clone()).wrap()"]),
             }
         }
         SimplePattern::Lit { value } =>

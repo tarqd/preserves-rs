@@ -11,7 +11,7 @@ use super::types::*;
 pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
     m.define_function(
         |mut ctxt| {
-            let mut body = vec![item("let value = &value;")];
+            let mut body = vec![];
 
             match d {
                 Definition::Or { pattern_0, pattern_1, pattern_n } => {
@@ -50,10 +50,10 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
             }
 
-            item(seq!["impl std::convert::TryFrom", anglebrackets![ctxt.m.target()], " for ",
+            item(seq!["impl std::convert::TryFrom", anglebrackets![seq!["&", ctxt.m.target()]], " for ",
                       names::render_constructor(n), " ", block![
                           seq!["type Error = _support::ParseError;"],
-                          seq!["fn try_from(value: ", ctxt.m.target(), ") -> ",
+                          seq!["fn try_from(value: &", ctxt.m.target(), ") -> ",
                                "std::result::Result<Self, _support::ParseError> ",
                                block(body)]]])
         });
@@ -191,7 +191,7 @@ fn simple_pattern_parser(
             let tf = name![ctxt.m.render_ref(&**r), "try_from"];
             push_let(body,
                      item(dest.to_owned()),
-                     item(seq![tf, parens![seq![src.to_owned(), ".clone()"]], "?"]));
+                     item(seq![tf, parens![seq![src.to_owned()]], "?"]));
             dest
         },
     }

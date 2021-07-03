@@ -58,7 +58,7 @@ impl CompilerConfig {
             let mut reader = PackedReader::decode_read(&mut f);
             let blob = reader.demand_next(false)?;
 
-            if let Ok(s) = Schema::try_from(blob.clone()) {
+            if let Ok(s) = Schema::try_from(&blob) {
                 let prefix = i.file_stem().ok_or_else(
                     || Error::new(ErrorKind::InvalidData, format!("Bad schema file stem: {:?}", i)))?
                     .to_str().ok_or_else(
@@ -67,7 +67,7 @@ impl CompilerConfig {
                 return Ok(());
             }
 
-            if let Ok(Bundle { modules }) = Bundle::try_from(blob) {
+            if let Ok(Bundle { modules }) = Bundle::try_from(&blob) {
                 for (ModulePath(k), v) in modules.0 {
                     self.bundle.insert(k, v);
                 }
@@ -127,7 +127,7 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
         lines.push("#![allow(unused_imports)]".to_owned());
         lines.push("".to_owned());
         lines.push("use std::convert::TryFrom;".to_owned());
-        lines.push("use preserves::value::Embeddable;".to_owned());
+        lines.push("use preserves::value::Domain;".to_owned());
         lines.push("use preserves::value::NestedValue;".to_owned());
         lines.push(format!("use {}::support as _support;", &config.support_crate));
         lines.push("".to_owned());
