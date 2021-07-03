@@ -1,6 +1,5 @@
 use num::bigint::BigInt;
 use std::convert::From;
-use crate::value::IOValue;
 
 #[derive(Debug)]
 pub enum Error {
@@ -19,7 +18,7 @@ pub enum Error {
 pub enum Received {
     ReceivedSomethingElse,
     ReceivedRecordWithLabel(String),
-    ReceivedOtherValue(IOValue),
+    ReceivedOtherValue(String),
 }
 
 #[derive(Debug, PartialEq)]

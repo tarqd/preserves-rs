@@ -80,7 +80,7 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
 
     fn expected(&mut self, k: ExpectedKind) -> error::Error {
         match self.demand_next(true) {
-            Ok(v) => error::Error::Expected(k, Received::ReceivedOtherValue(v)),
+            Ok(v) => error::Error::Expected(k, Received::ReceivedOtherValue(format!("{:?}", v))),
             Err(e) => e.into()
         }
     }

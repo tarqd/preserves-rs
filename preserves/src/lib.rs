@@ -10,10 +10,7 @@ pub mod value;
 
 #[cfg(test)]
 mod dom {
-    use super::value::{
-        Value, IOValue, IOResult, NestedValue, PlainValue, Domain,
-        PackedWriter,
-    };
+    use super::value::*;
 
     #[derive(Debug, Hash, Clone, Ord, PartialEq, Eq, PartialOrd)]
     pub enum Dom {
@@ -21,17 +18,13 @@ mod dom {
         Two,
     }
 
-    impl Domain for Dom {
-        fn from_preserves(v: IOValue) -> IOResult<Self> {
-            panic!("Cannot decode IOValue to Dom: {:?}", v);
-        }
+    impl Domain for Dom {}
 
-        fn as_preserves(&self) -> IOValue {
-            match self {
-                Dom::One => Value::ByteString(vec![255, 255, 255, 255]).wrap(),
-                Dom::Two => Value::symbol(&format!("Dom::{:?}", self)).wrap(),
-            }
-        }
+    fn dom_as_preserves(v: &Dom) -> IOResult<UnwrappedIOValue> {
+        Ok(match v {
+            Dom::One => Value::ByteString(vec![255, 255, 255, 255]),
+            Dom::Two => Value::symbol(&format!("Dom::{:?}", v)),
+        })
     }
 
     #[test] fn test_one() {
@@ -39,7 +32,7 @@ mod dom {
                                                 Value::Embedded(Dom::One).wrap(),
                                                 Value::from(2).wrap()])
             .wrap();
-        assert_eq!(PackedWriter::encode(&v.to_io_value()).unwrap(),
+        assert_eq!(PackedWriter::encode(&v.copy_via(&mut dom_as_preserves).unwrap()).unwrap(),
                    [0xb5, 0x91, 0xb2, 0x04, 255, 255, 255, 255, 0x92, 0x84]);
     }
 
@@ -48,7 +41,7 @@ mod dom {
                                                 Value::Embedded(Dom::Two).wrap(),
                                                 Value::from(2).wrap()])
             .wrap();
-        assert_eq!(PackedWriter::encode(&v.to_io_value()).unwrap(),
+        assert_eq!(PackedWriter::encode(&v.copy_via(&mut dom_as_preserves).unwrap()).unwrap(),
                    [0xb5, 0x91, 0xb3, 0x08, 68, 111, 109, 58, 58, 84, 119, 111, 0x92, 0x84]);
     }
 }
