@@ -1,6 +1,3 @@
-#[macro_use]
-extern crate lazy_static;
-
 pub mod de;
 pub mod ser;
 pub mod error;
@@ -225,7 +222,7 @@ mod value_tests {
 
 #[cfg(test)]
 mod decoder_tests {
-    use crate::value::{Value, NestedValue, PackedReader, ConfiguredReader};
+    use crate::value::{Value, NestedValue, BinarySource, BytesBinarySource, ConfiguredReader};
     use crate::de::from_bytes;
     use crate::error::{Error, ExpectedKind, is_eof_io_error};
 
@@ -247,7 +244,8 @@ mod decoder_tests {
 
     #[test] fn skip_annotations_noskip() {
         let buf = &b"\x85\x92\x91"[..];
-        let mut d = ConfiguredReader::new(PackedReader::decode_bytes(&buf));
+        let mut src = BytesBinarySource::new(&buf);
+        let mut d = ConfiguredReader::new(src.packed_iovalues());
         let v = d.demand_next().unwrap();
         assert_eq!(v.annotations().slice().len(), 1);
         assert_eq!(v.annotations().slice()[0], Value::from(2).wrap());
@@ -256,7 +254,8 @@ mod decoder_tests {
 
     #[test] fn skip_annotations_skip() {
         let buf = &b"\x85\x92\x91"[..];
-        let mut d = ConfiguredReader::new(PackedReader::decode_bytes(&buf));
+        let mut src = BytesBinarySource::new(&buf);
+        let mut d = ConfiguredReader::new(src.packed_iovalues());
         d.set_read_annotations(false);
         let v = d.demand_next().unwrap();
         assert_eq!(v.annotations().slice().len(), 0);
@@ -266,7 +265,8 @@ mod decoder_tests {
     #[test] fn multiple_values_buf_advanced() {
         let buf = &b"\xb4\xb3\x04Ping\x84\xb4\xb3\x04Pong\x84"[..];
         assert_eq!(buf.len(), 16);
-        let mut d = ConfiguredReader::new(PackedReader::decode_bytes(&buf));
+        let mut src = BytesBinarySource::new(&buf);
+        let mut d = ConfiguredReader::new(src.packed_iovalues());
         assert_eq!(d.reader.source.index, 0);
         assert_eq!(d.demand_next().unwrap().value(), &Value::simple_record0("Ping"));
         assert_eq!(d.reader.source.index, 8);

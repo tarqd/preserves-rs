@@ -1,14 +1,15 @@
+use crate::error::{self, ExpectedKind, Received, io_eof};
+
 use std::borrow::Cow;
 use std::io::Read;
 use std::marker::PhantomData;
-use super::repr::{NestedValue, IOValue};
-use super::IOResult;
-use crate::error::{self, ExpectedKind, Received, io_eof};
+
+use super::{DomainDecode, Embeddable, IOResult, IOValue, IOValueDomainDecode, NestedValue};
 
 pub type ReaderResult<T> = std::result::Result<T, error::Error>;
 
-pub trait Reader<'de> {
-    fn next(&mut self, read_annotations: bool) -> IOResult<Option<IOValue>>;
+pub trait Reader<'de, D: Embeddable, N: NestedValue<D>> {
+    fn next(&mut self, read_annotations: bool) -> IOResult<Option<N>>;
     fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<()>;
     fn open_sequence_or_set(&mut self) -> ReaderResult<()>;
     fn open_sequence(&mut self) -> ReaderResult<()>;
@@ -26,7 +27,7 @@ pub trait Reader<'de> {
         Ok(())
     }
 
-    fn demand_next(&mut self, read_annotations: bool) -> IOResult<IOValue> {
+    fn demand_next(&mut self, read_annotations: bool) -> IOResult<N> {
         self.next(read_annotations)?.ok_or_else(io_eof)
     }
 
@@ -81,7 +82,7 @@ pub trait Reader<'de> {
         }
     }
 
-    fn configured(self, read_annotations: bool) -> ConfiguredReader<'de, Self>
+    fn configured(self, read_annotations: bool) -> ConfiguredReader<'de, D, N, Self>
     where
         Self: std::marker::Sized
     {
@@ -116,8 +117,11 @@ pub trait Reader<'de> {
     }
 }
 
-impl<'r, 'de, R: Reader<'de>> Reader<'de> for &'r mut R {
-    fn next(&mut self, read_annotations: bool) -> IOResult<Option<IOValue>> {
+impl<'r, 'de, D: Embeddable, N: NestedValue<D>, R: Reader<'de, D, N>>
+    Reader<'de, D, N>
+    for &'r mut R
+{
+    fn next(&mut self, read_annotations: bool) -> IOResult<Option<N>> {
         (*self).next(read_annotations)
     }
 
@@ -155,11 +159,24 @@ impl<'r, 'de, R: Reader<'de>> Reader<'de> for &'r mut R {
 }
 
 
-pub trait BinarySource<'de> {
+pub trait BinarySource<'de>: Sized {
     fn skip(&mut self) -> IOResult<()>;
     fn peek(&mut self) -> IOResult<u8>;
     fn readbytes(&mut self, count: usize) -> IOResult<Cow<'de, [u8]>>;
     fn readbytes_into(&mut self, bs: &mut [u8]) -> IOResult<()>;
+
+    fn packed<D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>>(
+        &mut self,
+        decode_embedded: Dec,
+    ) -> super::PackedReader<'de, '_, D, N, Dec, Self> {
+        super::PackedReader::new(self, decode_embedded)
+    }
+
+    fn packed_iovalues(&mut self) ->
+        super::PackedReader<'de, '_, IOValue, IOValue, IOValueDomainDecode, Self>
+    {
+        self.packed(IOValueDomainDecode)
+    }
 }
 
 pub struct IOBinarySource<'a, R: Read> {
@@ -258,13 +275,13 @@ impl<'de> BinarySource<'de> for BytesBinarySource<'de> {
     }
 }
 
-pub struct ConfiguredReader<'de, R: Reader<'de>> {
+pub struct ConfiguredReader<'de, D: Embeddable, N: NestedValue<D>, R: Reader<'de, D, N>> {
     pub reader: R,
     pub read_annotations: bool,
-    phantom: PhantomData<&'de ()>,
+    phantom: PhantomData<&'de (D, N)>,
 }
 
-impl<'de, R: Reader<'de>> ConfiguredReader<'de, R> {
+impl<'de, D: Embeddable, N: NestedValue<D>, R: Reader<'de, D, N>> ConfiguredReader<'de, D, N, R> {
     pub fn new(reader: R) -> Self {
         reader.configured(true)
     }
@@ -273,13 +290,16 @@ impl<'de, R: Reader<'de>> ConfiguredReader<'de, R> {
         self.read_annotations = read_annotations
     }
 
-    pub fn demand_next(&mut self) -> IOResult<IOValue> {
+    pub fn demand_next(&mut self) -> IOResult<N> {
         self.reader.demand_next(self.read_annotations)
     }
 }
 
-impl<'de, R: Reader<'de>> std::iter::Iterator for ConfiguredReader<'de, R> {
-    type Item = IOResult<IOValue>;
+impl<'de, D: Embeddable, N: NestedValue<D>, R: Reader<'de, D, N>>
+    std::iter::Iterator
+    for ConfiguredReader<'de, D, N, R>
+{
+    type Item = IOResult<N>;
     fn next(&mut self) -> Option<Self::Item> {
         match self.reader.next(self.read_annotations) {
             Err(e) => Some(Err(e)),

@@ -11,8 +11,9 @@ use crate::syntax::block::Formatter;
 use crate::syntax::block::constructors::*;
 
 use glob::glob;
+use preserves::value::BinarySource;
+use preserves::value::IOBinarySource;
 use preserves::value::Map;
-use preserves::value::PackedReader;
 use preserves::value::Reader;
 use preserves::value::Set;
 
@@ -54,7 +55,8 @@ impl CompilerConfig {
     pub fn load_schemas_and_bundles(&mut self, inputs: &Vec<PathBuf>) -> Result<(), Error> {
         for i in inputs {
             let mut f = File::open(&i)?;
-            let mut reader = PackedReader::decode_read(&mut f);
+            let mut src = IOBinarySource::new(&mut f);
+            let mut reader = src.packed_iovalues();
             let blob = reader.demand_next(false)?;
 
             if let Ok(s) = Schema::try_from(&blob) {

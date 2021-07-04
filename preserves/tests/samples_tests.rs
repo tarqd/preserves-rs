@@ -1,7 +1,9 @@
 use preserves::error::{is_eof_io_error, is_syntax_io_error};
 use preserves::symbol::Symbol;
+use preserves::value::BinarySource;
+use preserves::value::BytesBinarySource;
+use preserves::value::IOBinarySource;
 use preserves::value::IOValue;
-use preserves::value::PackedReader;
 use preserves::value::PackedWriter;
 use preserves::value::Reader;
 use preserves::value::de::from_value as deserialize_from_value;
@@ -11,12 +13,13 @@ mod samples;
 use samples::*;
 
 fn decode_all(bytes: &'_ [u8]) -> Result<Vec<IOValue>, std::io::Error> {
-    PackedReader::decode_bytes(bytes).configured(true).collect()
+    BytesBinarySource::new(bytes).packed_iovalues().configured(true).collect()
 }
 
 #[test] fn run() -> std::io::Result<()> {
     let mut fh = std::fs::File::open("../../../tests/samples.bin").unwrap();
-    let mut d = PackedReader::decode_read(&mut fh).configured(true);
+    let mut src = IOBinarySource::new(&mut fh);
+    let mut d = src.packed_iovalues().configured(true);
     let tests: TestCases = deserialize_from_value(&d.next().unwrap().unwrap()).unwrap();
     // println!("{:#?}", tests);
 
@@ -55,14 +58,14 @@ fn decode_all(bytes: &'_ [u8]) -> Result<Vec<IOValue>, std::io::Error> {
                 }
             }
             TestCase::DecodeShort(ref bin) => {
-                assert!(if let Err(e) = PackedReader::decode_bytes(bin).configured(true).next().unwrap() {
+                assert!(if let Err(e) = BytesBinarySource::new(bin).packed_iovalues().configured(true).next().unwrap() {
                     is_eof_io_error(&e)
                 } else {
                     false
                 })
             }
             TestCase::DecodeEOF(ref bin) => {
-                assert!(PackedReader::decode_bytes(bin).configured(true).next().is_none());
+                assert!(BytesBinarySource::new(bin).packed_iovalues().configured(true).next().is_none());
             }
         }
     }

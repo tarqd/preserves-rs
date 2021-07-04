@@ -1,4 +1,5 @@
 pub mod de;
+pub mod domain;
 pub mod magic;
 pub mod packed;
 pub mod reader;
@@ -9,9 +10,15 @@ pub mod writer;
 
 pub use de::Deserializer;
 pub use de::from_value;
+pub use domain::DomainDecode;
+pub use domain::IOValueDomainDecode;
+pub use domain::NoEmbeddedDomainDecode;
 pub use packed::PackedReader;
 pub use packed::PackedWriter;
+pub use reader::BinarySource;
+pub use reader::BytesBinarySource;
 pub use reader::ConfiguredReader;
+pub use reader::IOBinarySource;
 pub use reader::Reader;
 pub use repr::AnnotatedValue;
 pub use repr::ArcValue;
@@ -31,10 +38,6 @@ pub use repr::Value;
 pub use ser::Serializer;
 pub use ser::to_value;
 pub use writer::Writer;
-
-pub use repr::FALSE;
-pub use repr::TRUE;
-pub use repr::EMPTY_SEQ;
 
 pub type IOResult<T> = std::result::Result<T, std::io::Error>;
 

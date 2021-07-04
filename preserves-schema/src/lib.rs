@@ -31,13 +31,14 @@ mod tests {
 
     #[test]
     fn metaschema_parsing() -> Result<(), std::io::Error> {
-        use preserves::value::{Reader, IOValue};
+        use preserves::value::{BinarySource, IOBinarySource, IOValue, Reader};
         use std::convert::TryFrom;
         use std::convert::From;
         use crate::gen::schema::*;
 
         let mut f = std::fs::File::open("../../../schema/schema.bin")?;
-        let mut reader = preserves::value::PackedReader::decode_read(&mut f);
+        let mut src = IOBinarySource::new(&mut f);
+        let mut reader = src.packed_iovalues();
         let schema = reader.demand_next(false)?;
         let parsed = Schema::try_from(&schema).expect("successful parse");
         assert_eq!(schema, IOValue::from(&parsed));

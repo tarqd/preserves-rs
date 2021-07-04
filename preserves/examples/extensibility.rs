@@ -1,4 +1,4 @@
-use preserves::{de, value::{self, Reader, PackedReader}};
+use preserves::{de, value::{self, Reader, IOBinarySource, BinarySource}};
 use serde::{Serialize, Deserialize};
 use std::fs::File;
 use std::io::Error;
@@ -33,7 +33,7 @@ enum Variety {
 }
 
 fn try_file(kind: &str, path: &str) -> Result<(), Error> {
-    let fruits_value = PackedReader::decode_read(&mut File::open(path)?).demand_next(true)?;
+    let fruits_value = IOBinarySource::new(&mut File::open(path)?).packed_iovalues().demand_next(true)?;
     println!("{:?}", fruits_value);
 
     let fruits1: Vec<Fruit> = value::de::from_value(&fruits_value)?;

@@ -1,15 +1,17 @@
 use serde::Deserialize;
 use serde::de::{Visitor, SeqAccess, MapAccess, EnumAccess, VariantAccess, DeserializeSeed};
+
 use std::borrow::Cow;
 use std::marker::PhantomData;
-use super::value::PackedReader;
+
+use super::value::{IOValue, IOValueDomainDecode, PackedReader};
 use super::value::reader::{Reader, IOBinarySource, BytesBinarySource};
 
 pub use super::error::Error;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-pub struct Deserializer<'de, 'r, R: Reader<'de>> {
+pub struct Deserializer<'de, 'r, R: Reader<'de, IOValue, IOValue>> {
     pub read: &'r mut R,
     phantom: PhantomData<&'de ()>,
 }
@@ -19,7 +21,7 @@ pub fn from_bytes<'de, T>(bytes: &'de [u8]) ->
 where
     T: Deserialize<'de>
 {
-    from_reader(&mut PackedReader::new(BytesBinarySource::new(bytes)))
+    from_reader(&mut PackedReader::new(&mut BytesBinarySource::new(bytes), IOValueDomainDecode))
 }
 
 pub fn from_read<'de, 'r, IOR: std::io::Read, T>(read: &'r mut IOR) ->
@@ -27,10 +29,10 @@ pub fn from_read<'de, 'r, IOR: std::io::Read, T>(read: &'r mut IOR) ->
 where
     T: Deserialize<'de>
 {
-    from_reader(&mut PackedReader::new(IOBinarySource::new(read)))
+    from_reader(&mut PackedReader::new(&mut IOBinarySource::new(read), IOValueDomainDecode))
 }
 
-pub fn from_reader<'r, 'de, R: Reader<'de>, T>(read: &'r mut R) ->
+pub fn from_reader<'r, 'de, R: Reader<'de, IOValue, IOValue>, T>(read: &'r mut R) ->
     Result<T>
 where
     T: Deserialize<'de>
@@ -40,13 +42,13 @@ where
     Ok(t)
 }
 
-impl<'r, 'de, R: Reader<'de>> Deserializer<'de, 'r, R> {
+impl<'r, 'de, R: Reader<'de, IOValue, IOValue>> Deserializer<'de, 'r, R> {
     pub fn from_reader(read: &'r mut R) -> Self {
         Deserializer { read, phantom: PhantomData }
     }
 }
 
-impl<'r, 'de, 'a, R: Reader<'de>> serde::de::Deserializer<'de> for &'a mut Deserializer<'de, 'r, R>
+impl<'r, 'de, 'a, R: Reader<'de, IOValue, IOValue>> serde::de::Deserializer<'de> for &'a mut Deserializer<'de, 'r, R>
 {
     type Error = Error;
 
@@ -258,11 +260,11 @@ impl<'r, 'de, 'a, R: Reader<'de>> serde::de::Deserializer<'de> for &'a mut Deser
     }
 }
 
-pub struct Seq<'de, 'r, 'a, R: Reader<'de>> {
+pub struct Seq<'de, 'r, 'a, R: Reader<'de, IOValue, IOValue>> {
     de: &'a mut Deserializer<'de, 'r, R>,
 }
 
-impl<'de, 'r, 'a, R: Reader<'de>> Seq<'de, 'r, 'a, R> {
+impl<'de, 'r, 'a, R: Reader<'de, IOValue, IOValue>> Seq<'de, 'r, 'a, R> {
     fn new(de: &'a mut Deserializer<'de, 'r, R>) -> Self {
         Seq { de }
     }
@@ -281,7 +283,7 @@ impl<'de, 'r, 'a, R: Reader<'de>> Seq<'de, 'r, 'a, R> {
     }
 }
 
-impl<'de, 'r, 'a, R: Reader<'de>> SeqAccess<'de> for Seq<'de, 'r, 'a, R> {
+impl<'de, 'r, 'a, R: Reader<'de, IOValue, IOValue>> SeqAccess<'de> for Seq<'de, 'r, 'a, R> {
     type Error = Error;
 
     fn next_element_seed<T>(&mut self, seed: T) ->
@@ -291,7 +293,7 @@ impl<'de, 'r, 'a, R: Reader<'de>> SeqAccess<'de> for Seq<'de, 'r, 'a, R> {
     }
 }
 
-impl<'de, 'r, 'a, R: Reader<'de>> MapAccess<'de> for Seq<'de, 'r, 'a, R> {
+impl<'de, 'r, 'a, R: Reader<'de, IOValue, IOValue>> MapAccess<'de> for Seq<'de, 'r, 'a, R> {
     type Error = Error;
 
     fn next_key_seed<K>(&mut self, seed: K) ->
@@ -310,7 +312,7 @@ impl<'de, 'r, 'a, R: Reader<'de>> MapAccess<'de> for Seq<'de, 'r, 'a, R> {
     }
 }
 
-impl<'de, 'r, 'a, R: Reader<'de>> EnumAccess<'de> for &'a mut Deserializer<'de, 'r, R> {
+impl<'de, 'r, 'a, R: Reader<'de, IOValue, IOValue>> EnumAccess<'de> for &'a mut Deserializer<'de, 'r, R> {
     type Error = Error;
     type Variant = Seq<'de, 'r, 'a, R>;
 
@@ -323,7 +325,7 @@ impl<'de, 'r, 'a, R: Reader<'de>> EnumAccess<'de> for &'a mut Deserializer<'de, 
     }
 }
 
-impl<'de, 'r, 'a, R: Reader<'de>> VariantAccess<'de> for Seq<'de, 'r, 'a, R> {
+impl<'de, 'r, 'a, R: Reader<'de, IOValue, IOValue>> VariantAccess<'de> for Seq<'de, 'r, 'a, R> {
     type Error = Error;
 
     fn unit_variant(mut self) -> Result<()> {

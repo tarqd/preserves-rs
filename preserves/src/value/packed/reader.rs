@@ -1,5 +1,8 @@
+use crate::error::{self, ExpectedKind, Received, is_eof_io_error, io_syntax_error};
+
 use num::bigint::BigInt;
 use num::traits::cast::{FromPrimitive, ToPrimitive};
+
 use std::borrow::Cow;
 use std::convert::TryFrom;
 use std::convert::TryInto;
@@ -7,21 +10,19 @@ use std::marker::PhantomData;
 
 use super::constants::Tag;
 use super::super::{
-    FALSE,
+    DomainDecode,
+    Embeddable,
     IOResult,
-    IOValue,
+    IOValueDomainDecode,
     Map,
     NestedValue,
     Record,
     Set,
-    TRUE,
     Value,
 
     reader::{
         BinarySource,
-        BytesBinarySource,
         ConfiguredReader,
-        IOBinarySource,
         Reader,
         ReaderResult,
     },
@@ -29,14 +30,16 @@ use super::super::{
     signed_integer::SignedInteger,
 };
 
-use crate::error::{self, ExpectedKind, Received, is_eof_io_error, io_syntax_error};
-
-pub struct PackedReader<'de, S: BinarySource<'de>> {
-    pub source: S,
-    phantom: PhantomData<&'de ()>,
+pub struct PackedReader<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: BinarySource<'de>> {
+    pub source: &'src mut S,
+    pub decode_embedded: Dec,
+    phantom: PhantomData<&'de (D, N)>,
 }
 
-impl<'de, S: BinarySource<'de>> BinarySource<'de> for PackedReader<'de, S> {
+impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: BinarySource<'de>>
+    BinarySource<'de>
+    for PackedReader<'de, 'src, D, N, Dec, S>
+{
     fn skip(&mut self) -> IOResult<()> {
         self.source.skip()
     }
@@ -55,21 +58,9 @@ fn out_of_range<I: Into<BigInt>>(i: I) -> error::Error {
     error::Error::NumberOutOfRange(i.into())
 }
 
-impl<'de> PackedReader<'de, BytesBinarySource<'de>> {
-    pub fn decode_bytes(bytes: &'de [u8]) -> Self {
-        PackedReader::new(BytesBinarySource::new(bytes))
-    }
-}
-
-impl<'de, 'a, IOR: std::io::Read> PackedReader<'de, IOBinarySource<'a, IOR>> {
-    pub fn decode_read(read: &'a mut IOR) -> Self {
-        PackedReader::new(IOBinarySource::new(read))
-    }
-}
-
-impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
-    pub fn new(source: S) -> Self {
-        PackedReader { source, phantom: PhantomData }
+impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: BinarySource<'de>> PackedReader<'de, 'src, D, N, Dec, S> {
+    pub fn new(source: &'src mut S, decode_embedded: Dec) -> Self {
+        PackedReader { source, decode_embedded, phantom: PhantomData }
     }
 
     fn read(&mut self) -> IOResult<u8> {
@@ -234,16 +225,19 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
     }
 }
 
-impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
-    fn next(&mut self, read_annotations: bool) -> IOResult<Option<IOValue>> {
+impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: BinarySource<'de>>
+    Reader<'de, D, N>
+    for PackedReader<'de, 'src, D, N, Dec, S>
+{
+    fn next(&mut self, read_annotations: bool) -> IOResult<Option<N>> {
         match self.peek() {
             Err(e) if is_eof_io_error(&e) => return Ok(None),
             Err(e) => return Err(e),
             Ok(_) => (),
         }
         Ok(Some(match Tag::try_from(self.read()?)? {
-            Tag::False => FALSE.clone(),
-            Tag::True => TRUE.clone(),
+            Tag::False => N::new(false),
+            Tag::True => N::new(true),
             Tag::Float => {
                 let mut bs = [0; 4];
                 self.readbytes_into(&mut bs)?;
@@ -263,7 +257,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
                     }
                     let (existing_annotations, v) = self.demand_next(read_annotations)?.pieces();
                     annotations.extend_from_slice(existing_annotations.slice());
-                    IOValue::wrap(Annotations::new(Some(annotations)), v)
+                    N::wrap(Annotations::new(Some(annotations)), v)
                 } else {
                     self.skip_value()?;
                     while Tag::try_from(self.peek()?)? == Tag::Annotation {
@@ -274,8 +268,8 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
                 }
             }
             Tag::Embedded => {
-                let v = self.demand_next(read_annotations)?;
-                Value::Embedded(v).wrap()
+                let v = PackedReader::new(self.source, IOValueDomainDecode).demand_next(read_annotations)?;
+                Value::Embedded(self.decode_embedded.decode_embedded_iovalue(v)?).wrap()
             }
             Tag::SmallInteger(v) => {
                 // TODO: prebuild these in value.rs
@@ -304,7 +298,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
             }
             Tag::Record => {
                 let iter = DelimitedStream { reader: self.configured(read_annotations) };
-                let vs = iter.collect::<IOResult<Vec<IOValue>>>()?;
+                let vs = iter.collect::<IOResult<Vec<N>>>()?;
                 if vs.is_empty() {
                     return Err(io_syntax_error("Too few elements in encoded record"))
                 }
@@ -312,7 +306,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
             }
             Tag::Sequence => {
                 let iter = DelimitedStream { reader: self.configured(read_annotations) };
-                let vs = iter.collect::<IOResult<Vec<IOValue>>>()?;
+                let vs = iter.collect::<IOResult<Vec<N>>>()?;
                 Value::Sequence(vs).wrap()
             }
             Tag::Set => {
@@ -450,13 +444,21 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
     }
 }
 
-struct DelimitedStream<'a, 'de, S: BinarySource<'de>> {
-    reader: ConfiguredReader<'de, &'a mut PackedReader<'de, S>>,
+struct DelimitedStream
+    <'a, 'de, 'src,
+     D: Embeddable,
+     N: NestedValue<D>,
+     Dec: DomainDecode<D>,
+     S: BinarySource<'de>>
+{
+    reader: ConfiguredReader<'de, D, N, &'a mut PackedReader<'de, 'src, D, N, Dec, S>>,
 }
 
-impl<'a, 'de, S: BinarySource<'de>> Iterator for DelimitedStream<'a, 'de, S>
+impl<'a, 'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: BinarySource<'de>>
+    Iterator
+    for DelimitedStream<'a, 'de, 'src, D, N, Dec, S>
 {
-    type Item = IOResult<IOValue>;
+    type Item = IOResult<N>;
     fn next(&mut self) -> Option<Self::Item> {
         match self.reader.reader.peekend() {
             Err(e) => Some(Err(e)),
