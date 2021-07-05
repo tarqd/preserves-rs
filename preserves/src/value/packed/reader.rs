@@ -13,7 +13,6 @@ use super::super::{
     DomainDecode,
     Embeddable,
     IOResult,
-    IOValueDomainDecode,
     Map,
     NestedValue,
     Record,
@@ -268,8 +267,7 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
                 }
             }
             Tag::Embedded => {
-                let v = PackedReader::new(self.source, IOValueDomainDecode).demand_next(read_annotations)?;
-                Value::Embedded(self.decode_embedded.decode_embedded_iovalue(v)?).wrap()
+                Value::Embedded(self.decode_embedded.decode_embedded(self.source, read_annotations)?).wrap()
             }
             Tag::SmallInteger(v) => {
                 // TODO: prebuild these in value.rs
