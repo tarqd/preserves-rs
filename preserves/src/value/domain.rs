@@ -1,6 +1,7 @@
+use std::io;
+
 use super::BinarySource;
 use super::Embeddable;
-use super::IOResult;
 use super::IOValue;
 use super::Reader;
 use super::Writer;
@@ -11,7 +12,7 @@ pub trait DomainDecode<D: Embeddable> {
         &mut self,
         src: &'src mut S,
         read_annotations: bool,
-    ) -> IOResult<D>;
+    ) -> io::Result<D>;
 }
 
 pub trait DomainEncode<D: Embeddable> {
@@ -19,7 +20,7 @@ pub trait DomainEncode<D: Embeddable> {
         &mut self,
         w: &mut W,
         d: &D,
-    ) -> IOResult<()>;
+    ) -> io::Result<()>;
 }
 
 pub struct IOValueDomainCodec;
@@ -29,7 +30,7 @@ impl DomainDecode<IOValue> for IOValueDomainCodec {
         &mut self,
         src: &'src mut S,
         read_annotations: bool,
-    ) -> IOResult<IOValue> {
+    ) -> io::Result<IOValue> {
         PackedReader::new(src, IOValueDomainCodec).demand_next(read_annotations)
     }
 }
@@ -39,7 +40,7 @@ impl DomainEncode<IOValue> for IOValueDomainCodec {
         &mut self,
         w: &mut W,
         d: &IOValue,
-    ) -> IOResult<()> {
+    ) -> io::Result<()> {
         w.write(self, d)
     }
 }
@@ -51,7 +52,7 @@ impl<D: Embeddable> DomainDecode<D> for NoEmbeddedDomainCodec {
         &mut self,
         _src: &'src mut S,
         _read_annotations: bool,
-    ) -> IOResult<D> {
+    ) -> io::Result<D> {
         Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "Embedded values not supported here"))
     }
 }
@@ -61,7 +62,7 @@ impl<D: Embeddable> DomainEncode<D> for NoEmbeddedDomainCodec {
         &mut self,
         _w: &mut W,
         _d: &D,
-    ) -> IOResult<()> {
+    ) -> io::Result<()> {
         Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "Embedded values not supported here"))
     }
 }

@@ -5,26 +5,28 @@ pub mod writer;
 pub use reader::PackedReader;
 pub use writer::PackedWriter;
 
-use super::{BinarySource, DomainDecode, Embeddable, IOResult, IOValue, IOValueDomainCodec, NestedValue, Reader};
+use std::io;
+
+use super::{BinarySource, DomainDecode, Embeddable, IOValue, IOValueDomainCodec, NestedValue, Reader};
 
 pub fn from_bytes<D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>>(
     bs: &[u8],
     decode_embedded: Dec,
-) -> IOResult<N> {
+) -> io::Result<N> {
     super::BytesBinarySource::new(bs).packed(decode_embedded).demand_next(false)
 }
 
-pub fn iovalue_from_bytes(bs: &[u8]) -> IOResult<IOValue> {
+pub fn iovalue_from_bytes(bs: &[u8]) -> io::Result<IOValue> {
     from_bytes(bs, IOValueDomainCodec)
 }
 
 pub fn annotated_from_bytes<D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>>(
     bs: &[u8],
     decode_embedded: Dec,
-) -> IOResult<N> {
+) -> io::Result<N> {
     super::BytesBinarySource::new(bs).packed(decode_embedded).demand_next(true)
 }
 
-pub fn annotated_iovalue_from_bytes(bs: &[u8]) -> IOResult<IOValue> {
+pub fn annotated_iovalue_from_bytes(bs: &[u8]) -> io::Result<IOValue> {
     annotated_from_bytes(bs, IOValueDomainCodec)
 }

@@ -7,6 +7,7 @@ pub mod value;
 
 #[cfg(test)]
 mod dom {
+    use std::io;
     use super::value::*;
 
     #[derive(Debug, Hash, Clone, Ord, PartialEq, Eq, PartialOrd)]
@@ -17,7 +18,7 @@ mod dom {
 
     impl Domain for Dom {}
 
-    fn dom_as_preserves(v: &Dom) -> IOResult<UnwrappedIOValue> {
+    fn dom_as_preserves(v: &Dom) -> io::Result<UnwrappedIOValue> {
         Ok(match v {
             Dom::One => Value::ByteString(vec![255, 255, 255, 255]),
             Dom::Two => Value::symbol(&format!("Dom::{:?}", v)),

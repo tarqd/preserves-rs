@@ -40,8 +40,6 @@ pub use ser::Serializer;
 pub use ser::to_value;
 pub use writer::Writer;
 
-pub type IOResult<T> = std::result::Result<T, std::io::Error>;
-
 pub fn invert_map<A, B>(m: &Map<A, B>) -> Map<B, A>
     where A: Clone, B: Clone + Ord
 {

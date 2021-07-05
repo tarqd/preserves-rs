@@ -6,13 +6,13 @@ use num::traits::cast::{FromPrimitive, ToPrimitive};
 use std::borrow::Cow;
 use std::convert::TryFrom;
 use std::convert::TryInto;
+use std::io;
 use std::marker::PhantomData;
 
 use super::constants::Tag;
 use super::super::{
     DomainDecode,
     Embeddable,
-    IOResult,
     Map,
     NestedValue,
     Record,
@@ -39,16 +39,16 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
     BinarySource<'de>
     for PackedReader<'de, 'src, D, N, Dec, S>
 {
-    fn skip(&mut self) -> IOResult<()> {
+    fn skip(&mut self) -> io::Result<()> {
         self.source.skip()
     }
-    fn peek(&mut self) -> IOResult<u8> {
+    fn peek(&mut self) -> io::Result<u8> {
         self.source.peek()
     }
-    fn readbytes(&mut self, count: usize) -> IOResult<Cow<'de, [u8]>> {
+    fn readbytes(&mut self, count: usize) -> io::Result<Cow<'de, [u8]>> {
         self.source.readbytes(count)
     }
-    fn readbytes_into(&mut self, bs: &mut [u8]) -> IOResult<()> {
+    fn readbytes_into(&mut self, bs: &mut [u8]) -> io::Result<()> {
         self.source.readbytes_into(bs)
     }
 }
@@ -62,7 +62,7 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
         PackedReader { source, decode_embedded, phantom: PhantomData }
     }
 
-    fn read(&mut self) -> IOResult<u8> {
+    fn read(&mut self) -> io::Result<u8> {
         let v = self.peek()?;
         self.skip()?;
         Ok(v)
@@ -75,7 +75,7 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
         }
     }
 
-    fn varint(&mut self) -> IOResult<usize> {
+    fn varint(&mut self) -> io::Result<usize> {
         let mut shift = 0;
         let mut acc: usize = 0;
         loop {
@@ -86,7 +86,7 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
         }
     }
 
-    fn peekend(&mut self) -> IOResult<bool> {
+    fn peekend(&mut self) -> io::Result<bool> {
         if self.peek()? == Tag::End.into() {
             self.skip()?;
             Ok(true)
@@ -129,7 +129,7 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
         }
     }
 
-    fn read_signed_integer(&mut self, count: usize) -> IOResult<SignedInteger> {
+    fn read_signed_integer(&mut self, count: usize) -> io::Result<SignedInteger> {
         if count == 0 {
             return Ok(SignedInteger::from(0_i128));
         }
@@ -228,7 +228,7 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
     Reader<'de, D, N>
     for PackedReader<'de, 'src, D, N, Dec, S>
 {
-    fn next(&mut self, read_annotations: bool) -> IOResult<Option<N>> {
+    fn next(&mut self, read_annotations: bool) -> io::Result<Option<N>> {
         match self.peek() {
             Err(e) if is_eof_io_error(&e) => return Ok(None),
             Err(e) => return Err(e),
@@ -296,7 +296,7 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
             }
             Tag::Record => {
                 let iter = DelimitedStream { reader: self.configured(read_annotations) };
-                let vs = iter.collect::<IOResult<Vec<N>>>()?;
+                let vs = iter.collect::<io::Result<Vec<N>>>()?;
                 if vs.is_empty() {
                     return Err(io_syntax_error("Too few elements in encoded record"))
                 }
@@ -304,7 +304,7 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
             }
             Tag::Sequence => {
                 let iter = DelimitedStream { reader: self.configured(read_annotations) };
-                let vs = iter.collect::<IOResult<Vec<N>>>()?;
+                let vs = iter.collect::<io::Result<Vec<N>>>()?;
                 Value::Sequence(vs).wrap()
             }
             Tag::Set => {
@@ -456,7 +456,7 @@ impl<'a, 'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: B
     Iterator
     for DelimitedStream<'a, 'de, 'src, D, N, Dec, S>
 {
-    type Item = IOResult<N>;
+    type Item = io::Result<N>;
     fn next(&mut self) -> Option<Self::Item> {
         match self.reader.reader.peekend() {
             Err(e) => Some(Err(e)),
@@ -466,7 +466,7 @@ impl<'a, 'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: B
     }
 }
 
-fn decodestr(cow: Cow<'_, [u8]>) -> IOResult<Cow<'_, str>> {
+fn decodestr(cow: Cow<'_, [u8]>) -> io::Result<Cow<'_, str>> {
     match cow {
         Cow::Borrowed(bs) =>
             Ok(Cow::Borrowed(std::str::from_utf8(bs).map_err(|_| io_syntax_error("Invalid UTF-8"))?)),

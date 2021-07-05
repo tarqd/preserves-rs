@@ -3,7 +3,6 @@ pub use lazy_static::lazy_static;
 use preserves::value::ArcValue;
 use preserves::value::Domain;
 use preserves::value::Embeddable;
-use preserves::value::IOResult;
 use preserves::value::IOValue;
 use preserves::value::NestedValue;
 use preserves::value::NoEmbeddedDomainCodec;
@@ -11,9 +10,10 @@ use preserves::value::Value;
 
 use std::convert::From;
 use std::convert::TryFrom;
+use std::io;
 use std::sync::Arc;
 
-pub fn decode_lit<D: Embeddable, N: NestedValue<D>>(bs: &[u8]) -> IOResult<N> {
+pub fn decode_lit<D: Embeddable, N: NestedValue<D>>(bs: &[u8]) -> io::Result<N> {
     preserves::value::packed::from_bytes(bs, NoEmbeddedDomainCodec)
 }
 
