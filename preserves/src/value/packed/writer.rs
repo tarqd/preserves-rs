@@ -72,7 +72,7 @@ impl<T> DerefMut for Suspendable<T> {
     }
 }
 
-pub struct PackedWriter<W: std::io::Write>(Suspendable<W>);
+pub struct PackedWriter<W: io::Write>(Suspendable<W>);
 
 impl PackedWriter<Vec<u8>> {
     pub fn encode<D: Embeddable, N: NestedValue<D>, Enc: DomainEncode<D>>(
@@ -85,12 +85,12 @@ impl PackedWriter<Vec<u8>> {
         Ok(buf)
     }
 
-    pub fn encode_iovalue(v: &IOValue) -> std::io::Result<Vec<u8>> {
+    pub fn encode_iovalue(v: &IOValue) -> io::Result<Vec<u8>> {
         Self::encode(&mut IOValueDomainCodec, v)
     }
 }
 
-impl<W: std::io::Write> PackedWriter<W> {
+impl<W: io::Write> PackedWriter<W> {
     pub fn new(write: W) -> Self {
         PackedWriter(Suspendable::new(write))
     }
@@ -171,7 +171,7 @@ pub trait WriteWriter: Writer {
     }
 }
 
-impl<W: std::io::Write> WriteWriter for PackedWriter<W> {
+impl<W: io::Write> WriteWriter for PackedWriter<W> {
     fn write_raw_bytes(&mut self, v: &[u8]) -> io::Result<()> {
         self.w().write_all(v)
     }
@@ -179,7 +179,7 @@ impl<W: std::io::Write> WriteWriter for PackedWriter<W> {
 
 impl WriteWriter for BinaryOrderWriter {
     fn write_raw_bytes(&mut self, v: &[u8]) -> io::Result<()> {
-        use std::io::Write;
+        use io::Write;
         self.buffer().write_all(v)
     }
 }
@@ -194,7 +194,7 @@ impl<T: WriteWriter> AnnotationWriter for T {
     }
 }
 
-impl<W: std::io::Write> CompoundWriter for PackedWriter<W> {
+impl<W: io::Write> CompoundWriter for PackedWriter<W> {
     fn extend(&mut self) -> io::Result<()> {
         Ok(())
     }
@@ -301,7 +301,7 @@ macro_rules! fits_in_bytes {
     })
 }
 
-impl<W: std::io::Write> Writer for PackedWriter<W>
+impl<W: io::Write> Writer for PackedWriter<W>
 {
     type AnnWriter = Self;
     type SeqWriter = Self;

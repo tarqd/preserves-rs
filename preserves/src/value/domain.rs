@@ -53,7 +53,7 @@ impl<D: Embeddable> DomainDecode<D> for NoEmbeddedDomainCodec {
         _src: &'src mut S,
         _read_annotations: bool,
     ) -> io::Result<D> {
-        Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "Embedded values not supported here"))
+        Err(io::Error::new(io::ErrorKind::Unsupported, "Embedded values not supported here"))
     }
 }
 
@@ -63,6 +63,6 @@ impl<D: Embeddable> DomainEncode<D> for NoEmbeddedDomainCodec {
         _w: &mut W,
         _d: &D,
     ) -> io::Result<()> {
-        Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "Embedded values not supported here"))
+        Err(io::Error::new(io::ErrorKind::Unsupported, "Embedded values not supported here"))
     }
 }

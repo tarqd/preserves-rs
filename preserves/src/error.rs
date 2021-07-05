@@ -1,9 +1,10 @@
 use num::bigint::BigInt;
 use std::convert::From;
+use std::io;
 
 #[derive(Debug)]
 pub enum Error {
-    Io(std::io::Error),
+    Io(io::Error),
     Message(String),
     InvalidUnicodeScalar(u32),
     NumberOutOfRange(BigInt),
@@ -48,18 +49,18 @@ pub enum ExpectedKind {
     UnicodeScalar,
 }
 
-impl From<std::io::Error> for Error {
-    fn from(e: std::io::Error) -> Self {
+impl From<io::Error> for Error {
+    fn from(e: io::Error) -> Self {
         Error::Io(e)
     }
 }
 
-impl From<Error> for std::io::Error {
+impl From<Error> for io::Error {
     fn from(e: Error) -> Self {
         match e {
             Error::Io(ioe) => ioe,
-            Error::Message(str) => std::io::Error::new(std::io::ErrorKind::Other, str),
-            _ => std::io::Error::new(std::io::ErrorKind::Other, e.to_string()),
+            Error::Message(str) => io::Error::new(io::ErrorKind::Other, str),
+            _ => io::Error::new(io::ErrorKind::Other, e.to_string()),
         }
     }
 }
@@ -116,18 +117,18 @@ pub fn is_syntax_error(e: &Error) -> bool {
 
 //---------------------------------------------------------------------------
 
-pub fn io_eof() -> std::io::Error {
-    std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "EOF")
+pub fn io_eof() -> io::Error {
+    io::Error::new(io::ErrorKind::UnexpectedEof, "EOF")
 }
 
-pub fn is_eof_io_error(e: &std::io::Error) -> bool {
-    matches!(e.kind(), std::io::ErrorKind::UnexpectedEof)
+pub fn is_eof_io_error(e: &io::Error) -> bool {
+    matches!(e.kind(), io::ErrorKind::UnexpectedEof)
 }
 
-pub fn io_syntax_error(s: &str) -> std::io::Error {
-    std::io::Error::new(std::io::ErrorKind::InvalidData, s)
+pub fn io_syntax_error(s: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, s)
 }
 
-pub fn is_syntax_io_error(e: &std::io::Error) -> bool {
-    matches!(e.kind(), std::io::ErrorKind::InvalidData)
+pub fn is_syntax_io_error(e: &io::Error) -> bool {
+    matches!(e.kind(), io::ErrorKind::InvalidData)
 }

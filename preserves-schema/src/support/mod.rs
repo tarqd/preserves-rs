@@ -39,7 +39,7 @@ where
 #[derive(Debug)]
 pub enum ParseError {
     ConformanceError,
-    IO(std::io::Error),
+    IO(io::Error),
     Preserves(preserves::error::Error),
 }
 
@@ -57,8 +57,8 @@ impl std::fmt::Display for ParseError {
 
 impl std::error::Error for ParseError {}
 
-impl From<std::io::Error> for ParseError {
-    fn from(v: std::io::Error) -> Self {
+impl From<io::Error> for ParseError {
+    fn from(v: io::Error) -> Self {
         ParseError::IO(v)
     }
 }
@@ -69,11 +69,11 @@ impl From<preserves::error::Error> for ParseError {
     }
 }
 
-impl From<ParseError> for std::io::Error {
+impl From<ParseError> for io::Error {
     fn from(v: ParseError) -> Self {
         match v {
             ParseError::ConformanceError =>
-                std::io::Error::new(std::io::ErrorKind::InvalidData, INPUT_NOT_CONFORMANT),
+                io::Error::new(io::ErrorKind::InvalidData, INPUT_NOT_CONFORMANT),
             ParseError::IO(e) => e,
             ParseError::Preserves(e) => e.into(),
         }

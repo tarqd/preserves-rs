@@ -2,7 +2,6 @@ use crate::error::{self, ExpectedKind, Received, io_eof};
 
 use std::borrow::Cow;
 use std::io;
-use std::io::Read;
 use std::marker::PhantomData;
 
 use super::{DomainDecode, Embeddable, IOValue, IOValueDomainCodec, NestedValue};
@@ -180,18 +179,18 @@ pub trait BinarySource<'de>: Sized {
     }
 }
 
-pub struct IOBinarySource<'a, R: Read> {
+pub struct IOBinarySource<'a, R: io::Read> {
     pub read: &'a mut R,
     pub buf: Option<u8>,
 }
 
-impl<'a, R: Read> IOBinarySource<'a, R> {
+impl<'a, R: io::Read> IOBinarySource<'a, R> {
     pub fn new(read: &'a mut R) -> Self {
         IOBinarySource { read, buf: None }
     }
 }
 
-impl<'de, 'a, R: Read> BinarySource<'de> for IOBinarySource<'a, R> {
+impl<'de, 'a, R: io::Read> BinarySource<'de> for IOBinarySource<'a, R> {
     fn skip(&mut self) -> io::Result<()> {
         if self.buf.is_none() { unreachable!(); }
         self.buf = None;

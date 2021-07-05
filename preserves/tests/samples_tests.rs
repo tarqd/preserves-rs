@@ -8,15 +8,16 @@ use preserves::value::PackedWriter;
 use preserves::value::Reader;
 use preserves::value::de::from_value as deserialize_from_value;
 use std::iter::Iterator;
+use std::io;
 
 mod samples;
 use samples::*;
 
-fn decode_all(bytes: &'_ [u8]) -> Result<Vec<IOValue>, std::io::Error> {
+fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
     BytesBinarySource::new(bytes).packed_iovalues().configured(true).collect()
 }
 
-#[test] fn run() -> std::io::Result<()> {
+#[test] fn run() -> io::Result<()> {
     let mut fh = std::fs::File::open("../../../tests/samples.bin").unwrap();
     let mut src = IOBinarySource::new(&mut fh);
     let mut d = src.packed_iovalues().configured(true);

@@ -1,4 +1,5 @@
 use std::convert::{TryFrom, From};
+use std::io;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Tag {
@@ -24,10 +25,9 @@ pub enum Tag {
 #[derive(Debug, PartialEq, Eq)]
 pub struct InvalidTag(u8);
 
-impl From<InvalidTag> for std::io::Error {
+impl From<InvalidTag> for io::Error {
     fn from(v: InvalidTag) -> Self {
-        std::io::Error::new(std::io::ErrorKind::InvalidData,
-                            format!("Invalid Preserves tag {}", v.0))
+        io::Error::new(io::ErrorKind::InvalidData, format!("Invalid Preserves tag {}", v.0))
     }
 }
 

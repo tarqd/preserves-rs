@@ -148,7 +148,7 @@ pub trait Writer: Sized {
     }
 }
 
-pub fn varint<W: std::io::Write>(w: &mut W, mut v: u64) -> io::Result<usize> {
+pub fn varint<W: io::Write>(w: &mut W, mut v: u64) -> io::Result<usize> {
     let mut byte_count = 0;
     loop {
         byte_count += 1;
