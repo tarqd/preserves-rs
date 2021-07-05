@@ -4,9 +4,14 @@ use std::convert::TryInto;
 use std::mem;
 use std::ops::{Deref, DerefMut};
 use super::constants::Tag;
+use super::super::DomainEncode;
+use super::super::Embeddable;
 use super::super::IOValue;
+use super::super::IOValueDomainCodec;
+use super::super::IOResult;
+use super::super::NestedValue;
 
-use super::super::writer::{Writer, AnnotationWriter, CompoundWriter, Result, varint};
+use super::super::writer::{Writer, AnnotationWriter, CompoundWriter, varint};
 
 pub enum Suspendable<T> {
     Active(T),
@@ -70,11 +75,18 @@ impl<T> DerefMut for Suspendable<T> {
 pub struct PackedWriter<W: std::io::Write>(Suspendable<W>);
 
 impl PackedWriter<Vec<u8>> {
-    pub fn encode(v: &IOValue) -> std::io::Result<Vec<u8>> {
+    pub fn encode<D: Embeddable, N: NestedValue<D>, Enc: DomainEncode<D>>(
+        enc: &mut Enc,
+        v: &N,
+    ) -> IOResult<Vec<u8>> {
         let mut buf: Vec<u8> = Vec::new();
         let w = &mut PackedWriter::new(&mut buf);
-        w.write(v)?;
+        w.write(enc, v)?;
         Ok(buf)
+    }
+
+    pub fn encode_iovalue(v: &IOValue) -> std::io::Result<Vec<u8>> {
+        Self::encode(&mut IOValueDomainCodec, v)
     }
 }
 
@@ -87,18 +99,18 @@ impl<W: std::io::Write> PackedWriter<W> {
         self.0.deref_mut()
     }
 
-    pub fn write_byte(&mut self, b: u8) -> Result<()> {
+    pub fn write_byte(&mut self, b: u8) -> IOResult<()> {
         self.w().write_all(&[b])
     }
 
-    pub fn write_medium_integer(&mut self, bs: &[u8]) -> Result<()> {
+    pub fn write_medium_integer(&mut self, bs: &[u8]) -> IOResult<()> {
         let count: u8 = bs.len().try_into().unwrap();
         if !(1..=16).contains(&count) { panic!("Invalid medium_integer count: {}", count) }
         self.write_byte(Tag::MediumInteger(count).into())?;
         self.w().write_all(bs)
     }
 
-    pub fn write_atom(&mut self, tag: Tag, bs: &[u8]) -> Result<()> {
+    pub fn write_atom(&mut self, tag: Tag, bs: &[u8]) -> IOResult<()> {
         self.write_byte(tag.into())?;
         varint(&mut self.w(), bs.len().try_into().unwrap())?;
         self.w().write_all(bs)
@@ -140,7 +152,7 @@ impl BinaryOrderWriter {
         self.0.last_mut().unwrap()
     }
 
-    fn finish<W: WriteWriter>(mut self, w: &mut W) -> Result<()> {
+    fn finish<W: WriteWriter>(mut self, w: &mut W) -> IOResult<()> {
         if !self.buffer().is_empty() { panic!("Missing final delimit()"); }
         self.items_mut().pop();
         self.items_mut().sort();
@@ -153,51 +165,51 @@ impl BinaryOrderWriter {
 }
 
 pub trait WriteWriter: Writer {
-    fn write_raw_bytes(&mut self, v: &[u8]) -> Result<()>;
-    fn write_tag(&mut self, tag: Tag) -> Result<()> {
+    fn write_raw_bytes(&mut self, v: &[u8]) -> IOResult<()>;
+    fn write_tag(&mut self, tag: Tag) -> IOResult<()> {
         self.write_raw_bytes(&[tag.into()])
     }
 }
 
 impl<W: std::io::Write> WriteWriter for PackedWriter<W> {
-    fn write_raw_bytes(&mut self, v: &[u8]) -> Result<()> {
+    fn write_raw_bytes(&mut self, v: &[u8]) -> IOResult<()> {
         self.w().write_all(v)
     }
 }
 
 impl WriteWriter for BinaryOrderWriter {
-    fn write_raw_bytes(&mut self, v: &[u8]) -> Result<()> {
+    fn write_raw_bytes(&mut self, v: &[u8]) -> IOResult<()> {
         use std::io::Write;
         self.buffer().write_all(v)
     }
 }
 
 impl<T: WriteWriter> AnnotationWriter for T {
-    fn start_annotation(&mut self) -> Result<()> {
+    fn start_annotation(&mut self) -> IOResult<()> {
         Ok(self.write_tag(Tag::Annotation)?)
     }
 
-    fn start_value(&mut self) -> Result<()> {
+    fn start_value(&mut self) -> IOResult<()> {
         Ok(())
     }
 }
 
 impl<W: std::io::Write> CompoundWriter for PackedWriter<W> {
-    fn extend(&mut self) -> Result<()> {
+    fn extend(&mut self) -> IOResult<()> {
         Ok(())
     }
 
-    fn delimit(&mut self) -> Result<()> {
+    fn delimit(&mut self) -> IOResult<()> {
         Ok(())
     }
 }
 
 impl CompoundWriter for BinaryOrderWriter {
-    fn extend(&mut self) -> Result<()> {
+    fn extend(&mut self) -> IOResult<()> {
         Ok(())
     }
 
-    fn delimit(&mut self) -> Result<()> {
+    fn delimit(&mut self) -> IOResult<()> {
         self.items_mut().push(vec![]);
         Ok(())
     }
@@ -216,67 +228,67 @@ impl Writer for BinaryOrderWriter {
     type SetWriter = BinaryOrderWriter;
     type EmbeddedWriter = PackedWriter<Vec<u8>>;
 
-    binary_order_writer_method!(mut align(natural_chunksize: u64) -> Result<()>);
+    binary_order_writer_method!(mut align(natural_chunksize: u64) -> IOResult<()>);
 
-    fn start_annotations(&mut self) -> Result<Self::AnnWriter> {
+    fn start_annotations(&mut self) -> IOResult<Self::AnnWriter> {
         Ok(self.pop())
     }
-    fn end_annotations(&mut self, ann: Self::AnnWriter) -> Result<()> {
+    fn end_annotations(&mut self, ann: Self::AnnWriter) -> IOResult<()> {
         self.push(ann);
         Ok(())
     }
 
-    binary_order_writer_method!(mut write_bool(v: bool) -> Result<()>);
+    binary_order_writer_method!(mut write_bool(v: bool) -> IOResult<()>);
 
-    binary_order_writer_method!(mut write_f32(v: f32) -> Result<()>);
-    binary_order_writer_method!(mut write_f64(v: f64) -> Result<()>);
+    binary_order_writer_method!(mut write_f32(v: f32) -> IOResult<()>);
+    binary_order_writer_method!(mut write_f64(v: f64) -> IOResult<()>);
 
-    binary_order_writer_method!(mut write_i8(v: i8) -> Result<()>);
-    binary_order_writer_method!(mut write_u8(v: u8) -> Result<()>);
-    binary_order_writer_method!(mut write_i16(v: i16) -> Result<()>);
-    binary_order_writer_method!(mut write_u16(v: u16) -> Result<()>);
-    binary_order_writer_method!(mut write_i32(v: i32) -> Result<()>);
-    binary_order_writer_method!(mut write_u32(v: u32) -> Result<()>);
-    binary_order_writer_method!(mut write_i64(v: i64) -> Result<()>);
-    binary_order_writer_method!(mut write_u64(v: u64) -> Result<()>);
-    binary_order_writer_method!(mut write_i128(v: i128) -> Result<()>);
-    binary_order_writer_method!(mut write_u128(v: u128) -> Result<()>);
-    binary_order_writer_method!(mut write_int(v: &BigInt) -> Result<()>);
+    binary_order_writer_method!(mut write_i8(v: i8) -> IOResult<()>);
+    binary_order_writer_method!(mut write_u8(v: u8) -> IOResult<()>);
+    binary_order_writer_method!(mut write_i16(v: i16) -> IOResult<()>);
+    binary_order_writer_method!(mut write_u16(v: u16) -> IOResult<()>);
+    binary_order_writer_method!(mut write_i32(v: i32) -> IOResult<()>);
+    binary_order_writer_method!(mut write_u32(v: u32) -> IOResult<()>);
+    binary_order_writer_method!(mut write_i64(v: i64) -> IOResult<()>);
+    binary_order_writer_method!(mut write_u64(v: u64) -> IOResult<()>);
+    binary_order_writer_method!(mut write_i128(v: i128) -> IOResult<()>);
+    binary_order_writer_method!(mut write_u128(v: u128) -> IOResult<()>);
+    binary_order_writer_method!(mut write_int(v: &BigInt) -> IOResult<()>);
 
-    binary_order_writer_method!(mut write_string(v: &str) -> Result<()>);
-    binary_order_writer_method!(mut write_bytes(v: &[u8]) -> Result<()>);
-    binary_order_writer_method!(mut write_symbol(v: &str) -> Result<()>);
+    binary_order_writer_method!(mut write_string(v: &str) -> IOResult<()>);
+    binary_order_writer_method!(mut write_bytes(v: &[u8]) -> IOResult<()>);
+    binary_order_writer_method!(mut write_symbol(v: &str) -> IOResult<()>);
 
-    fn start_record(&mut self, _field_count: Option<usize>) -> Result<Self::SeqWriter> {
+    fn start_record(&mut self, _field_count: Option<usize>) -> IOResult<Self::SeqWriter> {
         self.write_tag(Tag::Record)?;
         Ok(self.pop())
     }
-    fn start_sequence(&mut self, _item_count: Option<usize>) -> Result<Self::SeqWriter> {
+    fn start_sequence(&mut self, _item_count: Option<usize>) -> IOResult<Self::SeqWriter> {
         self.write_tag(Tag::Sequence)?;
         Ok(self.pop())
     }
-    fn end_seq(&mut self, seq: Self::SeqWriter) -> Result<()> {
+    fn end_seq(&mut self, seq: Self::SeqWriter) -> IOResult<()> {
         self.push(seq);
         self.write_tag(Tag::End)
     }
 
-    fn start_set(&mut self, _item_count: Option<usize>) -> Result<Self::SetWriter> {
+    fn start_set(&mut self, _item_count: Option<usize>) -> IOResult<Self::SetWriter> {
         self.write_tag(Tag::Set)?;
         Ok(BinaryOrderWriter::new())
     }
-    fn start_dictionary(&mut self, _entry_count: Option<usize>) -> Result<Self::SetWriter> {
+    fn start_dictionary(&mut self, _entry_count: Option<usize>) -> IOResult<Self::SetWriter> {
         self.write_tag(Tag::Dictionary)?;
         Ok(BinaryOrderWriter::new())
     }
-    fn end_set(&mut self, set: Self::SetWriter) -> Result<()> {
+    fn end_set(&mut self, set: Self::SetWriter) -> IOResult<()> {
         set.finish(self)
     }
 
-    fn start_embedded(&mut self) -> Result<Self::EmbeddedWriter> {
+    fn start_embedded(&mut self) -> IOResult<Self::EmbeddedWriter> {
         self.write_tag(Tag::Embedded)?;
         Ok(self.pop())
     }
-    fn end_embedded(&mut self, ptr: Self::EmbeddedWriter) -> Result<()> {
+    fn end_embedded(&mut self, ptr: Self::EmbeddedWriter) -> IOResult<()> {
         self.push(ptr);
         Ok(())
     }
@@ -296,54 +308,54 @@ impl<W: std::io::Write> Writer for PackedWriter<W>
     type SetWriter = BinaryOrderWriter;
     type EmbeddedWriter = Self;
 
-    fn start_annotations(&mut self) -> Result<Self::AnnWriter> {
+    fn start_annotations(&mut self) -> IOResult<Self::AnnWriter> {
         Ok(self.suspend())
     }
 
-    fn end_annotations(&mut self, ann: Self::AnnWriter) -> Result<()> {
+    fn end_annotations(&mut self, ann: Self::AnnWriter) -> IOResult<()> {
         self.resume(ann);
         Ok(())
     }
 
-    fn align(&mut self, _natural_chunksize: u64) -> Result<()> {
+    fn align(&mut self, _natural_chunksize: u64) -> IOResult<()> {
         Ok(())
     }
 
-    fn write_bool(&mut self, v: bool) -> Result<()> {
+    fn write_bool(&mut self, v: bool) -> IOResult<()> {
         self.write_tag(if v { Tag::True } else { Tag::False })
     }
 
-    fn write_f32(&mut self, v: f32) -> Result<()> {
+    fn write_f32(&mut self, v: f32) -> IOResult<()> {
         self.write_tag(Tag::Float)?;
         self.write_raw_bytes(&u32::to_be_bytes(f32::to_bits(v)))
     }
 
-    fn write_f64(&mut self, v: f64) -> Result<()> {
+    fn write_f64(&mut self, v: f64) -> IOResult<()> {
         self.write_tag(Tag::Double)?;
         self.write_raw_bytes(&u64::to_be_bytes(f64::to_bits(v)))
     }
 
-    fn write_i8(&mut self, v: i8) -> Result<()> {
+    fn write_i8(&mut self, v: i8) -> IOResult<()> {
         if v >= -3 && v <= 12 { return self.write_tag(Tag::SmallInteger(v)) }
         self.write_medium_integer(&[v as u8])
     }
 
-    fn write_u8(&mut self, v: u8) -> Result<()> {
+    fn write_u8(&mut self, v: u8) -> IOResult<()> {
         if let Ok(w) = v.try_into() { return self.write_i8(w) }
         self.write_medium_integer(&[0, v])
     }
 
-    fn write_i16(&mut self, v: i16) -> Result<()> {
+    fn write_i16(&mut self, v: i16) -> IOResult<()> {
         if let Ok(w) = v.try_into() { return self.write_i8(w) }
         self.write_medium_integer(&[(v >> 8) as u8, (v & 255) as u8])
     }
 
-    fn write_u16(&mut self, v: u16) -> Result<()> {
+    fn write_u16(&mut self, v: u16) -> IOResult<()> {
         if let Ok(w) = v.try_into() { return self.write_i16(w) }
         self.write_medium_integer(&[0, (v >> 8) as u8, (v & 255) as u8])
     }
 
-    fn write_i32(&mut self, v: i32) -> Result<()> {
+    fn write_i32(&mut self, v: i32) -> IOResult<()> {
         if let Ok(w) = v.try_into() { return self.write_i16(w) }
         if fits_in_bytes!(v, 3) {
             return self.write_medium_integer(&[(v >> 16) as u8,
@@ -356,7 +368,7 @@ impl<W: std::io::Write> Writer for PackedWriter<W>
                                     (v & 255) as u8])
     }
 
-    fn write_u32(&mut self, v: u32) -> Result<()> {
+    fn write_u32(&mut self, v: u32) -> IOResult<()> {
         if let Ok(w) = v.try_into() { return self.write_i32(w) }
         self.write_medium_integer(&[0,
                                     (v >> 24) as u8,
@@ -365,7 +377,7 @@ impl<W: std::io::Write> Writer for PackedWriter<W>
                                     (v & 255) as u8])
     }
 
-    fn write_i64(&mut self, v: i64) -> Result<()> {
+    fn write_i64(&mut self, v: i64) -> IOResult<()> {
         if let Ok(w) = v.try_into() { return self.write_i32(w) }
         if fits_in_bytes!(v, 5) {
             return self.write_medium_integer(&[(v >> 32) as u8,
@@ -401,7 +413,7 @@ impl<W: std::io::Write> Writer for PackedWriter<W>
                                     (v & 255) as u8])
     }
 
-    fn write_u64(&mut self, v: u64) -> Result<()> {
+    fn write_u64(&mut self, v: u64) -> IOResult<()> {
         if let Ok(w) = v.try_into() { return self.write_i64(w) }
         self.write_medium_integer(&[0,
                                     (v >> 56) as u8,
@@ -414,7 +426,7 @@ impl<W: std::io::Write> Writer for PackedWriter<W>
                                     (v & 255) as u8])
     }
 
-    fn write_i128(&mut self, v: i128) -> Result<()> {
+    fn write_i128(&mut self, v: i128) -> IOResult<()> {
         if let Ok(w) = v.try_into() { return self.write_i64(w) }
         let bs: [u8; 16] = v.to_be_bytes();
         if fits_in_bytes!(v, 9)  { return self.write_medium_integer(&bs[7..]); }
@@ -427,7 +439,7 @@ impl<W: std::io::Write> Writer for PackedWriter<W>
         self.write_medium_integer(&bs)
     }
 
-    fn write_u128(&mut self, v: u128) -> Result<()> {
+    fn write_u128(&mut self, v: u128) -> IOResult<()> {
         if let Ok(w) = v.try_into() { return self.write_i128(w) }
         let bs: [u8; 16] = v.to_be_bytes();
         self.write_tag(Tag::SignedInteger)?;
@@ -436,7 +448,7 @@ impl<W: std::io::Write> Writer for PackedWriter<W>
         self.write_raw_bytes(&bs)
     }
 
-    fn write_int(&mut self, v: &BigInt) -> Result<()> {
+    fn write_int(&mut self, v: &BigInt) -> IOResult<()> {
         match v.to_i8() {
             Some(n) => self.write_i8(n),
             None => {
@@ -448,53 +460,53 @@ impl<W: std::io::Write> Writer for PackedWriter<W>
         }
     }
 
-    fn write_string(&mut self, v: &str) -> Result<()> {
+    fn write_string(&mut self, v: &str) -> IOResult<()> {
         self.write_atom(Tag::String, v.as_bytes())
     }
 
-    fn write_bytes(&mut self, v: &[u8]) -> Result<()> {
+    fn write_bytes(&mut self, v: &[u8]) -> IOResult<()> {
         self.write_atom(Tag::ByteString, v)
     }
 
-    fn write_symbol(&mut self, v: &str) -> Result<()> {
+    fn write_symbol(&mut self, v: &str) -> IOResult<()> {
         self.write_atom(Tag::Symbol, v.as_bytes())
     }
 
-    fn start_record(&mut self, _field_count: Option<usize>) -> Result<Self::SeqWriter> {
+    fn start_record(&mut self, _field_count: Option<usize>) -> IOResult<Self::SeqWriter> {
         self.write_tag(Tag::Record)?;
         Ok(self.suspend())
     }
 
-    fn start_sequence(&mut self, _item_count: Option<usize>) -> Result<Self::SeqWriter> {
+    fn start_sequence(&mut self, _item_count: Option<usize>) -> IOResult<Self::SeqWriter> {
         self.write_tag(Tag::Sequence)?;
         Ok(self.suspend())
     }
 
-    fn end_seq(&mut self, seq: Self::SeqWriter) -> Result<()> {
+    fn end_seq(&mut self, seq: Self::SeqWriter) -> IOResult<()> {
         self.resume(seq);
         self.write_tag(Tag::End)
     }
 
-    fn start_set(&mut self, _item_count: Option<usize>) -> Result<Self::SetWriter> {
+    fn start_set(&mut self, _item_count: Option<usize>) -> IOResult<Self::SetWriter> {
         self.write_tag(Tag::Set)?;
         Ok(BinaryOrderWriter::new())
     }
 
-    fn start_dictionary(&mut self, _entry_count: Option<usize>) -> Result<Self::SetWriter> {
+    fn start_dictionary(&mut self, _entry_count: Option<usize>) -> IOResult<Self::SetWriter> {
         self.write_tag(Tag::Dictionary)?;
         Ok(BinaryOrderWriter::new())
     }
 
-    fn end_set(&mut self, set: Self::SetWriter) -> Result<()> {
+    fn end_set(&mut self, set: Self::SetWriter) -> IOResult<()> {
         set.finish(self)
     }
 
-    fn start_embedded(&mut self) -> Result<Self::EmbeddedWriter> {
+    fn start_embedded(&mut self) -> IOResult<Self::EmbeddedWriter> {
         self.write_tag(Tag::Embedded)?;
         Ok(self.suspend())
     }
 
-    fn end_embedded(&mut self, ann: Self::EmbeddedWriter) -> Result<()> {
+    fn end_embedded(&mut self, ann: Self::EmbeddedWriter) -> IOResult<()> {
         self.resume(ann);
         Ok(())
     }

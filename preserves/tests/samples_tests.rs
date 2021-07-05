@@ -27,21 +27,21 @@ fn decode_all(bytes: &'_ [u8]) -> Result<Vec<IOValue>, std::io::Error> {
         println!("{:?} ==> {:?}", name, case);
         match case {
             TestCase::Test(ref bin, ref val) => {
-                assert_eq!(&decode_all(&PackedWriter::encode(val)?[..])?, &[val.clone()]);
+                assert_eq!(&decode_all(&PackedWriter::encode_iovalue(val)?[..])?, &[val.clone()]);
                 assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
-                assert_eq!(&PackedWriter::encode(val)?, bin);
+                assert_eq!(&PackedWriter::encode_iovalue(val)?, bin);
             }
             TestCase::NondeterministicTest(ref bin, ref val) => {
                 // The test cases in samples.pr are carefully written
                 // so that while strictly "nondeterministic", the
                 // order of keys in encoded dictionaries follows
                 // Preserves canonical order.
-                assert_eq!(&PackedWriter::encode(val)?, bin);
-                assert_eq!(&decode_all(&PackedWriter::encode(val)?[..])?, &[val.clone()]);
+                assert_eq!(&PackedWriter::encode_iovalue(val)?, bin);
+                assert_eq!(&decode_all(&PackedWriter::encode_iovalue(val)?[..])?, &[val.clone()]);
                 assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
             }
             TestCase::DecodeTest(ref bin, ref val) => {
-                assert_eq!(&decode_all(&PackedWriter::encode(val)?[..])?, &[val.clone()]);
+                assert_eq!(&decode_all(&PackedWriter::encode_iovalue(val)?[..])?, &[val.clone()]);
                 assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
             }
             TestCase::ParseError(_) => (),

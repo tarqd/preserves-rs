@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::io::Read;
 use std::marker::PhantomData;
 
-use super::{DomainDecode, Embeddable, IOResult, IOValue, IOValueDomainDecode, NestedValue};
+use super::{DomainDecode, Embeddable, IOResult, IOValue, IOValueDomainCodec, NestedValue};
 
 pub type ReaderResult<T> = std::result::Result<T, error::Error>;
 
@@ -173,9 +173,9 @@ pub trait BinarySource<'de>: Sized {
     }
 
     fn packed_iovalues(&mut self) ->
-        super::PackedReader<'de, '_, IOValue, IOValue, IOValueDomainDecode, Self>
+        super::PackedReader<'de, '_, IOValue, IOValue, IOValueDomainCodec, Self>
     {
-        self.packed(IOValueDomainDecode)
+        self.packed(IOValueDomainCodec)
     }
 }
 

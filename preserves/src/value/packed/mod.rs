@@ -5,7 +5,7 @@ pub mod writer;
 pub use reader::PackedReader;
 pub use writer::PackedWriter;
 
-use super::{BinarySource, DomainDecode, Embeddable, IOResult, IOValue, IOValueDomainDecode, NestedValue, Reader};
+use super::{BinarySource, DomainDecode, Embeddable, IOResult, IOValue, IOValueDomainCodec, NestedValue, Reader};
 
 pub fn from_bytes<D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>>(
     bs: &[u8],
@@ -15,7 +15,7 @@ pub fn from_bytes<D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>>(
 }
 
 pub fn iovalue_from_bytes(bs: &[u8]) -> IOResult<IOValue> {
-    from_bytes(bs, IOValueDomainDecode)
+    from_bytes(bs, IOValueDomainCodec)
 }
 
 pub fn annotated_from_bytes<D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>>(
@@ -26,5 +26,5 @@ pub fn annotated_from_bytes<D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<
 }
 
 pub fn annotated_iovalue_from_bytes(bs: &[u8]) -> IOResult<IOValue> {
-    annotated_from_bytes(bs, IOValueDomainDecode)
+    annotated_from_bytes(bs, IOValueDomainCodec)
 }

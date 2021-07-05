@@ -29,7 +29,7 @@ mod dom {
                                                 Value::Embedded(Dom::One).wrap(),
                                                 Value::from(2).wrap()])
             .wrap();
-        assert_eq!(PackedWriter::encode(&v.copy_via(&mut dom_as_preserves).unwrap()).unwrap(),
+        assert_eq!(PackedWriter::encode_iovalue(&v.copy_via(&mut dom_as_preserves).unwrap()).unwrap(),
                    [0xb5, 0x91, 0xb2, 0x04, 255, 255, 255, 255, 0x92, 0x84]);
     }
 
@@ -38,7 +38,7 @@ mod dom {
                                                 Value::Embedded(Dom::Two).wrap(),
                                                 Value::from(2).wrap()])
             .wrap();
-        assert_eq!(PackedWriter::encode(&v.copy_via(&mut dom_as_preserves).unwrap()).unwrap(),
+        assert_eq!(PackedWriter::encode_iovalue(&v.copy_via(&mut dom_as_preserves).unwrap()).unwrap(),
                    [0xb5, 0x91, 0xb3, 0x08, 68, 111, 109, 58, 58, 84, 119, 111, 0x92, 0x84]);
     }
 }
@@ -465,7 +465,7 @@ mod serde_tests {
         println!("== y: {:#?}", &y);
         assert_eq!(v, y);
 
-        let v_bytes_1 = PackedWriter::encode(&w).unwrap();
+        let v_bytes_1 = PackedWriter::encode_iovalue(&w).unwrap();
         println!("== w bytes = {:?}", v_bytes_1);
         assert_eq!(expected_bytes, v_bytes_1);
 

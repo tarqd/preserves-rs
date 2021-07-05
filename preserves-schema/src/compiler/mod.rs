@@ -151,7 +151,7 @@ pub fn compile(config: &CompilerConfig) -> Result<(), std::io::Error> {
             lines.push(format!("    use {}::support as _support;", &config.support_crate));
             lines.push("    _support::lazy_static! {".to_owned());
             for (value, name) in &m.literals {
-                let bs = preserves::value::PackedWriter::encode(&value).unwrap();
+                let bs = preserves::value::PackedWriter::encode_iovalue(&value).unwrap();
                 lines.push(format!(
                     "        pub static ref {}: {} = /* {:?} */ _support::decode_lit(&vec!{:?}).unwrap();",
                     name,

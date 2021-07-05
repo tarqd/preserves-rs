@@ -6,7 +6,7 @@ use preserves::value::Embeddable;
 use preserves::value::IOResult;
 use preserves::value::IOValue;
 use preserves::value::NestedValue;
-use preserves::value::NoEmbeddedDomainDecode;
+use preserves::value::NoEmbeddedDomainCodec;
 use preserves::value::Value;
 
 use std::convert::From;
@@ -14,7 +14,7 @@ use std::convert::TryFrom;
 use std::sync::Arc;
 
 pub fn decode_lit<D: Embeddable, N: NestedValue<D>>(bs: &[u8]) -> IOResult<N> {
-    preserves::value::packed::from_bytes(bs, NoEmbeddedDomainDecode)
+    preserves::value::packed::from_bytes(bs, NoEmbeddedDomainCodec)
 }
 
 pub fn decode_embedded<D: Domain>(

@@ -4,7 +4,7 @@ use serde::de::{Visitor, SeqAccess, MapAccess, EnumAccess, VariantAccess, Deseri
 use std::borrow::Cow;
 use std::marker::PhantomData;
 
-use super::value::{IOValue, IOValueDomainDecode, PackedReader};
+use super::value::{IOValue, IOValueDomainCodec, PackedReader};
 use super::value::reader::{Reader, IOBinarySource, BytesBinarySource};
 
 pub use super::error::Error;
@@ -21,7 +21,7 @@ pub fn from_bytes<'de, T>(bytes: &'de [u8]) ->
 where
     T: Deserialize<'de>
 {
-    from_reader(&mut PackedReader::new(&mut BytesBinarySource::new(bytes), IOValueDomainDecode))
+    from_reader(&mut PackedReader::new(&mut BytesBinarySource::new(bytes), IOValueDomainCodec))
 }
 
 pub fn from_read<'de, 'r, IOR: std::io::Read, T>(read: &'r mut IOR) ->
@@ -29,7 +29,7 @@ pub fn from_read<'de, 'r, IOR: std::io::Read, T>(read: &'r mut IOR) ->
 where
     T: Deserialize<'de>
 {
-    from_reader(&mut PackedReader::new(&mut IOBinarySource::new(read), IOValueDomainDecode))
+    from_reader(&mut PackedReader::new(&mut IOBinarySource::new(read), IOValueDomainCodec))
 }
 
 pub fn from_reader<'r, 'de, R: Reader<'de, IOValue, IOValue>, T>(read: &'r mut R) ->

@@ -1,18 +1,17 @@
 use num::bigint::BigInt;
-use std::io::Error;
+use super::DomainEncode;
+use super::IOResult;
 use super::signed_integer::SignedIntegerRepr;
-use super::repr::{Value, NestedValue, IOValue, UnwrappedIOValue, Float, Double};
-
-pub type Result<T> = std::result::Result<T, Error>;
+use super::repr::{Embeddable, Value, NestedValue, Float, Double};
 
 pub trait AnnotationWriter: Writer {
-    fn start_annotation(&mut self) -> Result<()>;
-    fn start_value(&mut self) -> Result<()>;
+    fn start_annotation(&mut self) -> IOResult<()>;
+    fn start_value(&mut self) -> IOResult<()>;
 }
 
 pub trait CompoundWriter: Writer {
-    fn extend(&mut self) -> Result<()>;
-    fn delimit(&mut self) -> Result<()>;
+    fn extend(&mut self) -> IOResult<()>;
+    fn delimit(&mut self) -> IOResult<()>;
 }
 
 pub trait Writer: Sized {
@@ -21,65 +20,73 @@ pub trait Writer: Sized {
     type SetWriter: CompoundWriter;
     type EmbeddedWriter: Writer;
 
-    fn align(&mut self, natural_chunksize: u64) -> Result<()>;
+    fn align(&mut self, natural_chunksize: u64) -> IOResult<()>;
 
-    fn start_annotations(&mut self) -> Result<Self::AnnWriter>;
-    fn end_annotations(&mut self, ann: Self::AnnWriter) -> Result<()>;
+    fn start_annotations(&mut self) -> IOResult<Self::AnnWriter>;
+    fn end_annotations(&mut self, ann: Self::AnnWriter) -> IOResult<()>;
 
-    fn write_bool(&mut self, v: bool) -> Result<()>;
+    fn write_bool(&mut self, v: bool) -> IOResult<()>;
 
-    fn write_f32(&mut self, v: f32) -> Result<()>;
-    fn write_f64(&mut self, v: f64) -> Result<()>;
+    fn write_f32(&mut self, v: f32) -> IOResult<()>;
+    fn write_f64(&mut self, v: f64) -> IOResult<()>;
 
-    fn write_i8(&mut self, v: i8) -> Result<()>;
-    fn write_u8(&mut self, v: u8) -> Result<()>;
-    fn write_i16(&mut self, v: i16) -> Result<()>;
-    fn write_u16(&mut self, v: u16) -> Result<()>;
-    fn write_i32(&mut self, v: i32) -> Result<()>;
-    fn write_u32(&mut self, v: u32) -> Result<()>;
-    fn write_i64(&mut self, v: i64) -> Result<()>;
-    fn write_u64(&mut self, v: u64) -> Result<()>;
-    fn write_i128(&mut self, v: i128) -> Result<()>;
-    fn write_u128(&mut self, v: u128) -> Result<()>;
-    fn write_int(&mut self, v: &BigInt) -> Result<()>;
+    fn write_i8(&mut self, v: i8) -> IOResult<()>;
+    fn write_u8(&mut self, v: u8) -> IOResult<()>;
+    fn write_i16(&mut self, v: i16) -> IOResult<()>;
+    fn write_u16(&mut self, v: u16) -> IOResult<()>;
+    fn write_i32(&mut self, v: i32) -> IOResult<()>;
+    fn write_u32(&mut self, v: u32) -> IOResult<()>;
+    fn write_i64(&mut self, v: i64) -> IOResult<()>;
+    fn write_u64(&mut self, v: u64) -> IOResult<()>;
+    fn write_i128(&mut self, v: i128) -> IOResult<()>;
+    fn write_u128(&mut self, v: u128) -> IOResult<()>;
+    fn write_int(&mut self, v: &BigInt) -> IOResult<()>;
 
-    fn write_string(&mut self, v: &str) -> Result<()>;
-    fn write_bytes(&mut self, v: &[u8]) -> Result<()>;
-    fn write_symbol(&mut self, v: &str) -> Result<()>;
+    fn write_string(&mut self, v: &str) -> IOResult<()>;
+    fn write_bytes(&mut self, v: &[u8]) -> IOResult<()>;
+    fn write_symbol(&mut self, v: &str) -> IOResult<()>;
 
-    fn start_record(&mut self, field_count: Option<usize>) -> Result<Self::SeqWriter>;
-    fn start_sequence(&mut self, item_count: Option<usize>) -> Result<Self::SeqWriter>;
-    fn end_seq(&mut self, seq: Self::SeqWriter) -> Result<()>;
+    fn start_record(&mut self, field_count: Option<usize>) -> IOResult<Self::SeqWriter>;
+    fn start_sequence(&mut self, item_count: Option<usize>) -> IOResult<Self::SeqWriter>;
+    fn end_seq(&mut self, seq: Self::SeqWriter) -> IOResult<()>;
 
-    fn start_set(&mut self, item_count: Option<usize>) -> Result<Self::SetWriter>;
-    fn start_dictionary(&mut self, entry_count: Option<usize>) -> Result<Self::SetWriter>;
-    fn end_set(&mut self, set: Self::SetWriter) -> Result<()>;
+    fn start_set(&mut self, item_count: Option<usize>) -> IOResult<Self::SetWriter>;
+    fn start_dictionary(&mut self, entry_count: Option<usize>) -> IOResult<Self::SetWriter>;
+    fn end_set(&mut self, set: Self::SetWriter) -> IOResult<()>;
 
-    fn start_embedded(&mut self) -> Result<Self::EmbeddedWriter>;
-    fn end_embedded(&mut self, ptr: Self::EmbeddedWriter) -> Result<()>;
+    fn start_embedded(&mut self) -> IOResult<Self::EmbeddedWriter>;
+    fn end_embedded(&mut self, ptr: Self::EmbeddedWriter) -> IOResult<()>;
 
     //---------------------------------------------------------------------------
 
-    fn write(&mut self, v: &IOValue) -> Result<()> {
+    fn write<D: Embeddable, N: NestedValue<D>, Enc: DomainEncode<D>>(
+        &mut self,
+        enc: &mut Enc,
+        v: &N,
+    ) -> IOResult<()> {
         match v.annotations().maybe_slice() {
             None => {
-                self.write_value(v.value())?;
+                self.write_value(enc, v.value())?;
             }
             Some(anns) => {
                 let mut a = self.start_annotations()?;
                 for ann in anns {
                     a.start_annotation()?;
-                    a.write(ann)?;
+                    a.write(enc, ann)?;
                 }
                 a.start_value()?;
-                a.write_value(v.value())?;
+                a.write_value(enc, v.value())?;
                 self.end_annotations(a)?;
             }
         }
         Ok(())
     }
 
-    fn write_value(&mut self, v: &UnwrappedIOValue) -> Result<()> {
+    fn write_value<D: Embeddable, N: NestedValue<D>, Enc: DomainEncode<D>>(
+        &mut self,
+        enc: &mut Enc,
+        v: &Value<N, D>,
+    ) -> IOResult<()> {
         match v {
             Value::Boolean(b) => self.write_bool(*b),
             Value::Float(Float(f)) => self.write_f32(*f),
@@ -95,11 +102,11 @@ pub trait Writer: Sized {
             Value::Record(r) => {
                 let mut c = self.start_record(Some(r.arity()))?;
                 c.extend()?;
-                c.write(r.label())?;
+                c.write(enc, r.label())?;
                 c.delimit()?;
                 for f in r.fields() {
                     c.extend()?;
-                    c.write(f)?;
+                    c.write(enc, f)?;
                     c.delimit()?;
                 }
                 self.end_seq(c)
@@ -108,7 +115,7 @@ pub trait Writer: Sized {
                 let mut c = self.start_sequence(Some(vs.len()))?;
                 for v in vs {
                     c.extend()?;
-                    c.write(v)?;
+                    c.write(enc, v)?;
                     c.delimit()?;
                 }
                 self.end_seq(c)
@@ -117,7 +124,7 @@ pub trait Writer: Sized {
                 let mut c = self.start_set(Some(vs.len()))?;
                 for v in vs {
                     c.extend()?;
-                    c.write(v)?;
+                    c.write(enc, v)?;
                     c.delimit()?;
                 }
                 self.end_set(c)
@@ -126,22 +133,22 @@ pub trait Writer: Sized {
                 let mut c = self.start_dictionary(Some(vs.len()))?;
                 for (k, v) in vs {
                     c.extend()?;
-                    c.write(k)?;
-                    c.write(v)?;
+                    c.write(enc, k)?;
+                    c.write(enc, v)?;
                     c.delimit()?;
                 }
                 self.end_set(c)
             }
             Value::Embedded(d) => {
                 let mut c = self.start_embedded()?;
-                c.write(&d)?;
+                enc.encode_embedded(&mut c, d)?;
                 self.end_embedded(c)
             }
         }
     }
 }
 
-pub fn varint<W: std::io::Write>(w: &mut W, mut v: u64) -> Result<usize> {
+pub fn varint<W: std::io::Write>(w: &mut W, mut v: u64) -> IOResult<usize> {
     let mut byte_count = 0;
     loop {
         byte_count += 1;

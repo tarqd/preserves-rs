@@ -1,4 +1,5 @@
 use serde::Serialize;
+use super::value::IOValueDomainCodec;
 use super::value::writer::{Writer, CompoundWriter};
 
 pub use super::error::Error;
@@ -153,7 +154,7 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
         Result<Self::Ok> where T: Serialize
     {
         match super::value::magic::receive_output_value(name, value) {
-            Some(v) => Ok(self.write.write(&v)?),
+            Some(v) => Ok(self.write.write(&mut IOValueDomainCodec, &v)?),
             None => {
                 // TODO: This is apparently discouraged, and we should apparently just serialize `value`?
                 let mut c = self.write.start_record(Some(1))?;
