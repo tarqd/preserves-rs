@@ -1,6 +1,7 @@
 pub mod de;
-pub mod ser;
 pub mod error;
+pub mod hex;
+pub mod ser;
 pub mod set;
 pub mod symbol;
 pub mod value;
