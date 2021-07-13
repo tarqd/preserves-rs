@@ -16,8 +16,14 @@ pub enum SignedIntegerRepr {
     Big(Box<BigInt>),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct SignedInteger(SignedIntegerRepr);
+
+impl fmt::Debug for SignedInteger {
+    fn fmt(&self, f: &mut fmt::Formatter) -> Result<(), fmt::Error> {
+        write!(f, "{}n", self)
+    }
+}
 
 impl fmt::Display for SignedInteger {
     fn fmt(&self, f: &mut fmt::Formatter) -> Result<(), fmt::Error> {
