@@ -23,7 +23,6 @@ use super::super::{
     reader::{
         Token,
         BinarySource,
-        ConfiguredReader,
         Reader,
         ReaderResult,
     },
@@ -249,6 +248,13 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
         }
         Ok(())
     }
+
+    fn next_upto_end(&mut self, read_annotations: bool) -> io::Result<Option<N>> {
+        match self.peekend()? {
+            true => Ok(None),
+            false => Ok(Some(self.demand_next(read_annotations)?)),
+        }
+    }
 }
 
 impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: BinarySource<'de>>
@@ -314,34 +320,28 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
                 Value::Symbol(decodestr(self.readbytes(count)?)?.into_owned()).wrap()
             }
             Tag::Record => {
-                let iter = DelimitedStream { reader: self.configured(read_annotations) };
-                let vs = iter.collect::<io::Result<Vec<N>>>()?;
+                let mut vs = Vec::new();
+                while let Some(v) = self.next_upto_end(read_annotations)? { vs.push(v); }
                 if vs.is_empty() {
                     return Err(io_syntax_error("Too few elements in encoded record"))
                 }
                 Value::Record(Record(vs)).wrap()
             }
             Tag::Sequence => {
-                let iter = DelimitedStream { reader: self.configured(read_annotations) };
-                let vs = iter.collect::<io::Result<Vec<N>>>()?;
+                let mut vs = Vec::new();
+                while let Some(v) = self.next_upto_end(read_annotations)? { vs.push(v); }
                 Value::Sequence(vs).wrap()
             }
             Tag::Set => {
-                let iter = DelimitedStream { reader: self.configured(read_annotations) };
                 let mut s = Set::new();
-                for res in iter { s.insert(res?); }
+                while let Some(v) = self.next_upto_end(read_annotations)? { s.insert(v); }
                 Value::Set(s).wrap()
             }
             Tag::Dictionary => {
-                let mut iter = DelimitedStream { reader: self.configured(read_annotations) };
                 let mut d = Map::new();
-                while let Some(kres) = iter.next() {
-                    let k = kres?;
-                    match iter.next() {
-                        Some(vres) => {
-                            let v = vres?;
-                            d.insert(k, v);
-                        }
+                while let Some(k) = self.next_upto_end(read_annotations)? {
+                    match self.next_upto_end(read_annotations)? {
+                        Some(v) => { d.insert(k, v); }
                         None => return Err(io_syntax_error("Missing dictionary value")),
                     }
                 }
@@ -536,30 +536,6 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
 
     fn next_symbol(&mut self) -> ReaderResult<Cow<'de, str>> {
         Ok(decodestr(self.next_atomic(Tag::Symbol, ExpectedKind::Symbol)?)?)
-    }
-}
-
-struct DelimitedStream
-    <'a, 'de, 'src,
-     D: Embeddable,
-     N: NestedValue<D>,
-     Dec: DomainDecode<D>,
-     S: BinarySource<'de>>
-{
-    reader: ConfiguredReader<'de, D, N, &'a mut PackedReader<'de, 'src, D, N, Dec, S>>,
-}
-
-impl<'a, 'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: BinarySource<'de>>
-    Iterator
-    for DelimitedStream<'a, 'de, 'src, D, N, Dec, S>
-{
-    type Item = io::Result<N>;
-    fn next(&mut self) -> Option<Self::Item> {
-        match self.reader.reader.peekend() {
-            Err(e) => Some(Err(e)),
-            Ok(true) => None,
-            Ok(false) => Some(self.reader.reader.demand_next(self.reader.read_annotations)),
-        }
     }
 }
 
