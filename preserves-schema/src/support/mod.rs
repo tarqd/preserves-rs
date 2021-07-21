@@ -1,5 +1,7 @@
 pub use lazy_static::lazy_static;
 
+pub use preserves::value::Reader;
+
 use preserves::value::ArcValue;
 use preserves::value::Domain;
 use preserves::value::Embeddable;
@@ -12,6 +14,15 @@ use std::convert::From;
 use std::convert::TryFrom;
 use std::io;
 use std::sync::Arc;
+
+use thiserror::Error;
+
+pub trait Deserialize<'de, D: Embeddable, N: NestedValue<D>, R: Reader<'de, D, N>>
+where
+    Self: Sized
+{
+    fn deserialize(r: &mut R) -> Result<Self, ParseError>;
+}
 
 pub fn decode_lit<D: Embeddable, N: NestedValue<D>>(bs: &[u8]) -> io::Result<N> {
     preserves::value::packed::from_bytes(bs, NoEmbeddedDomainCodec)
@@ -36,46 +47,35 @@ where
         &mut |d| Ok(Value::Embedded(IOValue::from(d)))).unwrap()
 }
 
-#[derive(Debug)]
+#[derive(Error, Debug)]
 pub enum ParseError {
-    ConformanceError,
-    IO(io::Error),
-    Preserves(preserves::error::Error),
+    #[error("Input not conformant with Schema: {0}")]
+    ConformanceError(&'static str),
+    #[error(transparent)]
+    Preserves(#[from] preserves::error::Error),
 }
-
-const INPUT_NOT_CONFORMANT: &str = "Input not conformant with Schema";
-
-impl std::fmt::Display for ParseError {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> Result<(), std::fmt::Error> {
-        match self {
-            ParseError::ConformanceError => write!(f, "{}", INPUT_NOT_CONFORMANT),
-            ParseError::IO(e) => e.fmt(f),
-            ParseError::Preserves(e) => e.fmt(f),
-        }
-    }
-}
-
-impl std::error::Error for ParseError {}
 
 impl From<io::Error> for ParseError {
     fn from(v: io::Error) -> Self {
-        ParseError::IO(v)
-    }
-}
-
-impl From<preserves::error::Error> for ParseError {
-    fn from(v: preserves::error::Error) -> Self {
-        ParseError::Preserves(v)
+        preserves::error::Error::from(v).into()
     }
 }
 
 impl From<ParseError> for io::Error {
     fn from(v: ParseError) -> Self {
         match v {
-            ParseError::ConformanceError =>
-                io::Error::new(io::ErrorKind::InvalidData, INPUT_NOT_CONFORMANT),
-            ParseError::IO(e) => e,
+            ParseError::ConformanceError(_) => io::Error::new(io::ErrorKind::InvalidData, v),
             ParseError::Preserves(e) => e.into(),
         }
+    }
+}
+
+impl ParseError {
+    pub fn conformance_error(context: &'static str) -> Self {
+        ParseError::ConformanceError(context)
+    }
+
+    pub fn is_conformance_error(&self) -> bool {
+        return if let ParseError::ConformanceError(_) = self { true } else { false }
     }
 }

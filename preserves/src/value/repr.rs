@@ -42,6 +42,10 @@ pub trait NestedValue<D: Embeddable>: Sized + Debug + Clone + Eq + Hash + Ord {
     fn pieces(self) -> (Annotations<Self, D>, Value<Self, D>);
     fn value_owned(self) -> Value<Self, D>;
 
+    fn value_class(&self) -> ValueClass {
+        self.value().value_class()
+    }
+
     fn debug_fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         for ann in self.annotations().slice() {
             write!(f, "@{:?} ", ann)?;
@@ -83,6 +87,35 @@ pub enum Value<N, D> where N: NestedValue<D>, D: Embeddable {
     Set(Set<N>),
     Dictionary(Map<N, N>),
     Embedded(D),
+}
+
+/// The kinds of `Value` from the specification.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ValueClass {
+    Atomic(AtomClass),
+    Compound(CompoundClass),
+    Embedded,
+}
+
+/// The kinds of `Atom` from the specification.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum AtomClass {
+    Boolean,
+    Float,
+    Double,
+    SignedInteger,
+    String,
+    ByteString,
+    Symbol,
+}
+
+/// The kinds of `Compound` from the specification.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum CompoundClass {
+    Record,
+    Sequence,
+    Set,
+    Dictionary,
 }
 
 /// Single-precision IEEE 754 Value
@@ -297,6 +330,23 @@ impl<N: NestedValue<D>, D: Embeddable> Debug for Value<N, D> {
 impl<N: NestedValue<D>, D: Embeddable> Value<N, D> {
     pub fn wrap(self) -> N {
         N::wrap(Annotations::empty(), self)
+    }
+
+    fn value_class(&self) -> ValueClass {
+        match self {
+            Value::Boolean(_) => ValueClass::Atomic(AtomClass::Boolean),
+            Value::Float(_) => ValueClass::Atomic(AtomClass::Float),
+            Value::Double(_) => ValueClass::Atomic(AtomClass::Double),
+            Value::SignedInteger(_) => ValueClass::Atomic(AtomClass::SignedInteger),
+            Value::String(_) => ValueClass::Atomic(AtomClass::String),
+            Value::ByteString(_) => ValueClass::Atomic(AtomClass::ByteString),
+            Value::Symbol(_) => ValueClass::Atomic(AtomClass::Symbol),
+            Value::Record(_) => ValueClass::Compound(CompoundClass::Record),
+            Value::Sequence(_) => ValueClass::Compound(CompoundClass::Sequence),
+            Value::Set(_) => ValueClass::Compound(CompoundClass::Set),
+            Value::Dictionary(_) => ValueClass::Compound(CompoundClass::Dictionary),
+            Value::Embedded(_) => ValueClass::Embedded,
+        }
     }
 
     fn expected(&self, k: ExpectedKind) -> Error {

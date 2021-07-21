@@ -4,9 +4,24 @@ use std::borrow::Cow;
 use std::io;
 use std::marker::PhantomData;
 
-use super::{DomainDecode, Embeddable, IOValue, IOValueDomainCodec, NestedValue};
+use super::DomainDecode;
+use super::Double;
+use super::Embeddable;
+use super::Float;
+use super::IOValue;
+use super::IOValueDomainCodec;
+use super::NestedValue;
+use super::CompoundClass;
+use super::signed_integer::SignedInteger;
 
 pub type ReaderResult<T> = std::result::Result<T, error::Error>;
+
+pub enum Token<D: Embeddable, N: NestedValue<D>> {
+    Embedded(D),
+    Atom(N),
+    Compound(CompoundClass),
+    End,
+}
 
 pub trait Reader<'de, D: Embeddable, N: NestedValue<D>> {
     fn next(&mut self, read_annotations: bool) -> io::Result<Option<N>>;
@@ -18,6 +33,13 @@ pub trait Reader<'de, D: Embeddable, N: NestedValue<D>> {
     fn close_compound(&mut self) -> ReaderResult<bool>;
     fn open_embedded(&mut self) -> ReaderResult<()>;
     fn close_embedded(&mut self) -> ReaderResult<()>;
+
+    type Mark;
+    fn mark(&mut self) -> io::Result<Self::Mark>;
+    fn restore(&mut self, mark: &Self::Mark) -> io::Result<()>;
+
+    fn next_token(&mut self, read_embedded_annotations: bool) -> io::Result<Token<D, N>>;
+    fn next_annotations_and_token(&mut self) -> io::Result<(Vec<N>, Token<D, N>)>;
 
     //---------------------------------------------------------------------------
 
@@ -31,7 +53,22 @@ pub trait Reader<'de, D: Embeddable, N: NestedValue<D>> {
         self.next(read_annotations)?.ok_or_else(io_eof)
     }
 
-    fn next_boolean(&mut self) -> ReaderResult<bool> { self.demand_next(false)?.value().to_boolean() }
+    fn next_boolean(&mut self) -> ReaderResult<bool> {
+        self.demand_next(false)?.value().to_boolean()
+    }
+
+    fn next_float(&mut self) -> ReaderResult<Float> {
+        Ok(self.demand_next(false)?.value().to_float()?.to_owned())
+    }
+
+    fn next_double(&mut self) -> ReaderResult<Double> {
+        Ok(self.demand_next(false)?.value().to_double()?.to_owned())
+    }
+
+    fn next_signedinteger(&mut self) -> ReaderResult<SignedInteger> {
+        Ok(self.demand_next(false)?.value().to_signedinteger()?.to_owned())
+    }
+
     fn next_i8(&mut self) -> ReaderResult<i8> { self.demand_next(false)?.value().to_i8() }
     fn next_u8(&mut self) -> ReaderResult<u8> { self.demand_next(false)?.value().to_u8() }
     fn next_i16(&mut self) -> ReaderResult<i16> { self.demand_next(false)?.value().to_i16() }
@@ -156,10 +193,32 @@ impl<'r, 'de, D: Embeddable, N: NestedValue<D>, R: Reader<'de, D, N>>
     fn close_embedded(&mut self) -> ReaderResult<()> {
         (*self).close_embedded()
     }
+
+    type Mark = R::Mark;
+
+    fn mark(&mut self) -> io::Result<Self::Mark> {
+        (*self).mark()
+    }
+
+    fn restore(&mut self, mark: &Self::Mark) -> io::Result<()> {
+        (*self).restore(mark)
+    }
+
+    fn next_token(&mut self, read_embedded_annotations: bool) -> io::Result<Token<D, N>> {
+        (*self).next_token(read_embedded_annotations)
+    }
+
+    fn next_annotations_and_token(&mut self) -> io::Result<(Vec<N>, Token<D, N>)> {
+        (*self).next_annotations_and_token()
+    }
 }
 
 
 pub trait BinarySource<'de>: Sized {
+    type Mark;
+    fn mark(&mut self) -> io::Result<Self::Mark>;
+    fn restore(&mut self, mark: &Self::Mark) -> io::Result<()>;
+
     fn skip(&mut self) -> io::Result<()>;
     fn peek(&mut self) -> io::Result<u8>;
     fn readbytes(&mut self, count: usize) -> io::Result<Cow<'de, [u8]>>;
@@ -179,18 +238,30 @@ pub trait BinarySource<'de>: Sized {
     }
 }
 
-pub struct IOBinarySource<'a, R: io::Read> {
+pub struct IOBinarySource<'a, R: io::Read + io::Seek> {
     pub read: &'a mut R,
     pub buf: Option<u8>,
 }
 
-impl<'a, R: io::Read> IOBinarySource<'a, R> {
+impl<'a, R: io::Read + io::Seek> IOBinarySource<'a, R> {
     pub fn new(read: &'a mut R) -> Self {
         IOBinarySource { read, buf: None }
     }
 }
 
-impl<'de, 'a, R: io::Read> BinarySource<'de> for IOBinarySource<'a, R> {
+impl<'de, 'a, R: io::Read + io::Seek> BinarySource<'de> for IOBinarySource<'a, R> {
+    type Mark = u64;
+
+    fn mark(&mut self) -> io::Result<Self::Mark> {
+        Ok(self.read.stream_position()? - (if self.buf.is_some() { 1 } else { 0 }))
+    }
+
+    fn restore(&mut self, mark: &Self::Mark) -> io::Result<()> {
+        self.read.seek(io::SeekFrom::Start(*mark))?;
+        self.buf = None;
+        Ok(())
+    }
+
     fn skip(&mut self) -> io::Result<()> {
         if self.buf.is_none() { unreachable!(); }
         self.buf = None;
@@ -239,6 +310,17 @@ impl<'de> BytesBinarySource<'de> {
 }
 
 impl<'de> BinarySource<'de> for BytesBinarySource<'de> {
+    type Mark = usize;
+
+    fn mark(&mut self) -> io::Result<Self::Mark> {
+        Ok(self.index)
+    }
+
+    fn restore(&mut self, mark: &Self::Mark) -> io::Result<()> {
+        self.index = *mark;
+        Ok(())
+    }
+
     fn skip(&mut self) -> io::Result<()> {
         if self.index >= self.bytes.len() { unreachable!(); }
         self.index += 1;

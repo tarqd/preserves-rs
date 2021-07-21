@@ -1,3 +1,4 @@
+use std::fmt::Write;
 use std::str;
 
 pub const DEFAULT_WIDTH: usize = 80;
@@ -167,6 +168,39 @@ impl std::fmt::Debug for Grouping {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
         f.write_str(&Formatter::to_string(self))
     }
+}
+
+//---------------------------------------------------------------------------
+
+pub fn escape_string(s: &str) -> String {
+    let mut buf = String::new();
+    buf.push('"');
+    for c in s.chars() {
+        match c {
+            '\\' => buf.push_str("\\\\"),
+            '"' => buf.push_str("\\\""),
+            _ if c >= ' ' && c <= '~' => buf.push(c),
+            _ => write!(&mut buf, "\\u{{{:x}}}", c as i32).expect("no IO errors building a string"),
+        }
+    }
+    buf.push('"');
+    buf
+}
+
+pub fn escape_bytes(bs: &[u8]) -> String {
+    let mut buf = String::new();
+    buf.push_str("b\"");
+    for b in bs {
+        let c = *b as char;
+        match c {
+            '\\' => buf.push_str("\\\\"),
+            '"' => buf.push_str("\\\""),
+            _ if c >= ' ' && c <= '~' => buf.push(c),
+            _ => write!(&mut buf, "\\x{{{:02x}}}", b).expect("no IO errors building a string"),
+        }
+    }
+    buf.push('"');
+    buf
 }
 
 //---------------------------------------------------------------------------

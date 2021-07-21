@@ -1,5 +1,6 @@
 use crate::*;
 use crate::syntax::block::Item;
+use crate::syntax::block::escape_string;
 use crate::syntax::block::constructors::*;
 use crate::gen::schema::*;
 
@@ -22,6 +23,7 @@ pub enum ModuleContextMode {
 }
 
 pub struct ModuleContext<'m> {
+    pub module_path: ModulePath,
     pub config: &'m CompilerConfig,
     pub literals: Map<_Any, String>,
     pub typedefs: Vec<Item>,
@@ -30,9 +32,11 @@ pub struct ModuleContext<'m> {
 }
 
 pub struct FunctionContext<'a, 'm> {
+    pub error_context: String,
     pub m: &'a mut ModuleContext<'m>,
     pub temp_counter: usize,
     pub captures: Vec<Capture>,
+    pub capture_mode: CaptureMode,
 }
 
 pub struct Capture {
@@ -41,13 +45,19 @@ pub struct Capture {
     pub source_expr: String,
 }
 
+pub enum CaptureMode {
+    Definite,
+    Indefinite(Vec<Item>),
+}
+
 lazy_static! {
     static ref ID_RE: regex::Regex = regex::Regex::new(r"^[a-zA-Z][a-zA-Z_0-9]*$").unwrap();
 }
 
 impl<'m> ModuleContext<'m> {
-    pub fn new(config: &'m CompilerConfig) -> Self {
+    pub fn new(config: &'m CompilerConfig, module_path: &ModulePath) -> Self {
         ModuleContext {
+            module_path: module_path.to_owned(),
             config: config,
             literals: Map::new(),
             typedefs: Vec::new(),
@@ -73,8 +83,8 @@ impl<'m> ModuleContext<'m> {
         self.typedefs.push(i)
     }
 
-    pub fn define_function<F: FnOnce(FunctionContext) -> Item>(&mut self, f: F) {
-        let i = f(FunctionContext::new(self));
+    pub fn define_function<F: FnOnce(FunctionContext) -> Item>(&mut self, error_context: &str, f: F) {
+        let i = f(FunctionContext::new(self, error_context));
         self.functiondefs.push(i)
     }
 
@@ -111,11 +121,13 @@ impl<'m> ModuleContext<'m> {
 }
 
 impl<'a, 'm> FunctionContext<'a, 'm> {
-    pub fn new(m: &'a mut ModuleContext<'m>) -> Self {
+    pub fn new(m: &'a mut ModuleContext<'m>, error_context: &str) -> Self {
         FunctionContext {
+            error_context: error_context.to_owned(),
             m: m,
             temp_counter: 0,
             captures: Vec::new(),
+            capture_mode: CaptureMode::Definite,
         }
     }
 
@@ -123,7 +135,12 @@ impl<'a, 'm> FunctionContext<'a, 'm> {
         self.captures.push(Capture {
             field_name: field_name,
             ty: ty,
-            source_expr: source_expr,
+            source_expr: match self.capture_mode {
+                CaptureMode::Definite =>
+                    source_expr,
+                CaptureMode::Indefinite(_) =>
+                    format!("{}.ok_or_else(|| {:?})?", source_expr, self.conformance_err_code()),
+            }
         })
     }
 
@@ -142,6 +159,29 @@ impl<'a, 'm> FunctionContext<'a, 'm> {
         format!("_tmp{}", i)
     }
 
+    pub fn declare_compound(&self, body: &mut Vec<Item>, name: &str, init_expr: Item) {
+        body.push(item(seq!["let mut ", name.to_owned(), " = ", init_expr, ";"]));
+    }
+
+    pub fn define_atom(&mut self, body: &mut Vec<Item>, name: &str, val_expr: Item) {
+        body.push(match &mut self.capture_mode {
+            CaptureMode::Definite => item(seq!["let ", name.to_owned(), " = ", val_expr, ";"]),
+            CaptureMode::Indefinite(items) => {
+                items.push(item(seq!["let mut ", name.to_owned(), " = None;"]));
+                item(seq![name.to_owned(), " = Some(", val_expr, ");"])
+            }
+        })
+    }
+
+    pub fn with_indefinite_mode<F: FnOnce(&mut Self) -> ()>(&mut self, f: F) -> Vec<Item> {
+        let saved_mode = std::mem::replace(&mut self.capture_mode, CaptureMode::Indefinite(Vec::new()));
+        f(self);
+        match std::mem::replace(&mut self.capture_mode, saved_mode) {
+            CaptureMode::Definite => panic!("corrupt capture_mode"),
+            CaptureMode::Indefinite(declarations) => declarations,
+        }
+    }
+
     pub fn branch<R, F: FnOnce(&mut Self) -> R>(&mut self, f: F) -> R {
         let saved_temp_counter = self.temp_counter;
         let saved_capture_count = self.captures.len();
@@ -149,5 +189,14 @@ impl<'a, 'm> FunctionContext<'a, 'm> {
         self.temp_counter = saved_temp_counter;
         self.captures.truncate(saved_capture_count);
         result
+    }
+
+    pub fn err_code(&self) -> Item {
+        return item(seq!["Err", parens![self.conformance_err_code()]]);
+    }
+
+    pub fn conformance_err_code(&self) -> Item {
+        return item(seq!["_support::ParseError::conformance_error", parens![
+            escape_string(&(self.m.module_path.0.join(".") + "." + &self.error_context))]]);
     }
 }

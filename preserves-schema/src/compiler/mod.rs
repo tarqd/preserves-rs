@@ -1,9 +1,9 @@
-pub mod types;
-pub mod names;
 pub mod context;
+pub mod names;
 pub mod parsers;
+pub mod readers;
+pub mod types;
 pub mod unparsers;
-pub mod codegen;
 
 use crate::*;
 use crate::gen::schema::*;
@@ -115,7 +115,7 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
         let module_name = names::render_modname(&module_name);
         output_path.set_file_name(format!("{}.rs", module_name));
         DirBuilder::new().recursive(true).create(output_path.parent().unwrap())?;
-        let mut m = context::ModuleContext::new(config);
+        let mut m = context::ModuleContext::new(config, &ModulePath(k.clone()));
 
         let mut modes: Vec<context::ModuleContextMode> =
             vec![context::ModuleContextMode::TargetAny];
@@ -144,6 +144,7 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
                 parsers::gen_definition_parser(&mut m, n, d);
                 unparsers::gen_definition_unparser(&mut m, n, d);
             }
+            readers::gen_definition_reader(&mut m, n, d);
         }
 
         //---------------------------------------------------------------------------
@@ -157,6 +158,7 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
         lines.push("use preserves::value::Domain;".to_owned());
         lines.push("use preserves::value::NestedValue;".to_owned());
         lines.push(format!("use {}::support as _support;", &config.support_crate));
+        lines.push("use _support::Deserialize;".to_owned());
         lines.push("".to_owned());
 
         for mode in &modes {

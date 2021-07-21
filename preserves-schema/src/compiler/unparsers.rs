@@ -6,7 +6,6 @@ use crate::syntax::block::{Emittable, Item};
 use std::cell::Cell;
 use std::rc::Rc;
 
-use super::codegen::*;
 use super::context::{ModuleContextMode, ModuleContext, FunctionContext};
 use super::names;
 use super::types::*;
@@ -52,6 +51,7 @@ fn normal_src(src: String, is_struct: bool) -> ValueContext {
 
 pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
     m.define_function(
+        n,
         |mut ctxt| {
             let mut body = Vec::new();
 
@@ -70,13 +70,13 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                     let mut ps = vec![&**pattern_0, &**pattern_1];
                     ps.extend(pattern_n);
                     let (patpat, vc) = destruct(&mut ctxt, item(names::render_constructor(n)), true, &record_type(&ps));
-                    push_let(&mut body, item(patpat), item("value"));
+                    body.push(item(seq!["let ", patpat, " = value;"]));
                     body.push(item(seq!["preserves::value::merge(vec!", brackets(ps.iter().map(
                         |p| named_pattern_unparser(&mut ctxt, p, &vc)).collect()), ")"]));
                 }
                 Definition::Pattern(p) => {
                     let (patpat, vc) = destruct(&mut ctxt, item(names::render_constructor(n)), true, &pattern_type(p));
-                    push_let(&mut body, item(patpat), item("value"));
+                    body.push(item(seq!["let ", patpat, " = value;"]));
                     body.push(pattern_unparser(&mut ctxt, p, &vc));
                 }
             }
@@ -217,11 +217,11 @@ fn pattern_unparser(
                 CompoundPattern::Rec { label, fields } => {
                     let rtmp = ctxt.gentempname();
                     let mut body = Vec::new();
-                    push_let_mut(&mut body,
-                                 item(rtmp.to_owned()),
-                                 item(seq!["preserves::value::Record(vec![",
-                                           named_pattern_unparser(ctxt, label, &normal_none(vc.is_struct)),
-                                           "])"]));
+                    let init_expr = item(seq![
+                        "preserves::value::Record(vec![",
+                        named_pattern_unparser(ctxt, label, &normal_none(vc.is_struct)),
+                        "])"]);
+                    ctxt.declare_compound(&mut body, &rtmp, init_expr);
                     named_pattern_unparser(ctxt, fields, &ValueContext {
                         src: None,
                         sink: ValueSink::Fields(Rc::new(Cell::new(Some(FieldsSink {
@@ -247,9 +247,9 @@ fn pattern_unparser(
                     })
                 },
                 CompoundPattern::Dict { entries } => {
-                    let dtmp = item(ctxt.gentempname());
+                    let dtmp = ctxt.gentempname();
                     let mut body = Vec::new();
-                    push_let_mut(&mut body, dtmp.clone(), item("preserves::value::Map::new()"));
+                    ctxt.declare_compound(&mut body, &dtmp, item("preserves::value::Map::new()"));
                     for (key_lit, value_pat) in entries.0.iter() {
                         body.push(item(seq![dtmp.clone(), ".insert", parens![
                             seq![parens![ctxt.m.define_literal(key_lit)], ".clone()"],
@@ -271,13 +271,13 @@ fn sequenceify<'a>(
         ValueContext { sink: ValueSink::Fields(fields_sink), .. } =>
             (**fields_sink).take().unwrap(),
         _ => {
-            let rtmp = item(ctxt.gentempname());
+            let rtmp = ctxt.gentempname();
             let mut body = Vec::new();
-            push_let_mut(&mut body, rtmp.clone(), item("vec![]"));
+            ctxt.declare_compound(&mut body, &rtmp, item("std::vec::Vec::new()"));
             FieldsSink {
                 finish: item(seq![
                     "preserves::value::Value::Sequence", parens![rtmp.clone()], ".wrap()"]),
-                vec_expr: rtmp,
+                vec_expr: item(rtmp),
                 body: body,
             }
         }

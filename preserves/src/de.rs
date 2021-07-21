@@ -2,6 +2,7 @@ use serde::Deserialize;
 use serde::de::{Visitor, SeqAccess, MapAccess, EnumAccess, VariantAccess, DeserializeSeed};
 
 use std::borrow::Cow;
+use std::io;
 use std::marker::PhantomData;
 
 use super::value::{IOValue, IOValueDomainCodec, PackedReader};
@@ -24,7 +25,7 @@ where
     from_reader(&mut PackedReader::new(&mut BytesBinarySource::new(bytes), IOValueDomainCodec))
 }
 
-pub fn from_read<'de, 'r, IOR: std::io::Read, T>(read: &'r mut IOR) ->
+pub fn from_read<'de, 'r, IOR: io::Read + io::Seek, T>(read: &'r mut IOR) ->
     Result<T>
 where
     T: Deserialize<'de>

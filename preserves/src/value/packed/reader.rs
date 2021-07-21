@@ -11,6 +11,7 @@ use std::marker::PhantomData;
 
 use super::constants::Tag;
 use super::super::{
+    CompoundClass,
     DomainDecode,
     Embeddable,
     Map,
@@ -20,6 +21,7 @@ use super::super::{
     Value,
 
     reader::{
+        Token,
         BinarySource,
         ConfiguredReader,
         Reader,
@@ -39,6 +41,13 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
     BinarySource<'de>
     for PackedReader<'de, 'src, D, N, Dec, S>
 {
+    type Mark = S::Mark;
+    fn mark(&mut self) -> io::Result<Self::Mark> {
+        self.source.mark()
+    }
+    fn restore(&mut self, mark: &Self::Mark) -> io::Result<()> {
+        self.source.restore(mark)
+    }
     fn skip(&mut self) -> io::Result<()> {
         self.source.skip()
     }
@@ -222,6 +231,24 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
             _ => Err(self.expected(ExpectedKind::SignedInteger))
         }
     }
+
+    fn gather_annotations(&mut self) -> io::Result<Vec<N>> {
+        let mut annotations = vec![self.demand_next(true)?];
+        while Tag::try_from(self.peek()?)? == Tag::Annotation {
+            self.skip()?;
+            annotations.push(self.demand_next(true)?);
+        }
+        Ok(annotations)
+    }
+
+    fn skip_annotations(&mut self) -> io::Result<()> {
+        self.skip_value()?;
+        while Tag::try_from(self.peek()?)? == Tag::Annotation {
+            self.skip()?;
+            self.skip_value()?;
+        }
+        Ok(())
+    }
 }
 
 impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: BinarySource<'de>>
@@ -249,20 +276,12 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
             }
             Tag::Annotation => {
                 if read_annotations {
-                    let mut annotations = vec![self.demand_next(read_annotations)?];
-                    while Tag::try_from(self.peek()?)? == Tag::Annotation {
-                        self.skip()?;
-                        annotations.push(self.demand_next(read_annotations)?);
-                    }
+                    let mut annotations = self.gather_annotations()?;
                     let (existing_annotations, v) = self.demand_next(read_annotations)?.pieces();
                     annotations.extend_from_slice(existing_annotations.slice());
                     N::wrap(Annotations::new(Some(annotations)), v)
                 } else {
-                    self.skip_value()?;
-                    while Tag::try_from(self.peek()?)? == Tag::Annotation {
-                        self.skip()?;
-                        self.skip_value()?;
-                    }
+                    self.skip_annotations()?;
                     self.demand_next(read_annotations)?
                 }
             }
@@ -373,11 +392,89 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
         Ok(())
     }
 
+    type Mark = S::Mark;
+
+    fn mark(&mut self) -> io::Result<Self::Mark> {
+        self.source.mark()
+    }
+
+    fn restore(&mut self, mark: &Self::Mark) -> io::Result<()> {
+        self.source.restore(mark)
+    }
+
+    fn next_token(&mut self, read_embedded_annotations: bool) -> io::Result<Token<D, N>> {
+        loop {
+            return Ok(match Tag::try_from(self.peek()?)? {
+                Tag::Embedded => {
+                    self.skip()?;
+                    Token::Embedded(self.decode_embedded.decode_embedded(
+                        self.source,
+                        read_embedded_annotations)?)
+                }
+                Tag::False |
+                Tag::True |
+                Tag::Float |
+                Tag::Double |
+                Tag::SmallInteger(_) |
+                Tag::MediumInteger(_) |
+                Tag::SignedInteger |
+                Tag::String |
+                Tag::ByteString |
+                Tag::Symbol =>
+                    Token::Atom(self.demand_next(false)?),
+
+                Tag::Record => { self.skip()?; Token::Compound(CompoundClass::Record) }
+                Tag::Sequence => { self.skip()?; Token::Compound(CompoundClass::Sequence) }
+                Tag::Set => { self.skip()?; Token::Compound(CompoundClass::Set) }
+                Tag::Dictionary => { self.skip()?; Token::Compound(CompoundClass::Dictionary) }
+
+                Tag::End => { self.skip()?; Token::End }
+
+                Tag::Annotation => {
+                    self.skip()?;
+                    self.skip_annotations()?;
+                    continue
+                }
+            })
+        }
+    }
+
+    fn next_annotations_and_token(&mut self) -> io::Result<(Vec<N>, Token<D, N>)> {
+        match Tag::try_from(self.peek()?)? {
+            Tag::Annotation => {
+                self.skip()?;
+                let annotations = self.gather_annotations()?;
+                Ok((annotations, self.next_token(true)?))
+            }
+            _ => Ok((Vec::new(), self.next_token(true)?)),
+        }
+    }
+
     fn next_boolean(&mut self) -> ReaderResult<bool> {
         match self.peek_next_nonannotation_tag()? {
             Tag::False => { self.skip()?; Ok(false) }
             Tag::True => { self.skip()?; Ok(true) }
             _ => Err(self.expected(ExpectedKind::Boolean)),
+        }
+    }
+
+    fn next_signedinteger(&mut self) -> ReaderResult<SignedInteger> {
+        let tag = self.peek_next_nonannotation_tag()?;
+        match tag {
+            Tag::SmallInteger(v) => {
+                self.skip()?;
+                Ok(SignedInteger::from(v as i32))
+            }
+            Tag::MediumInteger(count) => {
+                self.skip()?;
+                Ok(self.read_signed_integer(count.into())?)
+            }
+            Tag::SignedInteger => {
+                self.skip()?;
+                let count = self.varint()?;
+                Ok(self.read_signed_integer(count)?)
+            }
+            _ => Err(self.expected(ExpectedKind::SignedInteger))
         }
     }
 
