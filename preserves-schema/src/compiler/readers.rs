@@ -26,8 +26,7 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                     ps.extend(pattern_n);
                     ctxt.define_atom(&mut body, "_mark", item("r.mark()?"));
                     for NamedAlternative { variant_label: name, pattern: pat } in ps {
-                        let fname = seq![ctxt.m.target_prefix(), "read_",
-                                         names::render_fieldname(n), "_", names::render_fieldname(name)];
+                        let fname = seq!["read_", names::render_fieldname(n), "_", names::render_fieldname(name)];
                         let ctorname = item(name![names::render_constructor(n), names::render_constructor(name)]);
                         ctxt.m.define_function(
                             &(n.to_owned() + "::" + name),
