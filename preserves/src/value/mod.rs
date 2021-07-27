@@ -3,9 +3,9 @@ pub mod domain;
 pub mod magic;
 pub mod packed;
 pub mod reader;
+pub mod repr;
 pub mod ser;
 pub mod signed_integer;
-pub mod repr;
 pub mod writer;
 
 pub use de::Deserializer;
