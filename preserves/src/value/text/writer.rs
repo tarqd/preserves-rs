@@ -131,11 +131,13 @@ impl<W: io::Write> Writer for TextWriter<W> {
     }
 
     fn write_f32(&mut self, v: f32) -> io::Result<()> {
-        write!(self.0, "{:e}f", v)
+        dtoa::write(&mut *self.0, v)?;
+        write!(self.0, "f")
     }
 
     fn write_f64(&mut self, v: f64) -> io::Result<()> {
-        write!(self.0, "{:e}", v)
+        dtoa::write(&mut *self.0, v)?;
+        Ok(())
     }
 
     simple_writer_method!(write_i8, i8);
