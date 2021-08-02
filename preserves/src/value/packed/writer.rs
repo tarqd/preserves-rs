@@ -2,75 +2,17 @@ use num::bigint::BigInt;
 use num::cast::ToPrimitive;
 use std::convert::TryInto;
 use std::io;
-use std::mem;
-use std::ops::{Deref, DerefMut};
+use std::ops::DerefMut;
 use super::constants::Tag;
 use super::super::DomainEncode;
 use super::super::Embeddable;
 use super::super::IOValue;
 use super::super::IOValueDomainCodec;
 use super::super::NestedValue;
+use super::super::boundary as B;
+use super::super::suspendable::Suspendable;
 
-use super::super::writer::{Writer, AnnotationWriter, CompoundWriter, varint};
-
-pub enum Suspendable<T> {
-    Active(T),
-    Suspended,
-}
-
-impl<T> Suspendable<T> {
-    pub fn new(t: T) -> Self {
-        Suspendable::Active(t)
-    }
-
-    pub fn suspend(&mut self) -> Self {
-        match self {
-            Suspendable::Active(_) => mem::replace(self, Suspendable::Suspended),
-            Suspendable::Suspended =>
-                panic!("Attempt to suspend suspended Suspendable"),
-        }
-    }
-
-    pub fn resume(&mut self, other: Self) {
-        match self {
-            Suspendable::Suspended =>
-                match other {
-                    Suspendable::Active(_) => *self = other,
-                    Suspendable::Suspended =>
-                        panic!("Attempt to resume from suspended Suspendable"),
-                },
-            Suspendable::Active(_) =>
-                panic!("Attempt to resume non-suspended Suspendable"),
-        }
-    }
-
-    pub fn take(self) -> T {
-        match self {
-            Suspendable::Active(t) => t,
-            Suspendable::Suspended =>
-                panic!("Attempt to take from suspended Suspendable"),
-        }
-    }
-}
-
-impl<T> Deref for Suspendable<T> {
-    type Target = T;
-    fn deref(&self) -> &Self::Target {
-        match self {
-            Suspendable::Suspended => panic!("Suspended Suspendable at deref"),
-            Suspendable::Active(t) => t
-        }
-    }
-}
-
-impl<T> DerefMut for Suspendable<T> {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        match self {
-            Suspendable::Suspended => panic!("Empty Suspendable at deref_mut"),
-            Suspendable::Active(t) => t
-        }
-    }
-}
+use super::super::writer::{Writer, CompoundWriter, varint};
 
 pub struct PackedWriter<W: io::Write>(Suspendable<W>);
 
@@ -153,7 +95,7 @@ impl BinaryOrderWriter {
     }
 
     fn finish<W: WriteWriter>(mut self, w: &mut W) -> io::Result<()> {
-        if !self.buffer().is_empty() { panic!("Missing final delimit()"); }
+        if !self.buffer().is_empty() { panic!("Missing final boundary()"); }
         self.items_mut().pop();
         self.items_mut().sort();
         for bs in self.items() {
@@ -184,33 +126,26 @@ impl WriteWriter for BinaryOrderWriter {
     }
 }
 
-impl<T: WriteWriter> AnnotationWriter for T {
-    fn start_annotation(&mut self) -> io::Result<()> {
-        Ok(self.write_tag(Tag::Annotation)?)
-    }
-
-    fn start_value(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
 impl<W: io::Write> CompoundWriter for PackedWriter<W> {
-    fn extend(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-
-    fn delimit(&mut self) -> io::Result<()> {
+    fn boundary(&mut self, b: &B::Type) -> io::Result<()> {
+        if let Some(B::Item::Annotation) = b.opening {
+            self.write_tag(Tag::Annotation)?;
+        }
         Ok(())
     }
 }
 
 impl CompoundWriter for BinaryOrderWriter {
-    fn extend(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-
-    fn delimit(&mut self) -> io::Result<()> {
-        self.items_mut().push(vec![]);
+    fn boundary(&mut self, b: &B::Type) -> io::Result<()> {
+        match b.closing {
+            Some(B::Item::DictionaryValue) |
+            Some(B::Item::RecordField) |
+            Some(B::Item::SequenceValue) |
+            Some(B::Item::SetValue) =>
+                self.items_mut().push(vec![]),
+            _ =>
+                ()
+        }
         Ok(())
     }
 }
@@ -224,11 +159,11 @@ macro_rules! binary_order_writer_method {
 
 impl Writer for BinaryOrderWriter {
     type AnnWriter = PackedWriter<Vec<u8>>;
+    type RecWriter = PackedWriter<Vec<u8>>;
     type SeqWriter = PackedWriter<Vec<u8>>;
     type SetWriter = BinaryOrderWriter;
+    type DictWriter = BinaryOrderWriter;
     type EmbeddedWriter = PackedWriter<Vec<u8>>;
-
-    binary_order_writer_method!(mut align(natural_chunksize: u64) -> io::Result<()>);
 
     fn start_annotations(&mut self) -> io::Result<Self::AnnWriter> {
         Ok(self.pop())
@@ -259,15 +194,20 @@ impl Writer for BinaryOrderWriter {
     binary_order_writer_method!(mut write_bytes(v: &[u8]) -> io::Result<()>);
     binary_order_writer_method!(mut write_symbol(v: &str) -> io::Result<()>);
 
-    fn start_record(&mut self, _field_count: Option<usize>) -> io::Result<Self::SeqWriter> {
+    fn start_record(&mut self, _field_count: Option<usize>) -> io::Result<Self::RecWriter> {
         self.write_tag(Tag::Record)?;
         Ok(self.pop())
     }
+    fn end_record(&mut self, rec: Self::RecWriter) -> io::Result<()> {
+        self.push(rec);
+        self.write_tag(Tag::End)
+    }
+
     fn start_sequence(&mut self, _item_count: Option<usize>) -> io::Result<Self::SeqWriter> {
         self.write_tag(Tag::Sequence)?;
         Ok(self.pop())
     }
-    fn end_seq(&mut self, seq: Self::SeqWriter) -> io::Result<()> {
+    fn end_sequence(&mut self, seq: Self::SeqWriter) -> io::Result<()> {
         self.push(seq);
         self.write_tag(Tag::End)
     }
@@ -276,12 +216,16 @@ impl Writer for BinaryOrderWriter {
         self.write_tag(Tag::Set)?;
         Ok(BinaryOrderWriter::new())
     }
-    fn start_dictionary(&mut self, _entry_count: Option<usize>) -> io::Result<Self::SetWriter> {
+    fn end_set(&mut self, set: Self::SetWriter) -> io::Result<()> {
+        set.finish(self)
+    }
+
+    fn start_dictionary(&mut self, _entry_count: Option<usize>) -> io::Result<Self::DictWriter> {
         self.write_tag(Tag::Dictionary)?;
         Ok(BinaryOrderWriter::new())
     }
-    fn end_set(&mut self, set: Self::SetWriter) -> io::Result<()> {
-        set.finish(self)
+    fn end_dictionary(&mut self, dict: Self::DictWriter) -> io::Result<()> {
+        dict.finish(self)
     }
 
     fn start_embedded(&mut self) -> io::Result<Self::EmbeddedWriter> {
@@ -304,8 +248,10 @@ macro_rules! fits_in_bytes {
 impl<W: io::Write> Writer for PackedWriter<W>
 {
     type AnnWriter = Self;
+    type RecWriter = Self;
     type SeqWriter = Self;
     type SetWriter = BinaryOrderWriter;
+    type DictWriter = BinaryOrderWriter;
     type EmbeddedWriter = Self;
 
     fn start_annotations(&mut self) -> io::Result<Self::AnnWriter> {
@@ -314,10 +260,6 @@ impl<W: io::Write> Writer for PackedWriter<W>
 
     fn end_annotations(&mut self, ann: Self::AnnWriter) -> io::Result<()> {
         self.resume(ann);
-        Ok(())
-    }
-
-    fn align(&mut self, _natural_chunksize: u64) -> io::Result<()> {
         Ok(())
     }
 
@@ -472,9 +414,14 @@ impl<W: io::Write> Writer for PackedWriter<W>
         self.write_atom(Tag::Symbol, v.as_bytes())
     }
 
-    fn start_record(&mut self, _field_count: Option<usize>) -> io::Result<Self::SeqWriter> {
+    fn start_record(&mut self, _field_count: Option<usize>) -> io::Result<Self::RecWriter> {
         self.write_tag(Tag::Record)?;
         Ok(self.suspend())
+    }
+
+    fn end_record(&mut self, rec: Self::RecWriter) -> io::Result<()> {
+        self.resume(rec);
+        self.write_tag(Tag::End)
     }
 
     fn start_sequence(&mut self, _item_count: Option<usize>) -> io::Result<Self::SeqWriter> {
@@ -482,7 +429,7 @@ impl<W: io::Write> Writer for PackedWriter<W>
         Ok(self.suspend())
     }
 
-    fn end_seq(&mut self, seq: Self::SeqWriter) -> io::Result<()> {
+    fn end_sequence(&mut self, seq: Self::SeqWriter) -> io::Result<()> {
         self.resume(seq);
         self.write_tag(Tag::End)
     }
@@ -492,13 +439,17 @@ impl<W: io::Write> Writer for PackedWriter<W>
         Ok(BinaryOrderWriter::new())
     }
 
-    fn start_dictionary(&mut self, _entry_count: Option<usize>) -> io::Result<Self::SetWriter> {
+    fn end_set(&mut self, set: Self::SetWriter) -> io::Result<()> {
+        set.finish(self)
+    }
+
+    fn start_dictionary(&mut self, _entry_count: Option<usize>) -> io::Result<Self::DictWriter> {
         self.write_tag(Tag::Dictionary)?;
         Ok(BinaryOrderWriter::new())
     }
 
-    fn end_set(&mut self, set: Self::SetWriter) -> io::Result<()> {
-        set.finish(self)
+    fn end_dictionary(&mut self, dict: Self::DictWriter) -> io::Result<()> {
+        dict.finish(self)
     }
 
     fn start_embedded(&mut self) -> io::Result<Self::EmbeddedWriter> {

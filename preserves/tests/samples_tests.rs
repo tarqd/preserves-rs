@@ -17,12 +17,85 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
     BytesBinarySource::new(bytes).packed_iovalues().configured(true).collect()
 }
 
+#[test] fn compare_text_with_packed() -> io::Result<()> {
+    use io::prelude::*;
+    let from_text = {
+        let mut fh = std::fs::File::open("../../../tests/samples.pr").unwrap();
+        let mut contents = String::new();
+        fh.read_to_string(&mut contents)?;
+        let mut d = preserves::value::TextReader::new(&contents, preserves::value::ViaCodec::new(preserves::value::IOValueDomainCodec));
+        d.next_iovalue(true)?
+    };
+    let from_packed = {
+        let mut fh = std::fs::File::open("../../../tests/samples.bin").unwrap();
+        IOBinarySource::new(&mut fh).packed_iovalues().demand_next(true)?
+    };
+    assert_eq!(from_text, from_packed);
+    Ok(())
+}
+
+#[test] fn compare_deserialize_text_with_packed() -> io::Result<()> {
+    use io::prelude::*;
+    let from_text = {
+        let mut fh = std::fs::File::open("../../../tests/samples.pr").unwrap();
+        let mut contents = String::new();
+        fh.read_to_string(&mut contents)?;
+        let tests: TestCases = preserves::de::from_text(&contents)?;
+        tests
+    };
+    let from_packed = {
+        let mut fh = std::fs::File::open("../../../tests/samples.bin").unwrap();
+        let tests: TestCases = preserves::de::from_read(&mut fh)?;
+        tests
+    };
+    assert_eq!(from_text, from_packed);
+    Ok(())
+}
+
+#[test] fn read_write_read_text() -> io::Result<()> {
+    use io::prelude::*;
+    let from_text = {
+        let mut fh = std::fs::File::open("../../../tests/samples.pr").unwrap();
+        let mut contents = String::new();
+        fh.read_to_string(&mut contents)?;
+        preserves::value::text::annotated_iovalue_from_str(&contents)?
+    };
+    let roundtripped = {
+        let mut bs = Vec::new();
+        let mut w = preserves::value::TextWriter::new(&mut bs);
+        preserves::ser::to_writer(&mut w, &from_text)?;
+        let s = String::from_utf8(bs).unwrap();
+        preserves::value::text::annotated_iovalue_from_str(&s)?
+    };
+    assert_eq!(from_text, roundtripped);
+    Ok(())
+}
+
+#[test] fn deserialize_serialize_deserialize_text() -> io::Result<()> {
+    use io::prelude::*;
+    let from_text = {
+        let mut fh = std::fs::File::open("../../../tests/samples.pr").unwrap();
+        let mut contents = String::new();
+        fh.read_to_string(&mut contents)?;
+        let tests: TestCases = preserves::de::from_text(&contents)?;
+        tests
+    };
+    let roundtripped = {
+        let mut bs = Vec::new();
+        let mut w = preserves::value::TextWriter::new(&mut bs);
+        preserves::ser::to_writer(&mut w, &from_text)?;
+        let s = String::from_utf8(bs).unwrap();
+        preserves::de::from_text(&s)?
+    };
+    assert_eq!(from_text, roundtripped);
+    Ok(())
+}
+
 #[test] fn run() -> io::Result<()> {
     let mut fh = std::fs::File::open("../../../tests/samples.bin").unwrap();
     let mut src = IOBinarySource::new(&mut fh);
     let mut d = src.packed_iovalues().configured(true);
     let tests: TestCases = deserialize_from_value(&d.next().unwrap().unwrap()).unwrap();
-    // println!("{:#?}", tests);
 
     for (Symbol(ref name), ref case) in tests.tests {
         println!("{:?} ==> {:?}", name, case);

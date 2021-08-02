@@ -121,6 +121,12 @@ impl From<u128> for SignedInteger {
     }
 }
 
+impl From<BigInt> for SignedInteger {
+    fn from(v: BigInt) -> Self {
+        Self::from(Cow::Owned(v))
+    }
+}
+
 impl<'a> From<Cow<'a, BigInt>> for SignedInteger {
     fn from(v: Cow<'a, BigInt>) -> Self {
         if let Some(w) = v.to_i128() {

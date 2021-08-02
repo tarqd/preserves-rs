@@ -20,6 +20,7 @@ use super::super::{
     Set,
     Value,
 
+    boundary as B,
     reader::{
         Token,
         BinarySource,
@@ -353,18 +354,25 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
         }))
     }
 
-    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<()> {
+    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<B::Type> {
         self.next_compound(Tag::Record, ExpectedKind::Record(arity))?;
-        self.ensure_more_expected()
+        let mut b = B::Type::default();
+        self.ensure_more_expected(&mut b, &B::Item::RecordLabel)?;
+        Ok(b)
     }
 
-    fn open_sequence_or_set(&mut self) -> ReaderResult<()> {
+    fn open_sequence_or_set(&mut self) -> ReaderResult<B::Item> {
         match self.peek_next_nonannotation_tag()? {
-            Tag::Sequence | Tag::Set => {
+            Tag::Sequence => {
                 self.skip()?;
-                Ok(())
+                Ok(B::Item::SequenceValue)
             }
-            _ => Err(self.expected(ExpectedKind::SequenceOrSet)),
+            Tag::Set => {
+                self.skip()?;
+                Ok(B::Item::SetValue)
+            }
+            _ =>
+                Err(self.expected(ExpectedKind::SequenceOrSet)),
         }
     }
 
@@ -380,7 +388,11 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
         self.next_compound(Tag::Dictionary, ExpectedKind::Dictionary)
     }
 
-    fn close_compound(&mut self) -> ReaderResult<bool> {
+    fn boundary(&mut self, _b: &B::Type) -> ReaderResult<()> {
+        Ok(())
+    }
+
+    fn close_compound(&mut self, _b: &mut B::Type, _i: &B::Item) -> ReaderResult<bool> {
         Ok(self.peekend()?)
     }
 

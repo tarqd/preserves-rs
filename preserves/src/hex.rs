@@ -10,20 +10,7 @@ pub enum HexFormatter {
 }
 
 pub fn hexdigit(v: u8) -> char {
-    (if v < 10 {('0' as u8) + v} else {('a' as u8) + v - 10}) as char
-}
-
-pub fn unhex(c: char) -> Option<u8> {
-    if c >= '0' && c <= '9' {
-        return Some((c as u8) - ('0' as u8));
-    }
-    if c >= 'a' && c <= 'f' {
-        return Some((c as u8) - ('a' as u8) + 10);
-    }
-    if c >= 'A' && c <= 'F' {
-        return Some((c as u8) - ('A' as u8) + 10);
-    }
-    None
+    char::from_digit(v as u32, 16).expect("hexadecimal digit value")
 }
 
 impl HexParser {
@@ -32,7 +19,7 @@ impl HexParser {
         let mut buf: u8 = 0;
         let mut buf_full = false;
         for c in s.chars() {
-            match unhex(c) {
+            match c.to_digit(16) {
                 None =>
                     match self {
                         HexParser::Liberal => (),
@@ -41,10 +28,10 @@ impl HexParser {
                     },
                 Some(nibble) =>
                     if buf_full {
-                        result.push(buf << 4 | nibble);
+                        result.push(buf << 4 | (nibble as u8));
                         buf_full = false;
                     } else {
-                        buf = nibble;
+                        buf = nibble as u8;
                         buf_full = true;
                     },
             }

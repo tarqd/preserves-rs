@@ -1,5 +1,6 @@
 use serde::Serialize;
 use super::value::IOValueDomainCodec;
+use super::value::boundary as B;
 use super::value::writer::{Writer, CompoundWriter};
 
 pub use super::error::Error;
@@ -16,16 +17,22 @@ impl<'w, W: Writer> Serializer<'w, W> {
     }
 }
 
-#[derive(Debug)]
-pub struct SerializeCompound<'a, 'w, W: Writer> {
-    ser: &'a mut Serializer<'w, W>,
-    c: W::SeqWriter,
+enum SequenceVariant<W: Writer> {
+    Sequence(W::SeqWriter),
+    Record(W::RecWriter),
 }
 
-#[derive(Debug)]
-pub struct SerializeDictionary<'a, 'w, W: Writer> {
+pub struct SerializeCompound<'a, 'w, W: Writer> {
+    b: B::Type,
+    i: B::Item,
     ser: &'a mut Serializer<'w, W>,
-    d: W::SetWriter,
+    c: SequenceVariant<W>,
+}
+
+pub struct SerializeDictionary<'a, 'w, W: Writer> {
+    b: B::Type,
+    ser: &'a mut Serializer<'w, W>,
+    d: W::DictWriter,
 }
 
 impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
@@ -85,13 +92,12 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
 
     fn serialize_char(self, v: char) -> Result<Self::Ok> {
         let mut c = self.write.start_record(Some(1))?;
-        c.extend()?;
+        c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol("UnicodeScalar")?;
-        c.delimit()?;
-        c.extend()?;
+        c.boundary(&B::mid(B::Item::RecordLabel, B::Item::RecordField))?;
         c.write_u32(v as u32)?;
-        c.delimit()?;
-        Ok(self.write.end_seq(c)?)
+        c.boundary(&B::end(B::Item::RecordField))?;
+        Ok(self.write.end_record(c)?)
     }
 
     fn serialize_str(self, v: &str) -> Result<Self::Ok> {
@@ -104,37 +110,36 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
 
     fn serialize_none(self) -> Result<Self::Ok> {
         let mut c = self.write.start_record(Some(0))?;
-        c.extend()?;
+        c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol("None")?;
-        c.delimit()?;
-        Ok(self.write.end_seq(c)?)
+        c.boundary(&B::end(B::Item::RecordLabel))?;
+        Ok(self.write.end_record(c)?)
     }
 
     fn serialize_some<T: ?Sized>(self, v: &T) -> Result<Self::Ok> where T: Serialize {
         let mut c = self.write.start_record(Some(1))?;
-        c.extend()?;
+        c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol("Some")?;
-        c.delimit()?;
-        c.extend()?;
+        c.boundary(&B::mid(B::Item::RecordLabel, B::Item::RecordField))?;
         to_writer(&mut c, v)?;
-        c.delimit()?;
-        Ok(self.write.end_seq(c)?)
+        c.boundary(&B::end(B::Item::RecordField))?;
+        Ok(self.write.end_record(c)?)
     }
 
     fn serialize_unit(self) -> Result<Self::Ok> {
         let mut c = self.write.start_record(Some(0))?;
-        c.extend()?;
+        c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol("tuple")?;
-        c.delimit()?;
-        Ok(self.write.end_seq(c)?)
+        c.boundary(&B::end(B::Item::RecordLabel))?;
+        Ok(self.write.end_record(c)?)
     }
 
     fn serialize_unit_struct(self, name: &'static str) -> Result<Self::Ok> {
         let mut c = self.write.start_record(Some(0))?;
-        c.extend()?;
+        c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol(name)?;
-        c.delimit()?;
-        Ok(self.write.end_seq(c)?)
+        c.boundary(&B::end(B::Item::RecordLabel))?;
+        Ok(self.write.end_record(c)?)
     }
 
     fn serialize_unit_variant(self,
@@ -144,10 +149,10 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
         Result<Self::Ok>
     {
         let mut c = self.write.start_record(Some(0))?;
-        c.extend()?;
+        c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol(variant_name)?;
-        c.delimit()?;
-        Ok(self.write.end_seq(c)?)
+        c.boundary(&B::end(B::Item::RecordLabel))?;
+        Ok(self.write.end_record(c)?)
     }
 
     fn serialize_newtype_struct<T: ?Sized>(self, name: &'static str, value: &T) ->
@@ -158,13 +163,12 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
             None => {
                 // TODO: This is apparently discouraged, and we should apparently just serialize `value`?
                 let mut c = self.write.start_record(Some(1))?;
-                c.extend()?;
+                c.boundary(&B::start(B::Item::RecordLabel))?;
                 c.write_symbol(name)?;
-                c.delimit()?;
-                c.extend()?;
+                c.boundary(&B::mid(B::Item::RecordLabel, B::Item::RecordField))?;
                 to_writer(&mut c, value)?;
-                c.delimit()?;
-                Ok(self.write.end_seq(c)?)
+                c.boundary(&B::end(B::Item::RecordField))?;
+                Ok(self.write.end_record(c)?)
             }
         }
     }
@@ -177,36 +181,33 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
         Result<Self::Ok> where T: Serialize
     {
         let mut c = self.write.start_record(Some(1))?;
-        c.extend()?;
+        c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol(variant_name)?;
-        c.delimit()?;
-        c.extend()?;
+        c.boundary(&B::mid(B::Item::RecordLabel, B::Item::RecordField))?;
         to_writer(&mut c, value)?;
-        c.delimit()?;
-        Ok(self.write.end_seq(c)?)
+        c.boundary(&B::end(B::Item::RecordField))?;
+        Ok(self.write.end_record(c)?)
     }
 
     fn serialize_seq(self, count: Option<usize>) -> Result<Self::SerializeSeq> {
         let c = self.write.start_sequence(count)?;
-        Ok(SerializeCompound { ser: self, c })
+        Ok(SerializeCompound::seq(self, c))
     }
 
     fn serialize_tuple(self, count: usize) -> Result<Self::SerializeTuple> {
         let mut c = self.write.start_record(Some(count))?;
-        c.extend()?;
+        c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol("tuple")?;
-        c.delimit()?;
-        Ok(SerializeCompound { ser: self, c })
+        Ok(SerializeCompound::rec(self, c))
     }
 
     fn serialize_tuple_struct(self, name: &'static str, count: usize) ->
         Result<Self::SerializeTupleStruct>
     {
         let mut c = self.write.start_record(Some(count))?;
-        c.extend()?;
+        c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol(name)?;
-        c.delimit()?;
-        Ok(SerializeCompound { ser: self, c })
+        Ok(SerializeCompound::rec(self, c))
     }
 
     fn serialize_tuple_variant(self,
@@ -217,23 +218,21 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
         Result<Self::SerializeTupleVariant>
     {
         let mut c = self.write.start_record(Some(count))?;
-        c.extend()?;
+        c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol(variant_name)?;
-        c.delimit()?;
-        Ok(SerializeCompound { ser: self, c })
+        Ok(SerializeCompound::rec(self, c))
     }
 
     fn serialize_map(self, count: Option<usize>) -> Result<Self::SerializeMap> {
         let d = self.write.start_dictionary(count)?;
-        Ok(SerializeDictionary { ser: self, d })
+        Ok(SerializeDictionary { b: B::Type::default(), ser: self, d })
     }
 
     fn serialize_struct(self, name: &'static str, count: usize) -> Result<Self::SerializeStruct> {
         let mut c = self.write.start_record(Some(count))?;
-        c.extend()?;
+        c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol(name)?;
-        c.delimit()?;
-        Ok(SerializeCompound { ser: self, c })
+        Ok(SerializeCompound::rec(self, c))
     }
 
     fn serialize_struct_variant(self,
@@ -244,10 +243,9 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
         Result<Self::SerializeStructVariant>
     {
         let mut c = self.write.start_record(Some(count))?;
-        c.extend()?;
+        c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol(variant_name)?;
-        c.delimit()?;
-        Ok(SerializeCompound { ser: self, c })
+        Ok(SerializeCompound::rec(self, c))
     }
 }
 
@@ -256,32 +254,69 @@ impl<'a, 'w, W: Writer> serde::ser::SerializeMap for SerializeDictionary<'a, 'w,
     type Error = Error;
 
     fn serialize_key<T: ?Sized>(&mut self, key: &T) -> Result<()> where T: Serialize {
-        self.d.extend()?;
+        self.b.opening = Some(B::Item::DictionaryKey);
+        self.d.boundary(&self.b)?;
         to_writer(&mut self.d, key)?;
+        self.b.shift(None);
         Ok(())
     }
 
     fn serialize_value<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
+        self.b.opening = Some(B::Item::DictionaryValue);
+        self.d.boundary(&self.b)?;
         to_writer(&mut self.d, value)?;
-        Ok(self.d.delimit()?)
+        self.b.shift(None);
+        Ok(())
     }
 
-    fn end(self) -> Result<Self::Ok> {
-        Ok(self.ser.write.end_set(self.d)?)
+    fn end(mut self) -> Result<Self::Ok> {
+        self.d.boundary(&self.b)?;
+        Ok(self.ser.write.end_dictionary(self.d)?)
     }
 }
 
 impl<'a, 'w, W: Writer> SerializeCompound<'a, 'w, W> {
+    fn seq(ser: &'a mut Serializer<'w, W>, c: W::SeqWriter) -> Self {
+        SerializeCompound {
+            b: B::Type::default(),
+            i: B::Item::SequenceValue,
+            ser,
+            c: SequenceVariant::Sequence(c),
+        }
+    }
+
+    fn rec(ser: &'a mut Serializer<'w, W>, c: W::RecWriter) -> Self {
+        SerializeCompound {
+            b: B::end(B::Item::RecordLabel),
+            i: B::Item::RecordField,
+            ser,
+            c: SequenceVariant::Record(c),
+        }
+    }
+
     fn extend<T: ?Sized>(&mut self, value: &T) -> Result<()>
     where T: Serialize
     {
-        self.c.extend()?;
-        to_writer(&mut self.c, value)?;
-        Ok(self.c.delimit()?)
+        self.b.opening = Some(self.i.clone());
+        match &mut self.c {
+            SequenceVariant::Sequence(w) => { w.boundary(&self.b)?; to_writer(w, value)?; }
+            SequenceVariant::Record(w) => { w.boundary(&self.b)?; to_writer(w, value)?; }
+        }
+        self.b.shift(None);
+        Ok(())
     }
 
     fn complete(self) -> Result<()> {
-        Ok(self.ser.write.end_seq(self.c)?)
+        match self.c {
+            SequenceVariant::Sequence(mut w) => {
+                w.boundary(&self.b)?;
+                Ok(self.ser.write.end_sequence(w)?)
+            }
+            SequenceVariant::Record(mut w) => {
+                w.boundary(&self.b)?;
+                Ok(self.ser.write.end_record(w)?)
+            }
+        }
     }
 }
 

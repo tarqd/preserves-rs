@@ -268,6 +268,7 @@ impl<N: NestedValue<D>, D: Embeddable> From<isize> for Value<N, D> { fn from(v: 
 impl<N: NestedValue<D>, D: Embeddable> From<u128> for Value<N, D> { fn from(v: u128) -> Self { Value::SignedInteger(SignedInteger::from(v)) } }
 impl<N: NestedValue<D>, D: Embeddable> From<i128> for Value<N, D> { fn from(v: i128) -> Self { Value::SignedInteger(SignedInteger::from(v)) } }
 impl<N: NestedValue<D>, D: Embeddable> From<&BigInt> for Value<N, D> { fn from(v: &BigInt) -> Self { Value::SignedInteger(SignedInteger::from(Cow::Borrowed(v))) } }
+impl<N: NestedValue<D>, D: Embeddable> From<BigInt> for Value<N, D> { fn from(v: BigInt) -> Self { Value::SignedInteger(SignedInteger::from(Cow::Owned(v))) } }
 impl<N: NestedValue<D>, D: Embeddable> From<&SignedInteger> for Value<N, D> { fn from(v: &SignedInteger) -> Self { Value::SignedInteger(v.clone()) } }
 
 impl<N: NestedValue<D>, D: Embeddable> From<&str> for Value<N, D> { fn from(v: &str) -> Self { Value::String(String::from(v)) } }
@@ -1181,5 +1182,45 @@ impl serde::Serialize for IOValue {
 impl<'de> serde::Deserialize<'de> for IOValue {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error> where D: serde::Deserializer<'de> {
         super::magic::input_value(deserializer)
+    }
+}
+
+//---------------------------------------------------------------------------
+
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct DummyValue<D: Embeddable>(AnnotatedValue<DummyValue<D>, D>);
+
+impl<D: Embeddable> Debug for DummyValue<D> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("<>")
+    }
+}
+
+
+impl<D: Embeddable> DummyValue<D> {
+    pub fn new() -> Self {
+        DummyValue(AnnotatedValue::new(Annotations::empty(), Value::Boolean(false)))
+    }
+}
+
+impl<D: Embeddable> NestedValue<D> for DummyValue<D> {
+    fn wrap(_anns: Annotations<Self, D>, _v: Value<Self, D>) -> Self {
+        DummyValue::new()
+    }
+
+    fn annotations(&self) -> &Annotations<Self, D> {
+        &self.0.0
+    }
+
+    fn value(&self) -> &Value<Self, D> {
+        &self.0.1
+    }
+
+    fn pieces(self) -> (Annotations<Self, D>, Value<Self, D>) {
+        (self.0.0, self.0.1)
+    }
+
+    fn value_owned(self) -> Value<Self, D> {
+        self.0.1
     }
 }

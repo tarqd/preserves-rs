@@ -1,3 +1,4 @@
+pub mod boundary;
 pub mod de;
 pub mod domain;
 pub mod magic;
@@ -6,14 +7,19 @@ pub mod reader;
 pub mod repr;
 pub mod ser;
 pub mod signed_integer;
+pub mod suspendable;
+pub mod text;
 pub mod writer;
 
 pub use de::Deserializer;
 pub use de::from_value;
 pub use domain::DomainDecode;
 pub use domain::DomainEncode;
+pub use domain::DomainParse;
+pub use domain::DomainUnparse;
 pub use domain::IOValueDomainCodec;
 pub use domain::NoEmbeddedDomainCodec;
+pub use domain::ViaCodec;
 pub use packed::PackedReader;
 pub use packed::PackedWriter;
 pub use reader::BinarySource;
@@ -28,6 +34,7 @@ pub use repr::AtomClass;
 pub use repr::CompoundClass;
 pub use repr::Domain;
 pub use repr::Double;
+pub use repr::DummyValue;
 pub use repr::Embeddable;
 pub use repr::Float;
 pub use repr::IOValue;
@@ -42,6 +49,8 @@ pub use repr::Value;
 pub use repr::ValueClass;
 pub use ser::Serializer;
 pub use ser::to_value;
+pub use text::TextReader;
+pub use text::TextWriter;
 pub use writer::Writer;
 
 pub fn invert_map<A, B>(m: &Map<A, B>) -> Map<B, A>

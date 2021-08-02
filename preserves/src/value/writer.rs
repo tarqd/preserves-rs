@@ -1,26 +1,21 @@
 use num::bigint::BigInt;
 use std::io;
 use super::DomainEncode;
+use super::boundary as B;
 use super::signed_integer::SignedIntegerRepr;
 use super::repr::{Embeddable, Value, NestedValue, Float, Double};
 
-pub trait AnnotationWriter: Writer {
-    fn start_annotation(&mut self) -> io::Result<()>;
-    fn start_value(&mut self) -> io::Result<()>;
-}
-
 pub trait CompoundWriter: Writer {
-    fn extend(&mut self) -> io::Result<()>;
-    fn delimit(&mut self) -> io::Result<()>;
+    fn boundary(&mut self, b: &B::Type) -> io::Result<()>;
 }
 
 pub trait Writer: Sized {
-    type AnnWriter: AnnotationWriter;
+    type AnnWriter: CompoundWriter;
+    type RecWriter: CompoundWriter;
     type SeqWriter: CompoundWriter;
     type SetWriter: CompoundWriter;
+    type DictWriter: CompoundWriter;
     type EmbeddedWriter: Writer;
-
-    fn align(&mut self, natural_chunksize: u64) -> io::Result<()>;
 
     fn start_annotations(&mut self) -> io::Result<Self::AnnWriter>;
     fn end_annotations(&mut self, ann: Self::AnnWriter) -> io::Result<()>;
@@ -46,13 +41,17 @@ pub trait Writer: Sized {
     fn write_bytes(&mut self, v: &[u8]) -> io::Result<()>;
     fn write_symbol(&mut self, v: &str) -> io::Result<()>;
 
-    fn start_record(&mut self, field_count: Option<usize>) -> io::Result<Self::SeqWriter>;
+    fn start_record(&mut self, field_count: Option<usize>) -> io::Result<Self::RecWriter>;
+    fn end_record(&mut self, rec: Self::RecWriter) -> io::Result<()>;
+
     fn start_sequence(&mut self, item_count: Option<usize>) -> io::Result<Self::SeqWriter>;
-    fn end_seq(&mut self, seq: Self::SeqWriter) -> io::Result<()>;
+    fn end_sequence(&mut self, seq: Self::SeqWriter) -> io::Result<()>;
 
     fn start_set(&mut self, item_count: Option<usize>) -> io::Result<Self::SetWriter>;
-    fn start_dictionary(&mut self, entry_count: Option<usize>) -> io::Result<Self::SetWriter>;
     fn end_set(&mut self, set: Self::SetWriter) -> io::Result<()>;
+
+    fn start_dictionary(&mut self, entry_count: Option<usize>) -> io::Result<Self::DictWriter>;
+    fn end_dictionary(&mut self, dict: Self::DictWriter) -> io::Result<()>;
 
     fn start_embedded(&mut self) -> io::Result<Self::EmbeddedWriter>;
     fn end_embedded(&mut self, ptr: Self::EmbeddedWriter) -> io::Result<()>;
@@ -70,12 +69,17 @@ pub trait Writer: Sized {
             }
             Some(anns) => {
                 let mut a = self.start_annotations()?;
+                let mut b = B::Type::default();
                 for ann in anns {
-                    a.start_annotation()?;
+                    b.shift(Some(B::Item::Annotation));
+                    a.boundary(&b)?;
                     a.write(enc, ann)?;
                 }
-                a.start_value()?;
+                b.shift(Some(B::Item::AnnotatedValue));
+                a.boundary(&b)?;
                 a.write_value(enc, v.value())?;
+                b.shift(None);
+                a.boundary(&b)?;
                 self.end_annotations(a)?;
             }
         }
@@ -101,43 +105,56 @@ pub trait Writer: Sized {
             Value::Symbol(s) => self.write_symbol(s),
             Value::Record(r) => {
                 let mut c = self.start_record(Some(r.arity()))?;
-                c.extend()?;
+                let mut b = B::start(B::Item::RecordLabel);
+                c.boundary(&b)?;
                 c.write(enc, r.label())?;
-                c.delimit()?;
                 for f in r.fields() {
-                    c.extend()?;
+                    b.shift(Some(B::Item::RecordField));
+                    c.boundary(&b)?;
                     c.write(enc, f)?;
-                    c.delimit()?;
                 }
-                self.end_seq(c)
+                b.shift(None);
+                c.boundary(&b)?;
+                self.end_record(c)
             }
             Value::Sequence(vs) => {
                 let mut c = self.start_sequence(Some(vs.len()))?;
+                let mut b = B::Type::default();
                 for v in vs {
-                    c.extend()?;
+                    b.shift(Some(B::Item::SequenceValue));
+                    c.boundary(&b)?;
                     c.write(enc, v)?;
-                    c.delimit()?;
                 }
-                self.end_seq(c)
+                b.shift(None);
+                c.boundary(&b)?;
+                self.end_sequence(c)
             }
             Value::Set(vs) => {
                 let mut c = self.start_set(Some(vs.len()))?;
+                let mut b = B::Type::default();
                 for v in vs {
-                    c.extend()?;
+                    b.shift(Some(B::Item::SetValue));
+                    c.boundary(&b)?;
                     c.write(enc, v)?;
-                    c.delimit()?;
                 }
+                b.shift(None);
+                c.boundary(&b)?;
                 self.end_set(c)
             }
             Value::Dictionary(vs) => {
                 let mut c = self.start_dictionary(Some(vs.len()))?;
+                let mut b = B::Type::default();
                 for (k, v) in vs {
-                    c.extend()?;
+                    b.shift(Some(B::Item::DictionaryKey));
+                    c.boundary(&b)?;
                     c.write(enc, k)?;
+                    b.shift(Some(B::Item::DictionaryValue));
+                    c.boundary(&b)?;
                     c.write(enc, v)?;
-                    c.delimit()?;
                 }
-                self.end_set(c)
+                b.shift(None);
+                c.boundary(&b)?;
+                self.end_dictionary(c)
             }
             Value::Embedded(d) => {
                 let mut c = self.start_embedded()?;
