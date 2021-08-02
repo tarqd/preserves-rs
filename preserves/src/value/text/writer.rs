@@ -1,3 +1,8 @@
+use crate::value::DomainEncode;
+use crate::value::Embeddable;
+use crate::value::IOValue;
+use crate::value::IOValueDomainCodec;
+use crate::value::NestedValue;
 use crate::value::Writer;
 use crate::value::suspendable::Suspendable;
 use crate::value::writer::CompoundWriter;
@@ -25,6 +30,21 @@ pub struct TextWriter<W: io::Write> {
 impl std::default::Default for CommaStyle {
     fn default() -> Self {
         CommaStyle::None
+    }
+}
+
+impl TextWriter<&mut Vec<u8>> {
+    pub fn encode<D: Embeddable, N: NestedValue<D>, Enc: DomainEncode<D>>(
+        enc: &mut Enc,
+        v: &N,
+    ) -> io::Result<Vec<u8>> {
+        let mut buf: Vec<u8> = Vec::new();
+        TextWriter::new(&mut buf).write(enc, v)?;
+        Ok(buf)
+    }
+
+    pub fn encode_iovalue(v: &IOValue) -> io::Result<Vec<u8>> {
+        Self::encode(&mut IOValueDomainCodec, v)
     }
 }
 

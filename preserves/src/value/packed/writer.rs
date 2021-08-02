@@ -16,14 +16,13 @@ use super::super::writer::{Writer, CompoundWriter, varint};
 
 pub struct PackedWriter<W: io::Write>(Suspendable<W>);
 
-impl PackedWriter<Vec<u8>> {
+impl PackedWriter<&mut Vec<u8>> {
     pub fn encode<D: Embeddable, N: NestedValue<D>, Enc: DomainEncode<D>>(
         enc: &mut Enc,
         v: &N,
     ) -> io::Result<Vec<u8>> {
         let mut buf: Vec<u8> = Vec::new();
-        let w = &mut PackedWriter::new(&mut buf);
-        w.write(enc, v)?;
+        PackedWriter::new(&mut buf).write(enc, v)?;
         Ok(buf)
     }
 
