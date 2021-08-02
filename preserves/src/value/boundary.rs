@@ -17,6 +17,7 @@ pub enum Item {
 }
 
 impl Type {
+    #[inline]
     pub fn shift(&mut self, i: Option<Item>) {
         let tmp = std::mem::replace(&mut self.opening, i);
         self.closing = tmp;

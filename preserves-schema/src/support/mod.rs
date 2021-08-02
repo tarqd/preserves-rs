@@ -1,6 +1,7 @@
 pub use lazy_static::lazy_static;
 
 pub use preserves::value::Reader;
+pub use preserves::value::boundary as B;
 
 use preserves::value::ArcValue;
 use preserves::value::Domain;

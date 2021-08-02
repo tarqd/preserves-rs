@@ -388,6 +388,7 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
         self.next_compound(Tag::Dictionary, ExpectedKind::Dictionary)
     }
 
+    #[inline]
     fn boundary(&mut self, _b: &B::Type) -> ReaderResult<()> {
         Ok(())
     }

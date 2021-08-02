@@ -519,6 +519,7 @@ impl<'a, 'de, D: Embeddable, N: NestedValue<D>, Dec: DomainParse<D>> Reader<'de,
         Ok(())
     }
 
+    #[inline]
     fn boundary(&mut self, b: &B::Type) -> ReaderResult<()> {
         match b {
             B::Type {

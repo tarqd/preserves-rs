@@ -98,6 +98,7 @@ impl<W: io::Write> TextWriter<W> {
 }
 
 impl<W: io::Write> CompoundWriter for TextWriter<W> {
+    #[inline]
     fn boundary(&mut self, b: &B::Type) -> io::Result<()> {
         match (b.closing.as_ref(), b.opening.as_ref()) {
             (None, Some(B::Item::RecordLabel)) |
