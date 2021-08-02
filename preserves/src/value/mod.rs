@@ -16,7 +16,6 @@ pub use de::from_value;
 pub use domain::DomainDecode;
 pub use domain::DomainEncode;
 pub use domain::DomainParse;
-pub use domain::DomainUnparse;
 pub use domain::IOValueDomainCodec;
 pub use domain::NoEmbeddedDomainCodec;
 pub use domain::ViaCodec;

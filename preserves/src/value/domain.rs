@@ -15,13 +15,6 @@ pub trait DomainParse<D: Embeddable> {
     ) -> io::Result<D>;
 }
 
-pub trait DomainUnparse<D: Embeddable> {
-    fn unparse_embedded(
-        &mut self,
-        d: &D,
-    ) -> io::Result<IOValue>;
-}
-
 pub trait DomainDecode<D: Embeddable> {
     fn decode_embedded<'de, 'src, S: BinarySource<'de>>(
         &mut self,
@@ -119,18 +112,6 @@ impl<D: Embeddable, C: DomainDecode<D>> DomainParse<D> for ViaCodec<C> {
     }
 }
 
-impl<D: Embeddable, C: DomainEncode<D>> DomainUnparse<D> for ViaCodec<C> {
-    fn unparse_embedded(
-        &mut self,
-        d: &D,
-    ) -> io::Result<IOValue> {
-        let mut bs = Vec::new();
-        let w = &mut packed::PackedWriter::new(&mut bs);
-        self.0.encode_embedded(w, d)?;
-        packed::annotated_iovalue_from_bytes(&bs)
-    }
-}
-
 impl<D: Embeddable, C: DomainParse<D>> DomainDecode<D> for ViaCodec<C> {
     fn decode_embedded<'de, 'src, S: BinarySource<'de>>(
         &mut self,
@@ -139,16 +120,5 @@ impl<D: Embeddable, C: DomainParse<D>> DomainDecode<D> for ViaCodec<C> {
     ) -> io::Result<D> {
         let v = src.packed(IOValueDomainCodec).demand_next(read_annotations)?;
         self.0.parse_embedded(&v)
-    }
-}
-
-impl<D: Embeddable, C: DomainUnparse<D>> DomainEncode<D> for ViaCodec<C> {
-    fn encode_embedded<W: Writer>(
-        &mut self,
-        w: &mut W,
-        d: &D,
-    ) -> io::Result<()> {
-        let v = self.0.unparse_embedded(d)?;
-        w.write(&mut IOValueDomainCodec, &v)
     }
 }
