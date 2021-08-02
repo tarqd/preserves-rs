@@ -67,7 +67,16 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
         let s = String::from_utf8(bs).unwrap();
         preserves::value::text::annotated_iovalue_from_str(&s)?
     };
+    let roundtripped_indented = {
+        let mut bs = Vec::new();
+        let mut w = preserves::value::TextWriter::new(&mut bs);
+        w.indentation = 4;
+        preserves::ser::to_writer(&mut w, &from_text)?;
+        let s = String::from_utf8(bs).unwrap();
+        preserves::value::text::annotated_iovalue_from_str(&s)?
+    };
     assert_eq!(from_text, roundtripped);
+    assert_eq!(from_text, roundtripped_indented);
     Ok(())
 }
 
