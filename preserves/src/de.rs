@@ -26,8 +26,9 @@ where
     from_reader(&mut PackedReader::new(&mut BytesBinarySource::new(bytes), IOValueDomainCodec))
 }
 
-pub fn from_text<'de, T>(text: &str) -> Result<T> where T: Deserialize<'de> {
-    from_reader(&mut TextReader::new(text, ViaCodec::new(IOValueDomainCodec)))
+pub fn from_text<'de, T>(text: &'de str) -> Result<T> where T: Deserialize<'de> {
+    from_reader(&mut TextReader::new(&mut BytesBinarySource::new(text.as_bytes()),
+                                     ViaCodec::new(IOValueDomainCodec)))
 }
 
 pub fn from_read<'de, 'r, IOR: io::Read + io::Seek, T>(read: &'r mut IOR) ->

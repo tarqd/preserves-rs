@@ -23,8 +23,10 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
         let mut fh = std::fs::File::open("../../../tests/samples.pr").unwrap();
         let mut contents = String::new();
         fh.read_to_string(&mut contents)?;
-        let mut d = preserves::value::TextReader::new(&contents, preserves::value::ViaCodec::new(preserves::value::IOValueDomainCodec));
-        d.next_iovalue(true)?
+        preserves::value::TextReader::new(
+            &mut BytesBinarySource::new(contents.as_bytes()),
+            preserves::value::ViaCodec::new(preserves::value::IOValueDomainCodec))
+            .next_iovalue(true)?
     };
     let from_packed = {
         let mut fh = std::fs::File::open("../../../tests/samples.bin").unwrap();
