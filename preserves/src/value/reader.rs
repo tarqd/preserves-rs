@@ -4,14 +4,16 @@ use std::borrow::Cow;
 use std::io;
 use std::marker::PhantomData;
 
+use super::CompoundClass;
 use super::DomainDecode;
+use super::DomainParse;
 use super::Double;
 use super::Embeddable;
 use super::Float;
 use super::IOValue;
 use super::IOValueDomainCodec;
 use super::NestedValue;
-use super::CompoundClass;
+use super::ViaCodec;
 use super::boundary as B;
 use super::signed_integer::SignedInteger;
 
@@ -242,6 +244,19 @@ pub trait BinarySource<'de>: Sized {
         super::PackedReader<'de, '_, IOValue, IOValue, IOValueDomainCodec, Self>
     {
         self.packed(IOValueDomainCodec)
+    }
+
+    fn text<D: Embeddable, N: NestedValue<D>, Dec: DomainParse<D>>(
+        &mut self,
+        decode_embedded: Dec,
+    ) -> super::TextReader<'de, '_, D, Dec, Self> {
+        super::TextReader::new(self, decode_embedded)
+    }
+
+    fn text_iovalues(&mut self) ->
+        super::TextReader<'de, '_, IOValue, ViaCodec<IOValueDomainCodec>, Self>
+    {
+        self.text::<_, IOValue, _>(ViaCodec::new(IOValueDomainCodec))
     }
 }
 
