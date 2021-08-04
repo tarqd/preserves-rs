@@ -2,4 +2,5 @@
 members = [
   "preserves",
   "preserves-schema",
+  "preserves-tools",
   ]
