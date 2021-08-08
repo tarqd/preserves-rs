@@ -89,7 +89,7 @@ struct Convert {
     #[clap(long, arg_enum, value_name = "on/off", default_value = "on")]
     indent: Boolish,
 
-    #[clap(long, default_value="=*")]
+    #[clap(long, default_value="*")]
     select: preserves_path::Node,
 
     #[clap(long, arg_enum, value_name = "on/off", default_value = "on")]
