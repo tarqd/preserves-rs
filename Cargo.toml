@@ -1,6 +1,7 @@
 [workspace]
 members = [
   "preserves",
+  "preserves-path",
   "preserves-schema",
   "preserves-tools",
   ]

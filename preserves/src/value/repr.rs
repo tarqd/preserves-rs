@@ -350,6 +350,24 @@ impl<N: NestedValue<D>, D: Embeddable> Value<N, D> {
         }
     }
 
+    pub fn children(&self) -> Vec<N> {
+        match self {
+            Value::Boolean(_) |
+            Value::Float(_) |
+            Value::Double(_) |
+            Value::SignedInteger(_) |
+            Value::String(_) |
+            Value::ByteString(_) |
+            Value::Symbol(_) |
+            Value::Embedded(_) => vec![],
+
+            Value::Record(r) => r.fields().to_vec(),
+            Value::Sequence(vs) => vs.clone(),
+            Value::Set(s) => s.iter().cloned().collect(),
+            Value::Dictionary(d) => d.values().cloned().collect(),
+        }
+    }
+
     fn expected(&self, k: ExpectedKind) -> Error {
         Error::Expected(k, Received::ReceivedOtherValue(format!("{:?}", self.clone().wrap())))
     }
@@ -516,6 +534,8 @@ impl<N: NestedValue<D>, D: Embeddable> Value<N, D> {
     pub fn as_i64(&self) -> Option<i64> { self.as_i().and_then(|i| i.to_i64()) }
     pub fn as_u128(&self) -> Option<u128> { self.as_u().and_then(|i| i.to_u128()) }
     pub fn as_i128(&self) -> Option<i128> { self.as_i().and_then(|i| i.to_i128()) }
+    pub fn as_usize(&self) -> Option<usize> { self.as_u().and_then(|i| i.to_usize()) }
+    pub fn as_isize(&self) -> Option<isize> { self.as_i().and_then(|i| i.to_isize()) }
 
     pub fn to_i8(&self) -> Result<i8, Error> {
         match self.as_i() {
@@ -583,6 +603,20 @@ impl<N: NestedValue<D>, D: Embeddable> Value<N, D> {
     pub fn to_u128(&self) -> Result<u128, Error> {
         match self.as_u() {
             Some(i) => i.to_u128().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
+            None => Err(self.expected(ExpectedKind::SignedInteger)),
+        }
+    }
+
+    pub fn to_isize(&self) -> Result<isize, Error> {
+        match self.as_i() {
+            Some(i) => i.to_isize().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
+            None => Err(self.expected(ExpectedKind::SignedInteger)),
+        }
+    }
+
+    pub fn to_usize(&self) -> Result<usize, Error> {
+        match self.as_u() {
+            Some(i) => i.to_usize().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
             None => Err(self.expected(ExpectedKind::SignedInteger)),
         }
     }

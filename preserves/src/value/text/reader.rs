@@ -150,8 +150,8 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>> TextRe
 
     fn read_fracexp<N: NestedValue<D>>(&mut self, mut bs: Vec<u8>) -> io::Result<N> {
         let mut is_float = false;
-        match self.peek()? {
-            b'.' => {
+        match self.peek() {
+            Ok(b'.') => {
                 is_float = true;
                 bs.push(self.next_byte()?);
                 let c = self.next_byte()?;
@@ -159,8 +159,8 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>> TextRe
             }
             _ => ()
         }
-        match self.peek()? {
-            b'e' | b'E' => {
+        match self.peek() {
+            Ok(b'e') | Ok(b'E') => {
                 bs.push(self.next_byte()?);
                 self.read_sign_and_exp(bs)
             }
@@ -181,8 +181,8 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>> TextRe
     fn finish_number<N: NestedValue<D>>(&mut self, bs: Vec<u8>, is_float: bool) -> io::Result<N> {
         let s = decode_utf8(bs)?;
         if is_float {
-            match self.peek()? {
-                b'f' | b'F' => {
+            match self.peek() {
+                Ok(b'f') | Ok(b'F') => {
                     self.skip()?;
                     Ok(N::new(s.parse::<f32>().map_err(
                         |_| io_syntax_error(&format!(
@@ -206,7 +206,10 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>> TextRe
             return Err(io_syntax_error("Incomplete number"));
         }
         bs.push(c);
-        while (self.peek()? as char).is_digit(10) {
+        while let Ok(c) = self.peek() {
+            if !(c as char).is_digit(10) {
+                break;
+            }
             bs.push(self.next_byte()?);
         }
         Ok(())

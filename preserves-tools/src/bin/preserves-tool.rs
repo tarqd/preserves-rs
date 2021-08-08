@@ -89,6 +89,9 @@ struct Convert {
     #[clap(long, arg_enum, value_name = "on/off", default_value = "on")]
     indent: Boolish,
 
+    #[clap(long, default_value="=*")]
+    select: preserves_path::Node,
+
     #[clap(long, arg_enum, value_name = "on/off", default_value = "on")]
     annotations: Boolish,
 }
@@ -356,7 +359,9 @@ fn convert(c: Convert) -> io::Result<()> {
     };
     while let Some(value) = vs.next() {
         let value = value?;
-        w(&value)?;
+        for v in c.select.exec(&value) {
+            w(&v)?;
+        }
         if let Some(limit) = c.limit {
             if vs.count >= limit {
                 return Ok(());
