@@ -7,6 +7,7 @@ pub use crate::schemas::path;
 
 use num::bigint::BigInt;
 use num::traits::cast::ToPrimitive;
+use num::traits::cast::FromPrimitive;
 
 use preserves::value::AtomClass;
 use preserves::value::BinarySource;
@@ -303,6 +304,7 @@ impl StepMaker for path::Filter {
             path::Filter::Regex { regex } => Ok(Node::new(RegexStep { regex: regex::Regex::new(regex)?, step })),
             path::Filter::Test { pred } => Ok(Node::new(TestStep { pred: compile_predicate(&**pred)?, step })),
             path::Filter::Real => Ok(Node::new(RealStep { step })),
+            path::Filter::Int => Ok(Node::new(IntStep { step })),
             path::Filter::Kind { kind } => Ok(Node::new(KindStep {
                 kind: match &**kind {
                     path::ValueKind::Boolean => ValueClass::Atomic(AtomClass::Boolean),
@@ -404,6 +406,28 @@ impl Step for RealStep {
             },
             Value::Float(f) => self.step.accept(path, &IOValue::new(f32::from(*f) as f64)),
             Value::Double(_) => self.step.accept(path, value),
+            _ => (),
+        }
+    }
+
+    delegate_finish_and_reset!(self, self.step);
+}
+
+#[derive(Debug)]
+struct IntStep {
+    step: Node,
+}
+
+impl Step for IntStep {
+    fn accept(&mut self, path: Rc<Path>, value: &IOValue) {
+        match value.value() {
+            Value::SignedInteger(_) => self.step.accept(path, value),
+            Value::Float(f) => if let Some(i) = BigInt::from_f32(f32::from(*f)) {
+                self.step.accept(path, &IOValue::new(i))
+            },
+            Value::Double(d) => if let Some(i) = BigInt::from_f64(f64::from(*d)) {
+                self.step.accept(path, &IOValue::new(i))
+            },
             _ => (),
         }
     }
@@ -584,7 +608,8 @@ fn parse_step(tokens: &[IOValue]) -> Result<Option<(path::Step, &[IOValue])>, Co
                 })), remainder)))
             }
 
-            "real" => Ok(Some((path::Step::Filter(Box::new(path::Filter::Real)), remainder))),
+            "~real" => Ok(Some((path::Step::Filter(Box::new(path::Filter::Real)), remainder))),
+            "~int" => Ok(Some((path::Step::Filter(Box::new(path::Filter::Int)), remainder))),
 
             "bool" => Ok(Some((path::Step::from(path::ValueKind::Boolean), remainder))),
             "float" => Ok(Some((path::Step::from(path::ValueKind::Float), remainder))),
