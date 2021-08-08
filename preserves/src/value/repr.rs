@@ -119,11 +119,11 @@ pub enum CompoundClass {
 }
 
 /// Single-precision IEEE 754 Value
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct Float(pub f32);
 
 /// Double-precision IEEE 754 Value
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct Double(pub f64);
 
 /// A Record `Value` -- INVARIANT: length always non-zero

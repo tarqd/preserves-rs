@@ -15,5 +15,6 @@ preserves-schema = { path = "../preserves-schema", version = "0.3.0" }
 preserves = { path = "../preserves", version = "0.16.0" }
 preserves-schema = { path = "../preserves-schema", version = "0.3.0" }
 
+num = "0.4"
 regex = "1.5"
 thiserror = "1.0"

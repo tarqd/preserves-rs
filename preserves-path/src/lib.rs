@@ -5,6 +5,9 @@ pub mod schemas;
 
 pub use crate::schemas::path;
 
+use num::bigint::BigInt;
+use num::traits::cast::ToPrimitive;
+
 use preserves::value::AtomClass;
 use preserves::value::BinarySource;
 use preserves::value::BytesBinarySource;
@@ -299,6 +302,7 @@ impl StepMaker for path::Filter {
             })),
             path::Filter::Regex { regex } => Ok(Node::new(RegexStep { regex: regex::Regex::new(regex)?, step })),
             path::Filter::Test { pred } => Ok(Node::new(TestStep { pred: compile_predicate(&**pred)?, step })),
+            path::Filter::Real => Ok(Node::new(RealStep { step })),
             path::Filter::Kind { kind } => Ok(Node::new(KindStep {
                 kind: match &**kind {
                     path::ValueKind::Boolean => ValueClass::Atomic(AtomClass::Boolean),
@@ -381,6 +385,26 @@ impl Step for TestStep {
     fn accept(&mut self, path: Rc<Path>, value: &IOValue) {
         if self.pred.test(Rc::clone(&path), value) {
             self.step.accept(path, value)
+        }
+    }
+
+    delegate_finish_and_reset!(self, self.step);
+}
+
+#[derive(Debug)]
+struct RealStep {
+    step: Node,
+}
+
+impl Step for RealStep {
+    fn accept(&mut self, path: Rc<Path>, value: &IOValue) {
+        match value.value() {
+            Value::SignedInteger(i) => if let Some(r) = BigInt::from(i).to_f64() {
+                self.step.accept(path, &IOValue::new(r))
+            },
+            Value::Float(f) => self.step.accept(path, &IOValue::new(f32::from(*f) as f64)),
+            Value::Double(_) => self.step.accept(path, value),
+            _ => (),
         }
     }
 
@@ -535,9 +559,8 @@ fn parse_step(tokens: &[IOValue]) -> Result<Option<(path::Step, &[IOValue])>, Co
             ".embedded" => Ok(Some((path::Step::Axis(Box::new(path::Axis::Embedded)), remainder))),
 
             "*" => Ok(Some((path::Step::Filter(Box::new(path::Filter::Nop)), remainder))),
-            "eq" => parse_comparison(remainder, path::Comparison::Eq),
-            "=" => parse_comparison(remainder, path::Comparison::Eq),
-            "ne" => parse_comparison(remainder, path::Comparison::Ne),
+            "eq" | "=" => parse_comparison(remainder, path::Comparison::Eq),
+            "ne" | "!=" => parse_comparison(remainder, path::Comparison::Ne),
             "lt" => parse_comparison(remainder, path::Comparison::Lt),
             "gt" => parse_comparison(remainder, path::Comparison::Gt),
             "le" => parse_comparison(remainder, path::Comparison::Le),
@@ -560,6 +583,8 @@ fn parse_step(tokens: &[IOValue]) -> Result<Option<(path::Step, &[IOValue])>, Co
                     ])))),
                 })), remainder)))
             }
+
+            "real" => Ok(Some((path::Step::Filter(Box::new(path::Filter::Real)), remainder))),
 
             "bool" => Ok(Some((path::Step::from(path::ValueKind::Boolean), remainder))),
             "float" => Ok(Some((path::Step::from(path::ValueKind::Float), remainder))),
