@@ -9,7 +9,7 @@ repository = "https://gitlab.com/preserves/preserves"
 license = "Apache-2.0"
 
 [dependencies]
-preserves = { path = "../preserves", version = "^0.17.1-dev.0"}
+preserves = { path = "../preserves", version = "^0.17.1"}
 
 convert_case = "0.4.0"
 glob = "0.3.0"
