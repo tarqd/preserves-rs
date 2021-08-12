@@ -31,6 +31,18 @@ pub enum TField {
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
 pub struct TRecord(pub Vec<(String, TField)>);
 
+pub struct TypePlugin;
+
+impl compiler::Plugin for TypePlugin {
+    fn generate(&mut self, m: &mut ModuleContext, n: &str, d: &Definition) {
+        if m.mode.is_none() {
+            m.define_type(item(render_definition_type(m, n, &definition_type(d))));
+            m.define_type(item(seq![
+                "impl preserves::value::Domain for ", names::render_constructor(n), " {}"]));
+        }
+    }
+}
+
 pub fn definition_type(d: &Definition) -> TDefinition {
     match d {
         Definition::Or { pattern_0, pattern_1, pattern_n } =>
