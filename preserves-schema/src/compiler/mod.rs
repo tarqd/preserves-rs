@@ -28,9 +28,9 @@ use std::path::PathBuf;
 
 pub type ModulePath = Vec<String>;
 
-pub trait Plugin {
+pub trait Plugin: std::fmt::Debug {
     fn generate(
-        &mut self,
+        &self,
         module_ctxt: &mut context::ModuleContext,
         definition_name: &str,
         definition: &Definition,
@@ -44,6 +44,7 @@ pub struct CompilerConfig {
     pub fully_qualified_module_prefix: String,
     pub support_crate: String,
     pub module_aliases: Map<ModulePath, String>,
+    pub plugins: Vec<Box<dyn Plugin>>,
 }
 
 impl CompilerConfig {
@@ -57,6 +58,12 @@ impl CompilerConfig {
             fully_qualified_module_prefix: fully_qualified_module_prefix,
             support_crate: "preserves_schema".to_owned(),
             module_aliases: Map::new(),
+            plugins: vec![
+                Box::new(types::TypePlugin),
+                Box::new(readers::ReaderPlugin),
+                Box::new(parsers::ParserPlugin),
+                Box::new(unparsers::UnparserPlugin),
+            ],
         }
     }
 
@@ -144,20 +151,13 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
 
         let modes = modes; // rebind as non-mutable
 
-        let mut plugins: Vec<Box<dyn Plugin>> = vec![
-            Box::new(types::TypePlugin),
-            Box::new(readers::ReaderPlugin),
-            Box::new(parsers::ParserPlugin),
-            Box::new(unparsers::UnparserPlugin),
-        ];
-
         for (n, d) in &v.definitions.0 {
-            for plugin in plugins.iter_mut() {
+            for plugin in config.plugins.iter() {
                 plugin.generate(&mut m, n, d);
             }
             for mode in &modes {
                 m.mode = Some(*mode);
-                for plugin in plugins.iter_mut() {
+                for plugin in config.plugins.iter() {
                     plugin.generate(&mut m, n, d);
                 }
             }

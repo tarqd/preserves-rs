@@ -31,10 +31,11 @@ pub enum TField {
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
 pub struct TRecord(pub Vec<(String, TField)>);
 
+#[derive(Debug)]
 pub struct TypePlugin;
 
 impl compiler::Plugin for TypePlugin {
-    fn generate(&mut self, m: &mut ModuleContext, n: &str, d: &Definition) {
+    fn generate(&self, m: &mut ModuleContext, n: &str, d: &Definition) {
         if m.mode.is_none() {
             m.define_type(item(render_definition_type(m, n, &definition_type(d))));
             m.define_type(item(seq![

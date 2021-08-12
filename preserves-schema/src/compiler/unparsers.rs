@@ -10,10 +10,11 @@ use super::context::{ModuleContextMode, ModuleContext, FunctionContext};
 use super::names;
 use super::types::*;
 
+#[derive(Debug)]
 pub struct UnparserPlugin;
 
 impl compiler::Plugin for UnparserPlugin {
-    fn generate(&mut self, module_ctxt: &mut ModuleContext, definition_name: &str, definition: &Definition) {
+    fn generate(&self, module_ctxt: &mut ModuleContext, definition_name: &str, definition: &Definition) {
         if module_ctxt.mode.is_some() {
             gen_definition_unparser(module_ctxt, definition_name, definition)
         }
