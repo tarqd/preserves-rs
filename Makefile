@@ -23,4 +23,4 @@ test-all:
 
 RELEASE_DRY_RUN=--dry-run
 release-%:
-	PUBLISH_GRACE_SLEEP=15 cargo release $(RELEASE_DRY_RUN) -vv $*
+	PUBLISH_GRACE_SLEEP=15 cargo release $(RELEASE_DRY_RUN) -vv --no-dev-version $*
