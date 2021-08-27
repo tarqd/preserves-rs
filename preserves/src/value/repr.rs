@@ -746,7 +746,7 @@ impl<N: NestedValue<D>, D: Embeddable> Value<N, D> {
     }
 
     pub fn simple_record(label: &str, expected_arity: usize) -> Record<N> {
-        Self::record(Value::symbol(label).wrap(), expected_arity)
+        Self::record(N::symbol(label), expected_arity)
     }
 
     pub fn simple_record0(label: &str) -> Value<N, D> {
