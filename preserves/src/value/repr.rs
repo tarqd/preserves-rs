@@ -39,6 +39,10 @@ pub trait NestedValue<D: Embeddable>: Sized + Debug + Clone + Eq + Hash + Ord {
         Value::symbol(n).wrap()
     }
 
+    fn bytestring<'a, V: Into<Cow<'a, [u8]>>>(v: V) -> Self {
+        Value::bytestring(v).wrap()
+    }
+
     fn wrap(anns: Annotations<Self, D>, v: Value<Self, D>) -> Self;
 
     fn annotations(&self) -> &Annotations<Self, D>;
@@ -653,6 +657,10 @@ impl<N: NestedValue<D>, D: Embeddable> Value<N, D> {
 
     pub fn to_string(&self) -> Result<&String, Error> {
         self.as_string().ok_or_else(|| self.expected(ExpectedKind::String))
+    }
+
+    pub fn bytestring<'a, V: Into<Cow<'a, [u8]>>>(v: V) -> Self {
+        Value::ByteString(v.into().into_owned())
     }
 
     pub fn is_bytestring(&self) -> bool {
