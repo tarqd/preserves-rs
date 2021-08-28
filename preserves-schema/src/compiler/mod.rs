@@ -172,10 +172,11 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
         lines.push("#![allow(unused_imports)]".to_owned());
         lines.push("".to_owned());
         lines.push("use std::convert::TryFrom;".to_owned());
-        lines.push("use preserves::value::Domain;".to_owned());
-        lines.push("use preserves::value::NestedValue;".to_owned());
         lines.push(format!("use {}::support as _support;", &config.support_crate));
         lines.push("use _support::Deserialize;".to_owned());
+        lines.push("use _support::preserves;".to_owned());
+        lines.push("use preserves::value::Domain;".to_owned());
+        lines.push("use preserves::value::NestedValue;".to_owned());
         lines.push("".to_owned());
 
         for mode in &modes {
