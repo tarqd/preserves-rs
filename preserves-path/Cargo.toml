@@ -1,6 +1,6 @@
 [package]
 name = "preserves-path"
-version = "0.5.0"
+version = "1.0.0"
 authors = ["Tony Garnock-Jones <tonyg@leastfixedpoint.com>"]
 edition = "2018"
 description = "Implementation of preserves-path, a query language for Preserves documents."
@@ -9,11 +9,11 @@ repository = "https://gitlab.com/preserves/preserves"
 license = "Apache-2.0"
 
 [build-dependencies]
-preserves-schema = { path = "../preserves-schema", version = "^0.8.0"}
+preserves-schema = { path = "../preserves-schema", version = "^1.0.0"}
 
 [dependencies]
-preserves = { path = "../preserves", version = "^0.20.0"}
-preserves-schema = { path = "../preserves-schema", version = "^0.8.0"}
+preserves = { path = "../preserves", version = "^1.0.0"}
+preserves-schema = { path = "../preserves-schema", version = "^1.0.0"}
 
 num = "0.4"
 regex = "1.5"
