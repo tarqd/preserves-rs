@@ -177,6 +177,16 @@ impl<'a, 'm> FunctionContext<'a, 'm> {
         })
     }
 
+    pub fn with_definite_mode<R, F: FnOnce(&mut Self) -> R>(&mut self, f: F) -> R {
+        let saved_mode = std::mem::replace(&mut self.capture_mode, CaptureMode::Definite);
+        let result = f(self);
+        match std::mem::replace(&mut self.capture_mode, saved_mode) {
+            CaptureMode::Definite => (),
+            CaptureMode::Indefinite(_) => panic!("corrupt capture_mode"),
+        }
+        result
+    }
+
     pub fn with_indefinite_mode<F: FnOnce(&mut Self) -> ()>(&mut self, f: F) -> Vec<Item> {
         let saved_mode = std::mem::replace(&mut self.capture_mode, CaptureMode::Indefinite(Vec::new()));
         f(self);
