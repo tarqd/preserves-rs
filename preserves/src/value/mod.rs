@@ -10,6 +10,7 @@ pub mod signed_integer;
 pub mod suspendable;
 pub mod text;
 pub mod writer;
+pub mod merge;
 
 pub use de::Deserializer;
 pub use de::from_value;
@@ -19,6 +20,7 @@ pub use domain::DomainParse;
 pub use domain::IOValueDomainCodec;
 pub use domain::NoEmbeddedDomainCodec;
 pub use domain::ViaCodec;
+pub use merge::merge;
 pub use packed::PackedReader;
 pub use packed::PackedWriter;
 pub use reader::BinarySource;
