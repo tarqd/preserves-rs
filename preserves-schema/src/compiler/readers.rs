@@ -111,8 +111,15 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
                 Definition::And { pattern_0, pattern_1, pattern_n } => {
                     let mut ps = vec![&**pattern_0, &**pattern_1];
+                    let mut need_restore = false;
                     ps.extend(pattern_n);
+                    ctxt.define_atom(&mut body, "_mark", item("r.mark()?"));
                     for e in &ps {
+                        if need_restore {
+                            body.push(item("r.restore(&_mark)?;"));
+                        } else {
+                            need_restore = true;
+                        }
                         named_pattern_reader(&mut ctxt, e, None, &mut body);
                     }
                     construct(&ctxt, item(names::render_constructor(n)), true, &record_type(&ps), None, &mut body);
