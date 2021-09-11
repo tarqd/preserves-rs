@@ -737,6 +737,13 @@ impl<N: NestedValue<D>, D: Embeddable> Value<N, D> {
         }
     }
 
+    pub fn into_record(self) -> Option<Record<N>> {
+        match self {
+            Value::Record(r) => Some(r),
+            _ => None,
+        }
+    }
+
     pub fn as_record_mut(&mut self, arity: Option<usize>) -> Option<&mut Record<N>> {
         if let Value::Record(r) = self {
             match arity {
@@ -809,6 +816,13 @@ impl<N: NestedValue<D>, D: Embeddable> Value<N, D> {
         }
     }
 
+    pub fn into_sequence(self) -> Option<Vec<N>> {
+        match self {
+            Value::Sequence(s) => Some(s),
+            _ => None,
+        }
+    }
+
     pub fn as_sequence_mut(&mut self) -> Option<&mut Vec<N>> {
         if let Value::Sequence(s) = self {
             Some(s)
@@ -833,6 +847,13 @@ impl<N: NestedValue<D>, D: Embeddable> Value<N, D> {
         }
     }
 
+    pub fn into_set(self) -> Option<Set<N>> {
+        match self {
+            Value::Set(s) => Some(s),
+            _ => None,
+        }
+    }
+
     pub fn as_set_mut(&mut self) -> Option<&mut Set<N>> {
         if let Value::Set(s) = self {
             Some(s)
@@ -854,6 +875,13 @@ impl<N: NestedValue<D>, D: Embeddable> Value<N, D> {
             Some(s)
         } else {
             None
+        }
+    }
+
+    pub fn into_dictionary(self) -> Option<Map<N, N>> {
+        match self {
+            Value::Dictionary(s) => Some(s),
+            _ => None,
         }
     }
 
@@ -996,6 +1024,10 @@ impl<N: NestedValue<D>, D: Embeddable> Annotations<N, D> {
 
     pub fn slice(&self) -> &[N] {
         self.maybe_slice().unwrap_or(&[])
+    }
+
+    pub fn to_vec(self) -> Vec<N> {
+        self.0.unwrap_or_default()
     }
 
     pub fn modify<F>(&mut self, f: F) -> &mut Self
