@@ -199,8 +199,12 @@ impl<'a, 'm> FunctionContext<'a, 'm> {
         return item(seq!["Err", parens![self.conformance_err_code()]]);
     }
 
+    pub fn fully_qualified_error_context(&self) -> String {
+        self.m.module_path.0.join(".") + "." + &self.error_context
+    }
+
     pub fn conformance_err_code(&self) -> Item {
         return item(seq!["_support::ParseError::conformance_error", parens![
-            escape_string(&(self.m.module_path.0.join(".") + "." + &self.error_context))]]);
+            escape_string(&self.fully_qualified_error_context())]]);
     }
 }
