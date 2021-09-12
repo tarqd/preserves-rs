@@ -21,6 +21,8 @@ pub enum TSimple {
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
 pub enum TField {
     Unit,
+    Any,
+    Embedded,
     Array(Box<TField>),
     Set(Box<TField>),
     Map(Box<TField>, Box<TField>),
@@ -142,7 +144,7 @@ pub fn promote(p: &NamedSimplePattern) -> NamedPattern {
 
 pub fn field_type(p: &SimplePattern) -> TField {
     match p {
-        SimplePattern::Any => TField::Base("_Any".to_owned()),
+        SimplePattern::Any => TField::Any,
         SimplePattern::Atom { atom_kind: k } =>
             match **k {
                 AtomKind::Boolean => TField::Base("bool".to_owned()),
@@ -153,7 +155,7 @@ pub fn field_type(p: &SimplePattern) -> TField {
                 AtomKind::ByteString => TField::Base("std::vec::Vec<u8>".to_owned()),
                 AtomKind::Symbol => TField::Base("std::string::String".to_owned()),
             },
-        SimplePattern::Embedded { .. } => TField::Base("_Ptr".to_owned()),
+        SimplePattern::Embedded { .. } => TField::Embedded,
         SimplePattern::Lit { .. } => TField::Unit,
         SimplePattern::Seqof { pattern: t } => TField::Array(Box::new(field_type(t))),
         SimplePattern::Setof { pattern: t } => TField::Set(Box::new(field_type(t))),
@@ -170,6 +172,8 @@ pub fn render_field_type(
 ) -> impl Emittable {
     match t {
         TField::Unit => seq!["()"],
+        TField::Any => seq!["_Any"],
+        TField::Embedded => seq!["_Ptr"],
         TField::Array(t) => seq!["std::vec::Vec<", render_field_type(ctxt, false, t), ">"],
         TField::Set(t) => seq!["preserves::value::Set<", render_field_type(ctxt, false, t), ">"],
         TField::Map(k, v) => seq!["preserves::value::Map",

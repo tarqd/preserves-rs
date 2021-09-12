@@ -104,7 +104,7 @@ fn store_wrap(is_struct: bool, ty: &TField, expr: &str) -> String {
             } else {
                 format!("std::boxed::Box::new({})", expr)
             },
-        TField::Base(_) => format!("{}.clone()", expr),
+        TField::Base(_) | TField::Any | TField::Embedded => format!("{}.clone()", expr),
     }
 }
 
