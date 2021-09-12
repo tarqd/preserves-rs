@@ -29,6 +29,7 @@ pub struct ModuleContext<'m> {
     pub typedefs: Vec<Item>,
     pub functiondefs: Vec<Item>,
     pub mode: Option<ModuleContextMode>,
+    pub schema: &'m Schema,
 }
 
 pub struct FunctionContext<'a, 'm> {
@@ -55,14 +56,19 @@ lazy_static! {
 }
 
 impl<'m> ModuleContext<'m> {
-    pub fn new(config: &'m CompilerConfig, module_path: &ModulePath) -> Self {
+    pub fn new(
+        config: &'m CompilerConfig,
+        module_path: &ModulePath,
+        schema: &'m Schema,
+    ) -> Self {
         ModuleContext {
             module_path: module_path.to_owned(),
-            config: config,
+            config,
             literals: Map::new(),
             typedefs: Vec::new(),
             functiondefs: Vec::new(),
             mode: None,
+            schema,
         }
     }
 
