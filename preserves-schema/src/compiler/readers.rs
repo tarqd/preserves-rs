@@ -97,7 +97,7 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 item(seq![
                                     "fn ", fname.clone(), anglebrackets![
                                         "'de",
-                                        "R: _support::Reader<'de, _Ptr, _Any>"],
+                                        "R: _support::Reader<'de, _Any>"],
                                     "(r: &mut R) -> ",
                                     "std::result::Result<", names::render_constructor(n), ", _support::ParseError> ",
                                     block(body)])
@@ -132,8 +132,8 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
             }
 
             item(seq![
-                "impl", anglebrackets!["'de", "R: _support::Reader<'de, _Ptr, _Any>"], " ",
-                "_support::Deserialize", anglebrackets!["'de", "_Ptr", "_Any", "R"], " ",
+                "impl", anglebrackets!["'de", "R: _support::Reader<'de, _Any>"], " ",
+                "_support::Deserialize", anglebrackets!["'de", "_Any", "R"], " ",
                 "for ", names::render_constructor(n), " ", block![
                     seq!["fn deserialize(r: &mut R) -> ",
                          "std::result::Result<Self, _support::ParseError> ",

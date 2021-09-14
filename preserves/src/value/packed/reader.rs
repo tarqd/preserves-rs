@@ -13,7 +13,6 @@ use super::constants::Tag;
 use super::super::{
     CompoundClass,
     DomainDecode,
-    Embeddable,
     Map,
     NestedValue,
     Record,
@@ -31,15 +30,15 @@ use super::super::{
     signed_integer::SignedInteger,
 };
 
-pub struct PackedReader<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: BinarySource<'de>> {
+pub struct PackedReader<'de, 'src, N: NestedValue, Dec: DomainDecode<N::D>, S: BinarySource<'de>> {
     pub source: &'src mut S,
     pub decode_embedded: Dec,
-    phantom: PhantomData<&'de (D, N)>,
+    phantom: PhantomData<&'de N>,
 }
 
-impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: BinarySource<'de>>
+impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::D>, S: BinarySource<'de>>
     BinarySource<'de>
-    for PackedReader<'de, 'src, D, N, Dec, S>
+    for PackedReader<'de, 'src, N, Dec, S>
 {
     type Mark = S::Mark;
     fn mark(&mut self) -> io::Result<Self::Mark> {
@@ -66,7 +65,7 @@ fn out_of_range<I: Into<BigInt>>(i: I) -> error::Error {
     error::Error::NumberOutOfRange(i.into())
 }
 
-impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: BinarySource<'de>> PackedReader<'de, 'src, D, N, Dec, S> {
+impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::D>, S: BinarySource<'de>> PackedReader<'de, 'src, N, Dec, S> {
     pub fn new(source: &'src mut S, decode_embedded: Dec) -> Self {
         PackedReader { source, decode_embedded, phantom: PhantomData }
     }
@@ -258,9 +257,9 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
     }
 }
 
-impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: BinarySource<'de>>
-    Reader<'de, D, N>
-    for PackedReader<'de, 'src, D, N, Dec, S>
+impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::D>, S: BinarySource<'de>>
+    Reader<'de, N>
+    for PackedReader<'de, 'src, N, Dec, S>
 {
     fn next(&mut self, read_annotations: bool) -> io::Result<Option<N>> {
         match self.peek() {
@@ -415,7 +414,7 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
         self.source.restore(mark)
     }
 
-    fn next_token(&mut self, read_embedded_annotations: bool) -> io::Result<Token<D, N>> {
+    fn next_token(&mut self, read_embedded_annotations: bool) -> io::Result<Token<N>> {
         loop {
             return Ok(match Tag::try_from(self.peek()?)? {
                 Tag::Embedded => {
@@ -452,7 +451,7 @@ impl<'de, 'src, D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>, S: Binar
         }
     }
 
-    fn next_annotations_and_token(&mut self) -> io::Result<(Vec<N>, Token<D, N>)> {
+    fn next_annotations_and_token(&mut self) -> io::Result<(Vec<N>, Token<N>)> {
         match Tag::try_from(self.peek()?)? {
             Tag::Annotation => {
                 self.skip()?;

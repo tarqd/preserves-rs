@@ -5,7 +5,6 @@ use std::io;
 use std::ops::DerefMut;
 use super::constants::Tag;
 use super::super::DomainEncode;
-use super::super::Embeddable;
 use super::super::IOValue;
 use super::super::IOValueDomainCodec;
 use super::super::NestedValue;
@@ -17,7 +16,7 @@ use super::super::writer::{Writer, CompoundWriter, varint};
 pub struct PackedWriter<W: io::Write>(Suspendable<W>);
 
 impl PackedWriter<&mut Vec<u8>> {
-    pub fn encode<D: Embeddable, N: NestedValue<D>, Enc: DomainEncode<D>>(
+    pub fn encode<N: NestedValue, Enc: DomainEncode<N::D>>(
         enc: &mut Enc,
         v: &N,
     ) -> io::Result<Vec<u8>> {

@@ -1,10 +1,9 @@
-use super::Embeddable;
 use super::Map;
 use super::NestedValue;
 use super::Record;
 use super::Value;
 
-pub fn merge_seqs<N: NestedValue<D>, D: Embeddable>(mut a: Vec<N>, mut b: Vec<N>) -> Option<Vec<N>> {
+pub fn merge_seqs<N: NestedValue>(mut a: Vec<N>, mut b: Vec<N>) -> Option<Vec<N>> {
     if a.len() > b.len() {
         std::mem::swap(&mut a, &mut b);
     }
@@ -17,7 +16,7 @@ pub fn merge_seqs<N: NestedValue<D>, D: Embeddable>(mut a: Vec<N>, mut b: Vec<N>
     Some(r)
 }
 
-pub fn merge2<N: NestedValue<D>, D: Embeddable>(v: N, w: N) -> Option<N> {
+pub fn merge2<N: NestedValue>(v: N, w: N) -> Option<N> {
     let (mut v_anns, v_val) = v.pieces();
     let (w_anns, w_val) = w.pieces();
     v_anns.modify(|anns| anns.extend(w_anns.to_vec().into_iter()));
@@ -49,7 +48,7 @@ pub fn merge2<N: NestedValue<D>, D: Embeddable>(v: N, w: N) -> Option<N> {
     }
 }
 
-pub fn merge<N: NestedValue<D>, D: Embeddable, I: IntoIterator<Item = N>>(vs: I) -> Option<N> {
+pub fn merge<N: NestedValue, I: IntoIterator<Item = N>>(vs: I) -> Option<N> {
     let mut vs = vs.into_iter();
     let mut v = vs.next().expect("at least one value in merge()");
     for w in vs {

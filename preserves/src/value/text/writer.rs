@@ -1,5 +1,4 @@
 use crate::value::DomainEncode;
-use crate::value::Embeddable;
 use crate::value::IOValue;
 use crate::value::IOValueDomainCodec;
 use crate::value::NestedValue;
@@ -35,7 +34,7 @@ impl std::default::Default for CommaStyle {
 }
 
 impl TextWriter<&mut Vec<u8>> {
-    pub fn encode<D: Embeddable, N: NestedValue<D>, Enc: DomainEncode<D>>(
+    pub fn encode<N: NestedValue, Enc: DomainEncode<N::D>>(
         enc: &mut Enc,
         v: &N,
     ) -> io::Result<String> {

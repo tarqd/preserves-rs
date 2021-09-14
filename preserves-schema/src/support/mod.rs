@@ -6,7 +6,6 @@ pub use preserves::value::boundary as B;
 
 use preserves::value::ArcValue;
 use preserves::value::Domain;
-use preserves::value::Embeddable;
 use preserves::value::IOValue;
 use preserves::value::NestedValue;
 use preserves::value::NoEmbeddedDomainCodec;
@@ -19,14 +18,14 @@ use std::sync::Arc;
 
 use thiserror::Error;
 
-pub trait Deserialize<'de, D: Embeddable, N: NestedValue<D>, R: Reader<'de, D, N>>
+pub trait Deserialize<'de, N: NestedValue, R: Reader<'de, N>>
 where
     Self: Sized
 {
     fn deserialize(r: &mut R) -> Result<Self, ParseError>;
 }
 
-pub fn decode_lit<D: Embeddable, N: NestedValue<D>>(bs: &[u8]) -> io::Result<N> {
+pub fn decode_lit<N: NestedValue>(bs: &[u8]) -> io::Result<N> {
     preserves::value::packed::from_bytes(bs, NoEmbeddedDomainCodec)
 }
 
@@ -45,7 +44,7 @@ pub fn encode_embedded<D: Domain>(
 where
     for<'a> IOValue: From<&'a D>
 {
-    v.copy_via::<_, _, _, std::convert::Infallible>(
+    v.copy_via::<_, _, std::convert::Infallible>(
         &mut |d| Ok(Value::Embedded(IOValue::from(d)))).unwrap()
 }
 

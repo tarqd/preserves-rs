@@ -8,7 +8,6 @@ use super::CompoundClass;
 use super::DomainDecode;
 use super::DomainParse;
 use super::Double;
-use super::Embeddable;
 use super::Float;
 use super::IOValue;
 use super::IOValueDomainCodec;
@@ -19,14 +18,14 @@ use super::signed_integer::SignedInteger;
 
 pub type ReaderResult<T> = std::result::Result<T, error::Error>;
 
-pub enum Token<D: Embeddable, N: NestedValue<D>> {
-    Embedded(D),
+pub enum Token<N: NestedValue> {
+    Embedded(N::D),
     Atom(N),
     Compound(CompoundClass),
     End,
 }
 
-pub trait Reader<'de, D: Embeddable, N: NestedValue<D>> {
+pub trait Reader<'de, N: NestedValue> {
     fn next(&mut self, read_annotations: bool) -> io::Result<Option<N>>;
     fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<B::Type>;
     fn open_sequence_or_set(&mut self) -> ReaderResult<B::Item>;
@@ -45,8 +44,8 @@ pub trait Reader<'de, D: Embeddable, N: NestedValue<D>> {
     fn mark(&mut self) -> io::Result<Self::Mark>;
     fn restore(&mut self, mark: &Self::Mark) -> io::Result<()>;
 
-    fn next_token(&mut self, read_embedded_annotations: bool) -> io::Result<Token<D, N>>;
-    fn next_annotations_and_token(&mut self) -> io::Result<(Vec<N>, Token<D, N>)>;
+    fn next_token(&mut self, read_embedded_annotations: bool) -> io::Result<Token<N>>;
+    fn next_annotations_and_token(&mut self) -> io::Result<(Vec<N>, Token<N>)>;
 
     //---------------------------------------------------------------------------
 
@@ -131,7 +130,7 @@ pub trait Reader<'de, D: Embeddable, N: NestedValue<D>> {
         }
     }
 
-    fn configured(self, read_annotations: bool) -> ConfiguredReader<'de, D, N, Self>
+    fn configured(self, read_annotations: bool) -> ConfiguredReader<'de, N, Self>
     where
         Self: std::marker::Sized
     {
@@ -159,10 +158,7 @@ pub trait Reader<'de, D: Embeddable, N: NestedValue<D>> {
     }
 }
 
-impl<'r, 'de, D: Embeddable, N: NestedValue<D>, R: Reader<'de, D, N>>
-    Reader<'de, D, N>
-    for &'r mut R
-{
+impl<'r, 'de, N: NestedValue, R: Reader<'de, N>> Reader<'de, N> for &'r mut R {
     fn next(&mut self, read_annotations: bool) -> io::Result<Option<N>> {
         (*self).next(read_annotations)
     }
@@ -213,11 +209,11 @@ impl<'r, 'de, D: Embeddable, N: NestedValue<D>, R: Reader<'de, D, N>>
         (*self).restore(mark)
     }
 
-    fn next_token(&mut self, read_embedded_annotations: bool) -> io::Result<Token<D, N>> {
+    fn next_token(&mut self, read_embedded_annotations: bool) -> io::Result<Token<N>> {
         (*self).next_token(read_embedded_annotations)
     }
 
-    fn next_annotations_and_token(&mut self) -> io::Result<(Vec<N>, Token<D, N>)> {
+    fn next_annotations_and_token(&mut self) -> io::Result<(Vec<N>, Token<N>)> {
         (*self).next_annotations_and_token()
     }
 }
@@ -233,30 +229,30 @@ pub trait BinarySource<'de>: Sized {
     fn readbytes(&mut self, count: usize) -> io::Result<Cow<'de, [u8]>>;
     fn readbytes_into(&mut self, bs: &mut [u8]) -> io::Result<()>;
 
-    fn packed<D: Embeddable, N: NestedValue<D>, Dec: DomainDecode<D>>(
+    fn packed<N: NestedValue, Dec: DomainDecode<N::D>>(
         &mut self,
         decode_embedded: Dec,
-    ) -> super::PackedReader<'de, '_, D, N, Dec, Self> {
+    ) -> super::PackedReader<'de, '_, N, Dec, Self> {
         super::PackedReader::new(self, decode_embedded)
     }
 
     fn packed_iovalues(&mut self) ->
-        super::PackedReader<'de, '_, IOValue, IOValue, IOValueDomainCodec, Self>
+        super::PackedReader<'de, '_, IOValue, IOValueDomainCodec, Self>
     {
         self.packed(IOValueDomainCodec)
     }
 
-    fn text<D: Embeddable, N: NestedValue<D>, Dec: DomainParse<D>>(
+    fn text<N: NestedValue, Dec: DomainParse<N::D>>(
         &mut self,
         decode_embedded: Dec,
-    ) -> super::TextReader<'de, '_, D, Dec, Self> {
+    ) -> super::TextReader<'de, '_, N::D, Dec, Self> {
         super::TextReader::new(self, decode_embedded)
     }
 
     fn text_iovalues(&mut self) ->
         super::TextReader<'de, '_, IOValue, ViaCodec<IOValueDomainCodec>, Self>
     {
-        self.text::<_, IOValue, _>(ViaCodec::new(IOValueDomainCodec))
+        self.text::<IOValue, _>(ViaCodec::new(IOValueDomainCodec))
     }
 }
 
@@ -379,13 +375,13 @@ impl<'de> BinarySource<'de> for BytesBinarySource<'de> {
     }
 }
 
-pub struct ConfiguredReader<'de, D: Embeddable, N: NestedValue<D>, R: Reader<'de, D, N>> {
+pub struct ConfiguredReader<'de, N: NestedValue, R: Reader<'de, N>> {
     pub reader: R,
     pub read_annotations: bool,
-    phantom: PhantomData<&'de (D, N)>,
+    phantom: PhantomData<&'de N>,
 }
 
-impl<'de, D: Embeddable, N: NestedValue<D>, R: Reader<'de, D, N>> ConfiguredReader<'de, D, N, R> {
+impl<'de, N: NestedValue, R: Reader<'de, N>> ConfiguredReader<'de, N, R> {
     pub fn new(reader: R) -> Self {
         reader.configured(true)
     }
@@ -399,10 +395,7 @@ impl<'de, D: Embeddable, N: NestedValue<D>, R: Reader<'de, D, N>> ConfiguredRead
     }
 }
 
-impl<'de, D: Embeddable, N: NestedValue<D>, R: Reader<'de, D, N>>
-    std::iter::Iterator
-    for ConfiguredReader<'de, D, N, R>
-{
+impl<'de, N: NestedValue, R: Reader<'de, N>> std::iter::Iterator for ConfiguredReader<'de, N, R> {
     type Item = io::Result<N>;
     fn next(&mut self) -> Option<Self::Item> {
         match self.reader.next(self.read_annotations) {

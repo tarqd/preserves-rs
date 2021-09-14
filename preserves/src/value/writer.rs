@@ -3,7 +3,7 @@ use std::io;
 use super::DomainEncode;
 use super::boundary as B;
 use super::signed_integer::SignedIntegerRepr;
-use super::repr::{Embeddable, Value, NestedValue, Float, Double};
+use super::repr::{Value, NestedValue, Float, Double};
 
 pub trait CompoundWriter: Writer {
     fn boundary(&mut self, b: &B::Type) -> io::Result<()>;
@@ -58,7 +58,7 @@ pub trait Writer: Sized {
 
     //---------------------------------------------------------------------------
 
-    fn write<D: Embeddable, N: NestedValue<D>, Enc: DomainEncode<D>>(
+    fn write<N: NestedValue, Enc: DomainEncode<N::D>>(
         &mut self,
         enc: &mut Enc,
         v: &N,
@@ -86,10 +86,10 @@ pub trait Writer: Sized {
         Ok(())
     }
 
-    fn write_value<D: Embeddable, N: NestedValue<D>, Enc: DomainEncode<D>>(
+    fn write_value<N: NestedValue, Enc: DomainEncode<N::D>>(
         &mut self,
         enc: &mut Enc,
-        v: &Value<N, D>,
+        v: &Value<N>,
     ) -> io::Result<()> {
         match v {
             Value::Boolean(b) => self.write_bool(*b),
