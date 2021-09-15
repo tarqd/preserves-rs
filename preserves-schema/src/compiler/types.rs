@@ -214,7 +214,7 @@ impl TField {
                     false
                 } else {
                     seen.insert(r.clone());
-                    ctxt.type_for_name(&r)._has_embedded(ctxt, seen)
+                    ctxt.type_for_name(&r).map(|ty| ty._has_embedded(ctxt, seen)).unwrap_or(false)
                 }
             }
             TField::Base(_) => false,
