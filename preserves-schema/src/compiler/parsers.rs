@@ -43,8 +43,8 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 let dest = pattern_parser(&mut ctxt, pat, "value", None, &mut body);
                                 let dest = dest.as_ref().map(String::as_str);
                                 construct(&ctxt, ctorname, false, &pattern_type(pat), dest, &mut body);
-                                item(seq!["fn ", fname.clone(), ctxt.m.literals_generic_decls(),
-                                          "(_ctxt: &", ctxt.m.literals_type(), ", value: &", ctxt.m.any_type(), ") -> ",
+                                item(seq!["fn ", fname.clone(), ctxt.m.generic_decls(),
+                                          "(_ctxt: &", ctxt.m.language_type(), ", value: &", ctxt.m.any_type(), ") -> ",
                                           "std::result::Result<",
                                           names::render_constructor(n), ty.generic_arg(ctxt.m),
                                           ", _support::ParseError> ",
@@ -69,15 +69,15 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
             }
 
-            item(seq!["impl", ctxt.m.literals_generic_decls(),
-                      " _support::Parse", anglebrackets![ctxt.m.literals_type(),
+            item(seq!["impl", ctxt.m.generic_decls(),
+                      " _support::Parse", anglebrackets![ctxt.m.language_type(),
                                                          ctxt.m.any_type()], " for ",
                       names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
                       block![
-                          seq!["fn parse<'a, _LL: Into<&'a ", ctxt.m.literals_type(), ">>",
+                          seq!["fn parse<'a, _LL: Into<&'a ", ctxt.m.language_type(), ">>",
                                "(_ctxt: _LL, value: &", ctxt.m.any_type(), ") ",
                                " -> std::result::Result<Self, _support::ParseError>",
-                               " where ", ctxt.m.literals_type(), ": 'a ",
+                               " where ", ctxt.m.language_type(), ": 'a ",
                                codeblock(body)]]])
         });
 }

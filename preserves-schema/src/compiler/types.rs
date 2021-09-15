@@ -267,7 +267,7 @@ impl TSimple {
 impl TDefinition {
     pub fn generic_decl(&self, ctxt: &ModuleContext) -> Item {
         if self.has_embedded(ctxt.bundle) {
-            ctxt.literals_generic_decls()
+            ctxt.generic_decls()
         } else {
             item("")
         }
@@ -275,7 +275,7 @@ impl TDefinition {
 
     pub fn generic_decl_with_defaults(&self, ctxt: &ModuleContext) -> Item {
         if self.has_embedded(ctxt.bundle) {
-            ctxt.literals_generic_decls_with_defaults()
+            ctxt.generic_decls_with_defaults()
         } else {
             item("")
         }
@@ -283,7 +283,7 @@ impl TDefinition {
 
     pub fn generic_arg(&self, ctxt: &ModuleContext) -> Item {
         if self.has_embedded(ctxt.bundle) {
-            ctxt.literals_generic_arg()
+            ctxt.generic_arg()
         } else {
             item("")
         }

@@ -15,29 +15,26 @@ use std::convert::From;
 use std::convert::Into;
 use std::convert::TryFrom;
 use std::io;
-// use std::marker::PhantomData;
 use std::sync::Arc;
 
 use thiserror::Error;
 
 pub trait Parse<L, Value: NestedValue>: Sized {
-    // fn parse(literals: &L, value: &Value) -> Result<Self, ParseError>;
-    fn parse<'a, LL: Into<&'a L>>(literals: LL, value: &Value) -> Result<Self, ParseError> where L: 'a;
+    fn parse<'a, LL: Into<&'a L>>(language: LL, value: &Value) -> Result<Self, ParseError> where L: 'a;
 }
 
 impl<L, Value: NestedValue> Parse<L, Value> for Value {
-    fn parse<'a, LL: Into<&'a L>>(_literals: LL, value: &Value) -> Result<Self, ParseError> where L: 'a {
+    fn parse<'a, LL: Into<&'a L>>(_language: LL, value: &Value) -> Result<Self, ParseError> where L: 'a {
         Ok(value.clone())
     }
 }
 
 pub trait Unparse<L, Value: NestedValue> {
-    // fn unparse(&self, literals: &L) -> Value;
-    fn unparse<'a, LL: Into<&'a L>>(&self, literals: LL) -> Value where L: 'a;
+    fn unparse<'a, LL: Into<&'a L>>(&self, language: LL) -> Value where L: 'a;
 }
 
 impl<L, Value: NestedValue> Unparse<L, Value> for Value {
-    fn unparse<'a, LL: Into<&'a L>>(&self, _literals: LL) -> Value where L: 'a {
+    fn unparse<'a, LL: Into<&'a L>>(&self, _language: LL) -> Value where L: 'a {
         self.clone()
     }
 }

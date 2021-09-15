@@ -184,11 +184,11 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
         // ^ TODO: should the "false" be configurable?
     }
 
-    pub fn literals_generic_decls(&self) -> Item {
+    pub fn generic_decls(&self) -> Item {
         item(anglebrackets!["_Value: preserves::value::NestedValue"])
     }
 
-    pub fn literals_generic_decls_with_defaults(&self) -> Item {
+    pub fn generic_decls_with_defaults(&self) -> Item {
         item(anglebrackets![
             seq!["_Value: preserves::value::NestedValue = ",
                  if self.schema.embedded_type == EmbeddedTypeName::False {
@@ -198,16 +198,16 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
                  }]])
     }
 
-    pub fn literals_generic_arg(&self) -> Item {
+    pub fn generic_arg(&self) -> Item {
         item("<_Value>")
     }
 
-    pub fn literals_type(&self) -> Item {
-        item(seq![self.literals_base_type(), self.literals_generic_arg()])
+    pub fn language_type(&self) -> Item {
+        item(seq![self.language_base_type(), self.generic_arg()])
     }
 
-    pub fn literals_base_type(&self) -> Item {
-        item(format!("{}::Literals", self.bundle.config.fully_qualified_module_prefix))
+    pub fn language_base_type(&self) -> Item {
+        item(format!("{}::Language", self.bundle.config.fully_qualified_module_prefix))
     }
 
     pub fn extract(&mut self) -> Vec<Item> {

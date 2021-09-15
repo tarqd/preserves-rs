@@ -7,7 +7,7 @@ pub mod unparsers;
 
 use crate::*;
 use crate::compiler::context::*;
-use crate::gen::Literals;
+use crate::gen::Language;
 use crate::gen::schema;
 use crate::gen::schema::*;
 use crate::syntax::block::{Formatter, Item};
@@ -75,9 +75,9 @@ impl CompilerConfig {
             let mut src = IOBinarySource::new(&mut f);
             let mut reader = src.packed_iovalues();
             let blob = reader.demand_next(false)?;
-            let literals = Literals::default();
+            let language = Language::default();
 
-            if let Ok(s) = literals.parse(&blob) {
+            if let Ok(s) = language.parse(&blob) {
                 let prefix = i.file_stem().ok_or_else(
                     || io::Error::new(io::ErrorKind::InvalidData,
                                       format!("Bad schema file stem: {:?}", i)))?
@@ -88,7 +88,7 @@ impl CompilerConfig {
                 continue;
             }
 
-            if let Ok(Bundle { modules }) = literals.parse(&blob) {
+            if let Ok(Bundle { modules }) = language.parse(&blob) {
                 for (ModulePath(k), v) in modules.0 {
                     self.bundle.insert(k, v);
                 }
@@ -257,16 +257,16 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
 
         lines.push("#[allow(non_snake_case)]".to_owned());
         lines.push(Formatter::to_string(item(seq![
-            "pub struct Literals", anglebrackets!["N: preserves::value::NestedValue"], " ",
+            "pub struct Language", anglebrackets!["N: preserves::value::NestedValue"], " ",
             vertical(false, braces(b.literals.iter().map(
                 |(value, name)| item(format!("pub {}: N /* {:?} */", name, value))).collect()))
         ])));
         lines.push("".to_owned());
         lines.push(Formatter::to_string(item(seq![
             "impl", anglebrackets!["N: preserves::value::NestedValue"],
-            " Default for Literals<N> ", block![
+            " Default for Language<N> ", block![
                 seq!["fn default() -> Self ", block![
-                    seq!["Literals ", vertical(false, braces(b.literals.iter().map(|(value, name)| {
+                    seq!["Language ", vertical(false, braces(b.literals.iter().map(|(value, name)| {
                         let bs = preserves::value::PackedWriter::encode_iovalue(&value).unwrap();
                         item(format!("{}: /* {:?} */ _support::decode_lit(&vec!{:?}).unwrap()",
                                      name,

@@ -44,9 +44,9 @@ mod tests {
         let mut src = IOBinarySource::new(&mut f);
         let mut reader = src.packed_iovalues();
         let schema = reader.demand_next(false)?;
-        let literals = crate::gen::Literals::default();
-        let parsed = Schema::parse(&literals, &schema).expect("successful parse");
-        assert_eq!(schema, parsed.unparse(&literals));
+        let language = crate::gen::Language::default();
+        let parsed = Schema::parse(&language, &schema).expect("successful parse");
+        assert_eq!(schema, parsed.unparse(&language));
         Ok(())
     }
 }

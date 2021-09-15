@@ -4,7 +4,7 @@ use crate::support as _support;
 use _support::preserves;
 
 #[allow(non_snake_case)]
-pub struct Literals<N: preserves::value::NestedValue> {
+pub struct Language<N: preserves::value::NestedValue> {
     pub LIT_15_FALSE: N /* #f */,
     pub LIT_28_1: N /* 1 */,
     pub LIT_0_BOOLEAN: N /* Boolean */,
@@ -36,9 +36,9 @@ pub struct Literals<N: preserves::value::NestedValue> {
     pub LIT_20_VERSION: N /* version */
 }
 
-impl<N: preserves::value::NestedValue> Default for Literals<N> {
+impl<N: preserves::value::NestedValue> Default for Language<N> {
     fn default() -> Self {
-        Literals {
+        Language {
             LIT_15_FALSE: /* #f */ _support::decode_lit(&vec![128]).unwrap(),
             LIT_28_1: /* 1 */ _support::decode_lit(&vec![145]).unwrap(),
             LIT_0_BOOLEAN: /* Boolean */ _support::decode_lit(&vec![179, 7, 66, 111, 111, 108, 101, 97, 110]).unwrap(),
