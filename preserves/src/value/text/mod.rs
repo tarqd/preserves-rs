@@ -10,7 +10,7 @@ use std::io;
 
 use super::{DomainParse, IOValue, IOValueDomainCodec, NestedValue, Reader, ViaCodec};
 
-pub fn from_str<N: NestedValue, Dec: DomainParse<N::D>>(
+pub fn from_str<N: NestedValue, Dec: DomainParse<N::Embedded>>(
     s: &str,
     decode_embedded: Dec,
 ) -> io::Result<N> {
@@ -21,7 +21,7 @@ pub fn iovalue_from_str(s: &str) -> io::Result<IOValue> {
     from_str(s, ViaCodec::new(IOValueDomainCodec))
 }
 
-pub fn annotated_from_str<N: NestedValue, Dec: DomainParse<N::D>>(
+pub fn annotated_from_str<N: NestedValue, Dec: DomainParse<N::Embedded>>(
     s: &str,
     decode_embedded: Dec,
 ) -> io::Result<N> {

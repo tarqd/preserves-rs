@@ -16,7 +16,7 @@ use super::super::writer::{Writer, CompoundWriter, varint};
 pub struct PackedWriter<W: io::Write>(Suspendable<W>);
 
 impl PackedWriter<&mut Vec<u8>> {
-    pub fn encode<N: NestedValue, Enc: DomainEncode<N::D>>(
+    pub fn encode<N: NestedValue, Enc: DomainEncode<N::Embedded>>(
         enc: &mut Enc,
         v: &N,
     ) -> io::Result<Vec<u8>> {

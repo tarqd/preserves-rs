@@ -9,7 +9,7 @@ use std::io;
 
 use super::{BinarySource, DomainDecode, IOValue, IOValueDomainCodec, NestedValue, Reader};
 
-pub fn from_bytes<N: NestedValue, Dec: DomainDecode<N::D>>(
+pub fn from_bytes<N: NestedValue, Dec: DomainDecode<N::Embedded>>(
     bs: &[u8],
     decode_embedded: Dec,
 ) -> io::Result<N> {
@@ -20,7 +20,7 @@ pub fn iovalue_from_bytes(bs: &[u8]) -> io::Result<IOValue> {
     from_bytes(bs, IOValueDomainCodec)
 }
 
-pub fn annotated_from_bytes<N: NestedValue, Dec: DomainDecode<N::D>>(
+pub fn annotated_from_bytes<N: NestedValue, Dec: DomainDecode<N::Embedded>>(
     bs: &[u8],
     decode_embedded: Dec,
 ) -> io::Result<N> {

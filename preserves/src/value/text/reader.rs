@@ -89,14 +89,14 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
     }
 
     // TODO: This is a duplicate of fn expected in PackedReader.
-    fn expected<N: NestedValue<D = D>>(&mut self, k: ExpectedKind) -> Error {
+    fn expected<N: NestedValue<Embedded = D>>(&mut self, k: ExpectedKind) -> Error {
         match Reader::<N>::demand_next(self, true) {
             Ok(v) => Error::Expected(k, Received::ReceivedOtherValue(format!("{:?}", v))),
             Err(e) => e.into()
         }
     }
 
-    fn gather_annotations<N: NestedValue<D = D>>(&mut self) -> ReaderResult<Vec<N>> {
+    fn gather_annotations<N: NestedValue<Embedded = D>>(&mut self) -> ReaderResult<Vec<N>> {
         let mut vs = Vec::new();
         loop {
             self.skip_whitespace();
@@ -334,7 +334,7 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
         }
     }
 
-    fn upto<N: NestedValue<D = D>>(&mut self, delimiter: u8, read_annotations: bool) -> io::Result<Vec<N>> {
+    fn upto<N: NestedValue<Embedded = D>>(&mut self, delimiter: u8, read_annotations: bool) -> io::Result<Vec<N>> {
         let mut vs = Vec::new();
         loop {
             self.skip_whitespace();
@@ -346,7 +346,7 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
         }
     }
 
-    fn read_dictionary<N: NestedValue<D = D>>(&mut self, read_annotations: bool) -> io::Result<N> {
+    fn read_dictionary<N: NestedValue<Embedded = D>>(&mut self, read_annotations: bool) -> io::Result<N> {
         let mut d = Map::new();
         loop {
             self.skip_whitespace();
@@ -385,8 +385,8 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
     }
 }
 
-impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::D>, S: BinarySource<'de>>
-    Reader<'de, N> for TextReader<'de, 'src, N::D, Dec, S>
+impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'de>>
+    Reader<'de, N> for TextReader<'de, 'src, N::Embedded, Dec, S>
 {
     fn next(&mut self, read_annotations: bool) -> io::Result<Option<N>> {
         self.skip_whitespace();

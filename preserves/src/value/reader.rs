@@ -19,7 +19,7 @@ use super::signed_integer::SignedInteger;
 pub type ReaderResult<T> = std::result::Result<T, error::Error>;
 
 pub enum Token<N: NestedValue> {
-    Embedded(N::D),
+    Embedded(N::Embedded),
     Atom(N),
     Compound(CompoundClass),
     End,
@@ -229,7 +229,7 @@ pub trait BinarySource<'de>: Sized {
     fn readbytes(&mut self, count: usize) -> io::Result<Cow<'de, [u8]>>;
     fn readbytes_into(&mut self, bs: &mut [u8]) -> io::Result<()>;
 
-    fn packed<N: NestedValue, Dec: DomainDecode<N::D>>(
+    fn packed<N: NestedValue, Dec: DomainDecode<N::Embedded>>(
         &mut self,
         decode_embedded: Dec,
     ) -> super::PackedReader<'de, '_, N, Dec, Self> {
@@ -242,10 +242,10 @@ pub trait BinarySource<'de>: Sized {
         self.packed(IOValueDomainCodec)
     }
 
-    fn text<N: NestedValue, Dec: DomainParse<N::D>>(
+    fn text<N: NestedValue, Dec: DomainParse<N::Embedded>>(
         &mut self,
         decode_embedded: Dec,
-    ) -> super::TextReader<'de, '_, N::D, Dec, Self> {
+    ) -> super::TextReader<'de, '_, N::Embedded, Dec, Self> {
         super::TextReader::new(self, decode_embedded)
     }
 

@@ -26,13 +26,13 @@ impl<T> Embeddable for T where T: Domain + Clone {}
 impl<D: Domain> Domain for Arc<D> {}
 
 pub trait NestedValue: Sized + Debug + Clone + Eq + Hash + Ord {
-    type D: Embeddable;
+    type Embedded: Embeddable;
 
     fn new<V>(v: V) -> Self where Value<Self>: From<V> {
         Value::from(v).wrap()
     }
 
-    fn domain<E>(e: E) -> Self where Self::D: From<E> {
+    fn domain<E>(e: E) -> Self where Self::Embedded: From<E> {
         Value::Embedded(e.into()).wrap()
     }
 
@@ -64,14 +64,14 @@ pub trait NestedValue: Sized + Debug + Clone + Eq + Hash + Ord {
 
     fn copy_via<M: NestedValue, F, Err>(&self, f: &mut F) -> Result<M, Err>
     where
-        F: FnMut(&Self::D) -> Result<Value<M>, Err>
+        F: FnMut(&Self::Embedded) -> Result<Value<M>, Err>
     {
         Ok(M::wrap(self.annotations().copy_via(f)?, self.value().copy_via(f)?))
     }
 
     fn foreach_embedded<F, Err>(&self, f: &mut F) -> Result<(), Err>
     where
-        F: FnMut(&Self::D) -> Result<(), Err>
+        F: FnMut(&Self::Embedded) -> Result<(), Err>
     {
         match &self.annotations().0 {
             None => (),
@@ -95,7 +95,7 @@ pub enum Value<N: NestedValue> {
     Sequence(Vec<N>),
     Set(Set<N>),
     Dictionary(Map<N, N>),
-    Embedded(N::D),
+    Embedded(N::Embedded),
 }
 
 /// The kinds of `Value` from the specification.
@@ -905,7 +905,7 @@ impl<N: NestedValue> Value<N> {
         self.as_embedded().is_some()
     }
 
-    pub fn as_embedded(&self) -> Option<&N::D> {
+    pub fn as_embedded(&self) -> Option<&N::Embedded> {
         if let Value::Embedded(d) = self {
             Some(d)
         } else {
@@ -913,13 +913,13 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
-    pub fn to_embedded(&self) -> Result<&N::D, Error> {
+    pub fn to_embedded(&self) -> Result<&N::Embedded, Error> {
         self.as_embedded().ok_or_else(|| self.expected(ExpectedKind::Embedded))
     }
 
     pub fn copy_via<M: NestedValue, F, Err>(&self, f: &mut F) -> Result<Value<M>, Err>
     where
-        F: FnMut(&N::D) -> Result<Value<M>, Err>
+        F: FnMut(&N::Embedded) -> Result<Value<M>, Err>
     {
         Ok(match self {
             Value::Boolean(b) => Value::Boolean(*b),
@@ -945,7 +945,7 @@ impl<N: NestedValue> Value<N> {
 
     pub fn foreach_embedded<F, Err>(&self, f: &mut F) -> Result<(), Err>
     where
-        F: FnMut(&N::D) -> Result<(), Err>
+        F: FnMut(&N::Embedded) -> Result<(), Err>
     {
         match self {
             Value::Boolean(_) |
@@ -1045,7 +1045,7 @@ impl<N: NestedValue> Annotations<N> {
 
     pub fn copy_via<M: NestedValue, F, Err>(&self, f: &mut F) -> Result<Annotations<M>, Err>
     where
-        F: FnMut(&N::D) -> Result<Value<M>, Err>
+        F: FnMut(&N::Embedded) -> Result<Value<M>, Err>
     {
         Ok(match &self.0 {
             None =>
@@ -1109,7 +1109,7 @@ impl<D: Embeddable> PlainValue<D> {
 }
 
 impl<D: Embeddable> NestedValue for PlainValue<D> {
-    type D = D;
+    type Embedded = D;
 
     fn wrap(anns: Annotations<Self>, v: Value<Self>) -> Self {
         PlainValue(AnnotatedValue::new(anns, v))
@@ -1147,7 +1147,7 @@ use std::rc::Rc;
 pub struct RcValue<D: Embeddable>(Rc<AnnotatedValue<RcValue<D>>>);
 
 impl<D: Embeddable> NestedValue for RcValue<D> {
-    type D = D;
+    type Embedded = D;
 
     fn wrap(anns: Annotations<Self>, v: Value<Self>) -> Self {
         RcValue(Rc::new(AnnotatedValue::new(anns, v)))
@@ -1185,7 +1185,7 @@ impl<D: Embeddable> Debug for RcValue<D> {
 pub struct ArcValue<D: Embeddable>(Arc<AnnotatedValue<ArcValue<D>>>);
 
 impl<D: Embeddable> NestedValue for ArcValue<D> {
-    type D = D;
+    type Embedded = D;
 
     fn wrap(anns: Annotations<Self>, v: Value<Self>) -> Self {
         ArcValue(Arc::new(AnnotatedValue::new(anns, v)))
@@ -1226,7 +1226,7 @@ pub type UnwrappedIOValue = Value<IOValue>;
 impl Domain for IOValue {}
 
 impl NestedValue for IOValue {
-    type D = Self;
+    type Embedded = Self;
 
     fn wrap(anns: Annotations<Self>, v: Value<Self>) -> Self {
         IOValue(Arc::new(AnnotatedValue::new(anns, v)))
@@ -1291,7 +1291,7 @@ impl<D: Embeddable> DummyValue<D> {
 }
 
 impl<D: Embeddable> NestedValue for DummyValue<D> {
-    type D = D;
+    type Embedded = D;
 
     fn wrap(_anns: Annotations<Self>, _v: Value<Self>) -> Self {
         DummyValue::new()

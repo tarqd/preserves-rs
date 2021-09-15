@@ -34,7 +34,7 @@ impl std::default::Default for CommaStyle {
 }
 
 impl TextWriter<&mut Vec<u8>> {
-    pub fn encode<N: NestedValue, Enc: DomainEncode<N::D>>(
+    pub fn encode<N: NestedValue, Enc: DomainEncode<N::Embedded>>(
         enc: &mut Enc,
         v: &N,
     ) -> io::Result<String> {

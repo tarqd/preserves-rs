@@ -58,7 +58,7 @@ pub trait Writer: Sized {
 
     //---------------------------------------------------------------------------
 
-    fn write<N: NestedValue, Enc: DomainEncode<N::D>>(
+    fn write<N: NestedValue, Enc: DomainEncode<N::Embedded>>(
         &mut self,
         enc: &mut Enc,
         v: &N,
@@ -86,7 +86,7 @@ pub trait Writer: Sized {
         Ok(())
     }
 
-    fn write_value<N: NestedValue, Enc: DomainEncode<N::D>>(
+    fn write_value<N: NestedValue, Enc: DomainEncode<N::Embedded>>(
         &mut self,
         enc: &mut Enc,
         v: &Value<N>,
