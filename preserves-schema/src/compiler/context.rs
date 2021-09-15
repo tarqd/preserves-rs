@@ -58,6 +58,11 @@ pub enum CaptureMode {
     Indefinite(Vec<Item>),
 }
 
+pub enum RefRenderStyle {
+    Bare,
+    Qualified,
+}
+
 lazy_static! {
     static ref ID_RE: regex::Regex = regex::Regex::new(r"^[a-zA-Z][a-zA-Z_0-9]*$").unwrap();
 }
@@ -74,7 +79,14 @@ impl<'b> BundleContext<'b> {
     }
 
     pub fn type_for_name(&self, r: &Ref) -> Option<&types::TDefinition> {
-        self.types.get(r)
+        if r.module.0.is_empty() {
+            panic!("BundleContext::type_for_name with module-relative ref {:?}", r);
+        }
+        let result = self.types.get(r);
+        if result.is_none() && !self.config.module_aliases.contains_key(&r.module.0) {
+            panic!("Attempted to lookup unknown type {:?}", r)
+        }
+        result
     }
 
     pub fn define_literal(&mut self, v: &IOValue) -> String {
@@ -138,7 +150,7 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
         self.functiondefs.push(i)
     }
 
-    pub fn render_ref(&self, r: &Ref, with_generic_args: bool) -> Item {
+    pub fn render_ref(&self, r: &Ref, style: RefRenderStyle) -> Item {
         let base = match self.bundle.config.module_aliases.get(&r.module.0) {
             None =>
                 if r.module.0.is_empty() {
@@ -153,43 +165,32 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
             Some(s) =>
                 item(name![s.to_owned(), r.name.to_owned()])
         };
-        if with_generic_args && self.ref_has_embedded(r) {
-            item(seq![base, anglebrackets!["_Any"]])
-        } else {
-            base
+        let q = self.ref_has_embedded(r);
+        match style {
+            RefRenderStyle::Bare =>
+                base,
+            RefRenderStyle::Qualified =>
+                if q { item(seq![base, anglebrackets!["_Value"]]) } else { base },
         }
     }
 
     pub fn any_type(&self) -> &'static str {
-        "_Any"
-    }
-
-    pub fn qualify(&self, r: &Ref) -> Ref {
-        if r.module.0.is_empty() {
-            Ref { module: self.module_path.clone(), name: r.name.clone() }
-        } else {
-            r.clone()
-        }
-    }
-
-    pub fn type_for_name(&self, r: &Ref) -> Option<&types::TDefinition> {
-        self.bundle.type_for_name(&self.qualify(r))
+        "_Value"
     }
 
     pub fn ref_has_embedded(&self, r: &Ref) -> bool {
-        match self.type_for_name(r) {
-            Some(ty) => ty.has_embedded(self),
-            None => false, // TODO: should this be configurable?
-        }
+        let r = r.qualify(&self.module_path);
+        self.bundle.type_for_name(&r).map(|ty| ty.has_embedded(self.bundle)).unwrap_or(false)
+        // ^ TODO: should the "false" be configurable?
     }
 
     pub fn literals_generic_decls(&self) -> Item {
-        item(anglebrackets!["_Any: preserves::value::NestedValue"])
+        item(anglebrackets!["_Value: preserves::value::NestedValue"])
     }
 
     pub fn literals_generic_decls_with_defaults(&self) -> Item {
         item(anglebrackets![
-            seq!["_Any: preserves::value::NestedValue = ",
+            seq!["_Value: preserves::value::NestedValue = ",
                  if self.schema.embedded_type == EmbeddedTypeName::False {
                      "preserves::value::IOValue"
                  } else {
@@ -198,11 +199,11 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
     }
 
     pub fn literals_generic_arg(&self) -> Item {
-        item("<_Any>")
+        item("<_Value>")
     }
 
     pub fn literals_type(&self) -> Item {
-        item(seq!["&", self.literals_base_type(), self.literals_generic_arg()])
+        item(seq![self.literals_base_type(), self.literals_generic_arg()])
     }
 
     pub fn literals_base_type(&self) -> Item {

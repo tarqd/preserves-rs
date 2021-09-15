@@ -3,6 +3,12 @@ pub mod compiler;
 pub mod support;
 pub mod gen;
 
+pub use support::Codec;
+pub use support::Deserialize;
+pub use support::Parse;
+pub use support::ParseError;
+pub use support::Unparse;
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -32,6 +38,8 @@ mod tests {
     #[test]
     fn metaschema_parsing() -> Result<(), std::io::Error> {
         use preserves::value::{BinarySource, IOBinarySource, Reader};
+        use crate::Parse;
+        use crate::Unparse;
         use crate::gen::schema::*;
 
         let mut f = std::fs::File::open("../../../schema/schema.bin")?;

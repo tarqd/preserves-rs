@@ -19,17 +19,45 @@ use std::sync::Arc;
 
 use thiserror::Error;
 
-pub struct Codec<N: NestedValue, L: Default> {
+pub trait Parse<L, Value: NestedValue>: Sized {
+    fn parse(literals: &L, value: &Value) -> Result<Self, ParseError>;
+}
+
+impl<L, Value: NestedValue> Parse<L, Value> for Value {
+    fn parse(_literals: &L, value: &Value) -> Result<Self, ParseError> {
+        Ok(value.clone())
+    }
+}
+
+pub trait Unparse<L, Value: NestedValue> {
+    fn unparse(&self, literals: &L) -> Value;
+}
+
+impl<L, Value: NestedValue> Unparse<L, Value> for Value {
+    fn unparse(&self, _literals: &L) -> Value {
+        self.clone()
+    }
+}
+
+pub struct Codec<L: Default, N: NestedValue> {
     pub literals: L,
     phantom: PhantomData<N>,
 }
 
-impl<N: NestedValue, L: Default> Codec<N, L> {
+impl<L: Default, N: NestedValue> Codec<L, N> {
     pub fn new() -> Self {
         Codec {
             literals: L::default(),
             phantom: PhantomData,
         }
+    }
+
+    pub fn parse<T: Parse<L, N>>(&self, value: &N) -> Result<T, ParseError> {
+        T::parse(&self.literals, value)
+    }
+
+    pub fn unparse<T: Unparse<L, N>>(&self, value: &T) -> N {
+        value.unparse(&self.literals)
     }
 }
 

@@ -11,7 +11,10 @@ use preserves::value::IOValue;
 use preserves::value::NestedValue;
 use preserves::value::ValueClass;
 
-use super::context::{ModuleContextMode, ModuleContext, FunctionContext};
+use super::context::FunctionContext;
+use super::context::ModuleContext;
+use super::context::ModuleContextMode;
+use super::context::RefRenderStyle;
 use super::names;
 use super::types::*;
 
@@ -75,7 +78,7 @@ impl BoundaryTracker {
 }
 
 pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
-    let ty = definition_type(d);
+    let ty = definition_type(&m.module_path, n, d);
 
     m.define_function(
         n,
@@ -100,8 +103,8 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 item(seq![
                                     "fn ", fname.clone(), anglebrackets![
                                         "'de",
-                                        "_Any: preserves::value::NestedValue",
-                                        "R: _support::Reader<'de, _Any>"],
+                                        "_Value: preserves::value::NestedValue",
+                                        "R: _support::Reader<'de, _Value>"],
                                     "(r: &mut R) -> ",
                                     "std::result::Result<",
                                     names::render_constructor(n), ty.generic_arg(ctxt.m),
@@ -139,9 +142,9 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
 
             item(seq![
                 "impl", anglebrackets!["'de",
-                                       "_Any: preserves::value::NestedValue",
-                                       "R: _support::Reader<'de, _Any>"], " ",
-                "_support::Deserialize", anglebrackets!["'de", "_Any", "R"], " ",
+                                       "_Value: preserves::value::NestedValue",
+                                       "R: _support::Reader<'de, _Value>"], " ",
+                "_support::Deserialize", anglebrackets!["'de", "_Value", "R"], " ",
                 "for ", names::render_constructor(n), ty.generic_arg(ctxt.m), " ", block![
                     seq!["fn deserialize(r: &mut R) -> ",
                          "std::result::Result<Self, _support::ParseError> ",
@@ -426,7 +429,7 @@ fn simple_pattern_reader(
             dest
         },
         SimplePattern::Ref(r) => {
-            let tf = name![ctxt.m.render_ref(&**r, false), "deserialize"];
+            let tf = name![ctxt.m.render_ref(&**r, RefRenderStyle::Bare), "deserialize"];
             ctxt.define_atom(body, &dest, item(seq![tf, "(r)?"]));
             dest
         },

@@ -3,7 +3,10 @@ use crate::gen::schema::*;
 use crate::syntax::block::Item;
 use crate::syntax::block::constructors::*;
 
-use super::context::{ModuleContextMode, ModuleContext, FunctionContext};
+use super::context::FunctionContext;
+use super::context::ModuleContext;
+use super::context::ModuleContextMode;
+use super::context::RefRenderStyle;
 use super::names;
 use super::types::*;
 
@@ -19,7 +22,7 @@ impl compiler::Plugin for ParserPlugin {
 }
 
 pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
-    let ty = definition_type(d);
+    let ty = definition_type(&m.module_path, n, d);
 
     m.define_function(
         n,
@@ -41,7 +44,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 let dest = dest.as_ref().map(String::as_str);
                                 construct(&ctxt, ctorname, false, &pattern_type(pat), dest, &mut body);
                                 item(seq!["fn ", fname.clone(), ctxt.m.literals_generic_decls(),
-                                          "(_ctxt: ", ctxt.m.literals_type(), ", value: &", ctxt.m.any_type(), ") -> ",
+                                          "(_ctxt: &", ctxt.m.literals_type(), ", value: &", ctxt.m.any_type(), ") -> ",
                                           "std::result::Result<",
                                           names::render_constructor(n), ty.generic_arg(ctxt.m),
                                           ", _support::ParseError> ",
@@ -66,36 +69,16 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
             }
 
-            let (topdecl, innerdecl) = if ty.has_embedded(ctxt.m) {
-                (ctxt.m.literals_generic_decls(), item(""))
-            } else {
-                (item(""), ctxt.m.literals_generic_decls())
-            };
-
-            item(seq!["impl", topdecl, " ",
+            item(seq!["impl", ctxt.m.literals_generic_decls(),
+                      " _support::Parse", anglebrackets![ctxt.m.literals_type(),
+                                                         ctxt.m.any_type()], " for ",
                       names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
                       block![
-                          seq!["pub fn parse", innerdecl, "(_ctxt: ", ctxt.m.literals_type(),
+                          seq!["fn parse(_ctxt: &", ctxt.m.literals_type(),
                                ", value: &", ctxt.m.any_type(), ") -> ",
                                "std::result::Result<Self, _support::ParseError> ",
                                codeblock(body)]]])
         });
-
-    // m.define_function(
-    //     n,
-    //     |ctxt| {
-    //         item(seq!["impl", ctxt.m.literals_generic_decls(),
-    //                   " std::convert::TryFrom", anglebrackets![seq!["&", ctxt.m.any_type()]], " for ",
-    //                   names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
-    //                   block![
-    //                       seq!["type Error = _support::ParseError;"],
-    //                       seq!["fn try_from(value: &", ctxt.m.any_type(), ") -> ",
-    //                            "std::result::Result<Self, _support::ParseError> ",
-    //                            codeblock![
-    //                                seq!["Self::parse(",
-    //                                     ctxt.m.literals_base_type(), "::default()",
-    //                                     ", value)"]]]]])
-    //     });
 }
 
 fn construct(
@@ -214,7 +197,7 @@ fn simple_pattern_parser(
             dest
         },
         SimplePattern::Ref(r) => {
-            let tf = name![ctxt.m.render_ref(&**r, false), "parse"];
+            let tf = name![ctxt.m.render_ref(&**r, RefRenderStyle::Bare), "parse"];
             ctxt.define_atom(body,
                              &dest,
                              item(seq![tf, parens!["_ctxt", src.to_owned()], "?"]));

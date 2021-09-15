@@ -61,7 +61,7 @@ fn normal_src(src: String, is_struct: bool) -> ValueContext {
 }
 
 pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
-    let ty = definition_type(d);
+    let ty = definition_type(&m.module_path, n, d);
 
     m.define_function(
         n,
@@ -97,17 +97,14 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
             }
 
-            let (topdecl, innerdecl) = if ty.has_embedded(ctxt.m) {
-                (ctxt.m.literals_generic_decls(), item(""))
-            } else {
-                (item(""), ctxt.m.literals_generic_decls())
-            };
-
-            item(seq!["impl", topdecl, " ",
-                      names::render_constructor(n), ty.generic_arg(ctxt.m), " ", block![
-                          seq!["pub fn unparse", innerdecl,
-                               "(&self, _ctxt: ", ctxt.m.literals_type(), ") -> ",
-                               ctxt.m.any_type(), " ", block(body)]]])
+            item(seq!["impl", ctxt.m.literals_generic_decls(),
+                      " _support::Unparse", anglebrackets![ctxt.m.literals_type(),
+                                                           ctxt.m.any_type()], " for ",
+                      names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
+                      block![
+                          seq!["fn unparse(&self, _ctxt: &", ctxt.m.literals_type(),
+                               ") -> ", ctxt.m.any_type(), " ",
+                               block(body)]]])
         });
 
     // m.define_function(

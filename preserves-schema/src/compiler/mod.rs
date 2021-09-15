@@ -6,8 +6,10 @@ pub mod types;
 pub mod unparsers;
 
 use crate::*;
+use crate::support::Parse;
 use crate::compiler::context::*;
 use crate::gen::Literals;
+use crate::gen::schema;
 use crate::gen::schema::*;
 use crate::syntax::block::{Formatter, Item};
 use crate::syntax::block::constructors::*;
@@ -101,11 +103,13 @@ impl CompilerConfig {
     }
 
     fn build_type_cache(&self) -> Map<Ref, types::TDefinition> {
-        self.bundle.iter().flat_map(
-            |(modpath, s)| s.definitions.0.iter().map(
-                move |(name, def)| (Ref { module: ModulePath(modpath.clone()), name: name.clone() },
-                                    types::definition_type(def))))
-            .collect()
+        self.bundle.iter().flat_map(|(modpath, s)| {
+            let modpath = ModulePath(modpath.clone());
+            s.definitions.0.iter().map(move |(name, def)| {
+                let ty = types::definition_type(&modpath, name, def);
+                (ty.self_ref.clone(), ty)
+            })
+        }).collect()
     }
 
     fn generate_definition(
@@ -148,6 +152,16 @@ fn write_if_changed(output_path: &PathBuf, contents: &[u8]) -> io::Result<()> {
     }
     let mut f = File::create(output_path)?;
     f.write_all(contents)
+}
+
+impl Ref {
+    pub fn qualify(&self, default_module_path: &schema::ModulePath) -> Ref {
+        if self.module.0.is_empty() {
+            Ref { module: default_module_path.clone(), name: self.name.clone() }
+        } else {
+            self.clone()
+        }
+    }
 }
 
 impl Schema {
@@ -194,6 +208,8 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
             "use std::convert::TryFrom;",
             format!("use {}::support as _support;", &config.support_crate),
             "use _support::Deserialize;",
+            "use _support::Parse;",
+            "use _support::Unparse;",
             "use _support::preserves;",
             "use preserves::value::Domain;",
             "use preserves::value::NestedValue;",
