@@ -196,7 +196,7 @@ impl TField {
         match self {
             TField::Unit => seq!["()"],
             TField::Any => seq!["_Value"],
-            TField::Embedded => seq!["_Value::D"],
+            TField::Embedded => seq!["_Value::Embedded"],
             TField::Array(t) => seq!["std::vec::Vec<", t.render(ctxt, false), ">"],
             TField::Set(t) => seq!["preserves::value::Set<", t.render(ctxt, false), ">"],
             TField::Map(k, v) => seq!["preserves::value::Map",
