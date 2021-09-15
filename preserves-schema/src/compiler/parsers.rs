@@ -27,7 +27,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
     m.define_function(
         n,
         |mut ctxt| {
-            let mut body = vec![];
+            let mut body = vec![item("let _ctxt = _ctxt.into();")];
 
             match d {
                 Definition::Or { pattern_0, pattern_1, pattern_n } => {
@@ -74,9 +74,10 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                                                          ctxt.m.any_type()], " for ",
                       names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
                       block![
-                          seq!["fn parse(_ctxt: &", ctxt.m.literals_type(),
-                               ", value: &", ctxt.m.any_type(), ") -> ",
-                               "std::result::Result<Self, _support::ParseError> ",
+                          seq!["fn parse<'a, _LL: Into<&'a ", ctxt.m.literals_type(), ">>",
+                               "(_ctxt: _LL, value: &", ctxt.m.any_type(), ") ",
+                               " -> std::result::Result<Self, _support::ParseError>",
+                               " where ", ctxt.m.literals_type(), ": 'a ",
                                codeblock(body)]]])
         });
 }

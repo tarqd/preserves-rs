@@ -12,52 +12,48 @@ use preserves::value::NoEmbeddedDomainCodec;
 use preserves::value::Value;
 
 use std::convert::From;
+use std::convert::Into;
 use std::convert::TryFrom;
 use std::io;
-use std::marker::PhantomData;
+// use std::marker::PhantomData;
 use std::sync::Arc;
 
 use thiserror::Error;
 
 pub trait Parse<L, Value: NestedValue>: Sized {
-    fn parse(literals: &L, value: &Value) -> Result<Self, ParseError>;
+    // fn parse(literals: &L, value: &Value) -> Result<Self, ParseError>;
+    fn parse<'a, LL: Into<&'a L>>(literals: LL, value: &Value) -> Result<Self, ParseError> where L: 'a;
 }
 
 impl<L, Value: NestedValue> Parse<L, Value> for Value {
-    fn parse(_literals: &L, value: &Value) -> Result<Self, ParseError> {
+    fn parse<'a, LL: Into<&'a L>>(_literals: LL, value: &Value) -> Result<Self, ParseError> where L: 'a {
         Ok(value.clone())
     }
 }
 
 pub trait Unparse<L, Value: NestedValue> {
-    fn unparse(&self, literals: &L) -> Value;
+    // fn unparse(&self, literals: &L) -> Value;
+    fn unparse<'a, LL: Into<&'a L>>(&self, literals: LL) -> Value where L: 'a;
 }
 
 impl<L, Value: NestedValue> Unparse<L, Value> for Value {
-    fn unparse(&self, _literals: &L) -> Value {
+    fn unparse<'a, LL: Into<&'a L>>(&self, _literals: LL) -> Value where L: 'a {
         self.clone()
     }
 }
 
-pub struct Codec<L: Default, N: NestedValue> {
-    pub literals: L,
-    phantom: PhantomData<N>,
+pub trait Codec<L, N: NestedValue> {
+    fn parse<T: Parse<L, N>>(&self, value: &N) -> Result<T, ParseError>;
+    fn unparse<T: Unparse<L, N>>(&self, value: &T) -> N;
 }
 
-impl<L: Default, N: NestedValue> Codec<L, N> {
-    pub fn new() -> Self {
-        Codec {
-            literals: L::default(),
-            phantom: PhantomData,
-        }
+impl<L, N: NestedValue, LL> Codec<L, N> for LL where for<'a> &'a LL: Into<&'a L> {
+    fn parse<T: Parse<L, N>>(&self, value: &N) -> Result<T, ParseError> {
+        T::parse(self, value)
     }
 
-    pub fn parse<T: Parse<L, N>>(&self, value: &N) -> Result<T, ParseError> {
-        T::parse(&self.literals, value)
-    }
-
-    pub fn unparse<T: Unparse<L, N>>(&self, value: &T) -> N {
-        value.unparse(&self.literals)
+    fn unparse<T: Unparse<L, N>>(&self, value: &T) -> N {
+        value.unparse(self)
     }
 }
 

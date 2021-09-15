@@ -6,7 +6,6 @@ pub mod types;
 pub mod unparsers;
 
 use crate::*;
-use crate::support::Parse;
 use crate::compiler::context::*;
 use crate::gen::Literals;
 use crate::gen::schema;
@@ -78,7 +77,7 @@ impl CompilerConfig {
             let blob = reader.demand_next(false)?;
             let literals = Literals::default();
 
-            if let Ok(s) = Schema::parse(&literals, &blob) {
+            if let Ok(s) = literals.parse(&blob) {
                 let prefix = i.file_stem().ok_or_else(
                     || io::Error::new(io::ErrorKind::InvalidData,
                                       format!("Bad schema file stem: {:?}", i)))?
@@ -89,7 +88,7 @@ impl CompilerConfig {
                 continue;
             }
 
-            if let Ok(Bundle { modules }) = Bundle::parse(&literals, &blob) {
+            if let Ok(Bundle { modules }) = literals.parse(&blob) {
                 for (ModulePath(k), v) in modules.0 {
                     self.bundle.insert(k, v);
                 }

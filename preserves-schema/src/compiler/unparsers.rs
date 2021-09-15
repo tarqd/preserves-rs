@@ -66,7 +66,7 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
     m.define_function(
         n,
         |mut ctxt| {
-            let mut body = Vec::new();
+            let mut body = vec![item("let _ctxt = _ctxt.into();")];
 
             match d {
                 Definition::Or { pattern_0, pattern_1, pattern_n } => {
@@ -102,24 +102,11 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                                                            ctxt.m.any_type()], " for ",
                       names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
                       block![
-                          seq!["fn unparse(&self, _ctxt: &", ctxt.m.literals_type(),
-                               ") -> ", ctxt.m.any_type(), " ",
+                          seq!["fn unparse<'a, _LL: Into<&'a ", ctxt.m.literals_type(), ">>",
+                               "(&self, _ctxt: _LL) -> ", ctxt.m.any_type(),
+                               " where ", ctxt.m.literals_type(), ": 'a ",
                                block(body)]]])
         });
-
-    // m.define_function(
-    //     n,
-    //     |ctxt| {
-    //         let ty_arg = item(seq![names::render_constructor(n), ty.generic_arg(ctxt.m)]);
-    //         item(seq!["impl", ctxt.m.literals_generic_decls(),
-    //                   " std::convert::From", anglebrackets![seq!["&", ty_arg.clone()]],
-    //                   " for ", ctxt.m.any_type(), " ", block![
-    //                       seq!["fn from(value: &", ty_arg, ") -> Self ",
-    //                            codeblock![
-    //                                seq!["Self::unparse(",
-    //                                     ctxt.m.literals_base_type(), "::default()",
-    //                                     ", value)"]]]]])
-    //     });
 }
 
 fn destruct(
