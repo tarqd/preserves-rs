@@ -6,8 +6,10 @@ pub mod types;
 pub mod unparsers;
 
 use crate::*;
+use crate::compiler::context::*;
+use crate::gen::Literals;
 use crate::gen::schema::*;
-use crate::syntax::block::Formatter;
+use crate::syntax::block::{Formatter, Item};
 use crate::syntax::block::constructors::*;
 
 use glob::glob;
@@ -15,13 +17,10 @@ use preserves::value::BinarySource;
 use preserves::value::IOBinarySource;
 use preserves::value::Map;
 use preserves::value::Reader;
-use preserves::value::Set;
 
-use std::convert::TryFrom;
 use std::fs::DirBuilder;
 use std::fs::File;
 use std::io;
-use std::io::BufRead;
 use std::io::Read;
 use std::io::Write;
 use std::path::PathBuf;
@@ -29,9 +28,11 @@ use std::path::PathBuf;
 pub type ModulePath = Vec<String>;
 
 pub trait Plugin: std::fmt::Debug {
-    fn generate(
+    fn generate_module(&self, _module_ctxt: &mut ModuleContext) {}
+
+    fn generate_definition(
         &self,
-        module_ctxt: &mut context::ModuleContext,
+        module_ctxt: &mut ModuleContext,
         definition_name: &str,
         definition: &Definition,
     );
@@ -73,8 +74,9 @@ impl CompilerConfig {
             let mut src = IOBinarySource::new(&mut f);
             let mut reader = src.packed_iovalues();
             let blob = reader.demand_next(false)?;
+            let literals = Literals::default();
 
-            if let Ok(s) = Schema::try_from(&blob) {
+            if let Ok(s) = Schema::parse(&literals, &blob) {
                 let prefix = i.file_stem().ok_or_else(
                     || io::Error::new(io::ErrorKind::InvalidData,
                                       format!("Bad schema file stem: {:?}", i)))?
@@ -85,7 +87,7 @@ impl CompilerConfig {
                 continue;
             }
 
-            if let Ok(Bundle { modules }) = Bundle::try_from(&blob) {
+            if let Ok(Bundle { modules }) = Bundle::parse(&literals, &blob) {
                 for (ModulePath(k), v) in modules.0 {
                     self.bundle.insert(k, v);
                 }
@@ -96,6 +98,31 @@ impl CompilerConfig {
                                       format!("Invalid schema binary blob {:?}", i)));
         }
         Ok(())
+    }
+
+    fn build_type_cache(&self) -> Map<Ref, types::TDefinition> {
+        self.bundle.iter().flat_map(
+            |(modpath, s)| s.definitions.0.iter().map(
+                move |(name, def)| (Ref { module: ModulePath(modpath.clone()), name: name.clone() },
+                                    types::definition_type(def))))
+            .collect()
+    }
+
+    fn generate_definition(
+        &self,
+        b: &mut BundleContext,
+        k: &ModulePath,
+        v: &Schema,
+        n: &str,
+        d: &Definition,
+        mode: ModuleContextMode,
+        generated: &mut Map<ModuleContextMode, Vec<Item>>,
+    ) {
+        b.generate_module(k, v, mode, generated, |m| {
+            for plugin in self.plugins.iter() {
+                plugin.generate_definition(m, n, d);
+            }
+        });
     }
 }
 
@@ -130,6 +157,8 @@ impl Schema {
 }
 
 pub fn compile(config: &CompilerConfig) -> io::Result<()> {
+    let mut b = BundleContext::new(config);
+
     for (k, v) in config.bundle.iter() {
         let mut output_path = config.output_dir.clone();
         output_path.extend(k);
@@ -137,102 +166,106 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
         let module_name = names::render_modname(&module_name);
         output_path.set_file_name(format!("{}.rs", module_name));
         DirBuilder::new().recursive(true).create(output_path.parent().unwrap())?;
-        let mut m = context::ModuleContext::new(config, &ModulePath(k.clone()), v);
 
-        let mut modes: Vec<context::ModuleContextMode> =
-            vec![context::ModuleContextMode::TargetAny];
+        //---------------------------------------------------------------------------
 
-        match &v.embedded_type {
-            EmbeddedTypeName::False => {
-                m.define_type(item(seq!["pub type _Ptr = preserves::value::IOValue;"]));
-                m.define_type(item(seq!["pub type _Any = preserves::value::IOValue;"]));
+        let mut generated = Map::new();
+
+        b.generate_module(k, v, ModuleContextMode::TargetModule, &mut generated, |m| {
+            for plugin in config.plugins.iter() {
+                plugin.generate_module(m);
             }
-            EmbeddedTypeName::Ref(r) => {
-                modes.push(context::ModuleContextMode::TargetIOValue);
-                m.define_type(item(seq!["pub type _Dom = ", m.render_ref(&**r), ";"]));
-                m.define_type(item(seq!["pub type _Ptr = std::sync::Arc<_Dom>;"]));
-                m.define_type(item(seq!["pub type _Any = preserves::value::ArcValue<_Ptr>;"]));
-            }
-        }
-
-        let modes = modes; // rebind as non-mutable
+        });
 
         for (n, d) in &v.definitions.0 {
-            for plugin in config.plugins.iter() {
-                plugin.generate(&mut m, n, d);
-            }
-            for mode in &modes {
-                m.mode = Some(*mode);
-                for plugin in config.plugins.iter() {
-                    plugin.generate(&mut m, n, d);
-                }
-            }
-            m.mode = None;
+            use ModuleContextMode::*;
+            config.generate_definition(&mut b, k, v, n, d, TargetToplevel, &mut generated);
+            config.generate_definition(&mut b, k, v, n, d, TargetGeneric, &mut generated);
         }
 
         //---------------------------------------------------------------------------
 
         let mut lines: Vec<String> = Vec::new();
 
-        lines.push("#![allow(unused_parens)]".to_owned());
-        lines.push("#![allow(unused_imports)]".to_owned());
-        lines.push("".to_owned());
-        lines.push("use std::convert::TryFrom;".to_owned());
-        lines.push(format!("use {}::support as _support;", &config.support_crate));
-        lines.push("use _support::Deserialize;".to_owned());
-        lines.push("use _support::preserves;".to_owned());
-        lines.push("use preserves::value::Domain;".to_owned());
-        lines.push("use preserves::value::NestedValue;".to_owned());
-        lines.push("".to_owned());
+        lines.push(Formatter::to_string(vertical(false, seq![
+            "#![allow(unused_parens)]",
+            "#![allow(unused_imports)]",
+            "",
+            "use std::convert::TryFrom;",
+            format!("use {}::support as _support;", &config.support_crate),
+            "use _support::Deserialize;",
+            "use _support::preserves;",
+            "use preserves::value::Domain;",
+            "use preserves::value::NestedValue;",
+            ""])));
 
-        for mode in &modes {
-            m.mode = Some(*mode);
-            lines.push(format!("mod {} {{", m.target_prefix()));
-            lines.push("    use super::_Any;".to_owned());
-            lines.push(format!("    use {}::support as _support;", &config.support_crate));
-            lines.push("    _support::lazy_static! {".to_owned());
-            for (value, name) in &m.literals {
-                let bs = preserves::value::PackedWriter::encode_iovalue(&value).unwrap();
-                lines.push(format!(
-                    "        pub static ref {}: {} = /* {:?} */ _support::decode_lit(&vec!{:?}).unwrap();",
-                    name,
-                    m.target(),
-                    value,
-                    bs));
+        let mut emit_items = |items: Vec<Item>| {
+            if !items.is_empty() {
+                lines.push(Formatter::to_string(vertical(true, seq(items))));
+                lines.push("".to_owned());
             }
-            lines.push("    }".to_owned());
-            lines.push("}".to_owned());
-            lines.push("".to_owned());
-        }
-        m.mode = None;
+        };
+        emit_items(generated.remove(&ModuleContextMode::TargetModule).unwrap());
+        emit_items(generated.remove(&ModuleContextMode::TargetToplevel).unwrap());
+        emit_items(generated.remove(&ModuleContextMode::TargetGeneric).unwrap());
 
-        for i in m.typedefs {
-            lines.push(Formatter::to_string(i));
-            lines.push("".to_owned());
-        }
-        for i in m.functiondefs {
-            lines.push(Formatter::to_string(i));
-            lines.push("".to_owned());
-        }
+        // let mut generic_mod_items: Vec<Item> = vec![
+        //     item(vertical(false, seq![
+        //         format!("use {}::support as _support;", &config.support_crate),
+        //         "use _support::Deserialize;",
+        //         "use _support::preserves;"])),
+        // ];
+        // generic_mod_items.extend(generated.remove(&ModuleContextMode::TargetGeneric).unwrap());
+        //
+        // lines.push(Formatter::to_string(seq!["mod __ ", vertical(true, block(generic_mod_items))]));
+        // lines.push("".to_owned());
 
         {
             let contents = lines.join("\n");
             write_if_changed(&output_path, contents.as_bytes())?;
         }
-
-        {
-            let mut mod_rs = output_path.clone();
-            mod_rs.set_file_name("mod.rs");
-            let mut lines = if !mod_rs.exists() {
-                Set::new()
-            } else {
-                io::BufReader::new(File::open(&mod_rs)?)
-                    .lines().collect::<Result<Set<String>, _>>()?
-            };
-            lines.insert(format!("pub mod {};", &module_name));
-            let contents = lines.into_iter().collect::<Vec<String>>().join("\n");
-            write_if_changed(&mod_rs, contents.as_bytes())?;
-        }
     }
+
+    {
+        let mut mod_rs = config.output_dir.clone();
+        mod_rs.extend(vec!["mod.rs"]);
+        let mut lines = Vec::new();
+
+        for modpath in config.bundle.keys() {
+            lines.push(format!("pub mod {};", names::render_modname(modpath.last().unwrap())));
+        }
+        lines.push("".to_owned());
+
+        lines.push(format!("use {}::support as _support;", &config.support_crate));
+        lines.push("use _support::preserves;".to_owned());
+        lines.push("".to_owned());
+
+        lines.push("#[allow(non_snake_case)]".to_owned());
+        lines.push(Formatter::to_string(item(seq![
+            "pub struct Literals", anglebrackets!["N: preserves::value::NestedValue"], " ",
+            vertical(false, braces(b.literals.iter().map(
+                |(value, name)| item(format!("pub {}: N /* {:?} */", name, value))).collect()))
+        ])));
+        lines.push("".to_owned());
+        lines.push(Formatter::to_string(item(seq![
+            "impl", anglebrackets!["N: preserves::value::NestedValue"],
+            " Default for Literals<N> ", block![
+                seq!["fn default() -> Self ", block![
+                    seq!["Literals ", vertical(false, braces(b.literals.iter().map(|(value, name)| {
+                        let bs = preserves::value::PackedWriter::encode_iovalue(&value).unwrap();
+                        item(format!("{}: /* {:?} */ _support::decode_lit(&vec!{:?}).unwrap()",
+                                     name,
+                                     value,
+                                     bs))
+                    }).collect()))]
+                ]]
+            ]
+        ])));
+        lines.push("".to_owned());
+
+        let contents = lines.join("\n");
+        write_if_changed(&mod_rs, contents.as_bytes())?;
+    }
+
     Ok(())
 }

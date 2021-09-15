@@ -14,9 +14,24 @@ use preserves::value::Value;
 use std::convert::From;
 use std::convert::TryFrom;
 use std::io;
+use std::marker::PhantomData;
 use std::sync::Arc;
 
 use thiserror::Error;
+
+pub struct Codec<N: NestedValue, L: Default> {
+    pub literals: L,
+    phantom: PhantomData<N>,
+}
+
+impl<N: NestedValue, L: Default> Codec<N, L> {
+    pub fn new() -> Self {
+        Codec {
+            literals: L::default(),
+            phantom: PhantomData,
+        }
+    }
+}
 
 pub trait Deserialize<'de, N: NestedValue, R: Reader<'de, N>>
 where

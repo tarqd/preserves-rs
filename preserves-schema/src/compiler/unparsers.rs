@@ -14,8 +14,8 @@ use super::types::*;
 pub struct UnparserPlugin;
 
 impl compiler::Plugin for UnparserPlugin {
-    fn generate(&self, module_ctxt: &mut ModuleContext, definition_name: &str, definition: &Definition) {
-        if module_ctxt.mode.is_some() {
+    fn generate_definition(&self, module_ctxt: &mut ModuleContext, definition_name: &str, definition: &Definition) {
+        if let ModuleContextMode::TargetGeneric = module_ctxt.mode {
             gen_definition_unparser(module_ctxt, definition_name, definition)
         }
     }
@@ -61,6 +61,8 @@ fn normal_src(src: String, is_struct: bool) -> ValueContext {
 }
 
 pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
+    let ty = definition_type(d);
+
     m.define_function(
         n,
         |mut ctxt| {
@@ -70,7 +72,7 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 Definition::Or { pattern_0, pattern_1, pattern_n } => {
                     let mut ps = vec![&**pattern_0, &**pattern_1];
                     ps.extend(pattern_n);
-                    body.push(item(seq!["match value ", block(ps.iter().map(
+                    body.push(item(seq!["match self ", block(ps.iter().map(
                         | NamedAlternative { variant_label: name, pattern: pat } | ctxt.branch(|ctxt| {
                             let ctorname = item(name![names::render_constructor(n), names::render_constructor(name)]);
                             let (patpat, vc) = destruct(ctxt, ctorname, false, &pattern_type(pat));
@@ -81,7 +83,7 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                     let mut ps = vec![&**pattern_0, &**pattern_1];
                     ps.extend(pattern_n);
                     let (patpat, vc) = destruct(&mut ctxt, item(names::render_constructor(n)), true, &record_type(&ps));
-                    body.push(item(seq!["let ", patpat, " = value;"]));
+                    body.push(item(seq!["let ", patpat, " = self;"]));
                     body.push(item(seq![
                         "preserves::value::merge(vec!", brackets(ps.iter().map(
                             |p| named_pattern_unparser(&mut ctxt, p, &vc)).collect()
@@ -90,16 +92,37 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
                 Definition::Pattern(p) => {
                     let (patpat, vc) = destruct(&mut ctxt, item(names::render_constructor(n)), true, &pattern_type(p));
-                    body.push(item(seq!["let ", patpat, " = value;"]));
+                    body.push(item(seq!["let ", patpat, " = self;"]));
                     body.push(pattern_unparser(&mut ctxt, p, &vc));
                 }
             }
 
-            item(seq!["impl std::convert::From", anglebrackets![seq!["&", names::render_constructor(n)]],
-                      " for ", ctxt.m.target(), " ", block![
-                          seq!["fn from(value: &", names::render_constructor(n), ") -> Self ",
-                               block(body)]]])
+            let (topdecl, innerdecl) = if ty.has_embedded(ctxt.m) {
+                (ctxt.m.literals_generic_decls(), item(""))
+            } else {
+                (item(""), ctxt.m.literals_generic_decls())
+            };
+
+            item(seq!["impl", topdecl, " ",
+                      names::render_constructor(n), ty.generic_arg(ctxt.m), " ", block![
+                          seq!["pub fn unparse", innerdecl,
+                               "(&self, _ctxt: ", ctxt.m.literals_type(), ") -> ",
+                               ctxt.m.any_type(), " ", block(body)]]])
         });
+
+    // m.define_function(
+    //     n,
+    //     |ctxt| {
+    //         let ty_arg = item(seq![names::render_constructor(n), ty.generic_arg(ctxt.m)]);
+    //         item(seq!["impl", ctxt.m.literals_generic_decls(),
+    //                   " std::convert::From", anglebrackets![seq!["&", ty_arg.clone()]],
+    //                   " for ", ctxt.m.any_type(), " ", block![
+    //                       seq!["fn from(value: &", ty_arg, ") -> Self ",
+    //                            codeblock![
+    //                                seq!["Self::unparse(",
+    //                                     ctxt.m.literals_base_type(), "::default()",
+    //                                     ", value)"]]]]])
+    //     });
 }
 
 fn destruct(
@@ -134,14 +157,8 @@ fn simple_pattern_unparser(
 ) -> Item {
     let src = &vc.src;
     match p {
-        SimplePattern::Any => {
-            match ctxt.m.mode() {
-                ModuleContextMode::TargetIOValue =>
-                    item(seq!["_support::encode_embedded", parens![src.as_ref().unwrap().to_owned()]]),
-                ModuleContextMode::TargetAny =>
-                    item(seq![src.as_ref().unwrap().to_owned(), ".clone()"]),
-            }
-        }
+        SimplePattern::Any =>
+            item(seq![src.as_ref().unwrap().to_owned(), ".clone()"]),
         SimplePattern::Atom { atom_kind: k } => {
             match &**k {
                 AtomKind::Symbol =>
@@ -152,14 +169,8 @@ fn simple_pattern_unparser(
                     item(seq!["preserves::value::Value::from(", src.as_ref().unwrap().to_owned(), ").wrap()"])
             }
         }
-        SimplePattern::Embedded { .. } => {
-            match ctxt.m.mode() {
-                ModuleContextMode::TargetIOValue =>
-                    item(seq!["preserves::value::Value::Embedded(preserves::value::IOValue::from(&**", src.as_ref().unwrap().to_owned(), ")).wrap()"]),
-                ModuleContextMode::TargetAny =>
-                    item(seq!["preserves::value::Value::Embedded(", src.as_ref().unwrap().to_owned(), ".clone()).wrap()"]),
-            }
-        }
+        SimplePattern::Embedded { .. } =>
+            item(seq!["preserves::value::Value::Embedded(", src.as_ref().unwrap().to_owned(), ".clone()).wrap()"]),
         SimplePattern::Lit { value } =>
             item(seq![parens![ctxt.m.define_literal(value)], ".clone()"]),
         SimplePattern::Seqof { pattern } => {
@@ -192,9 +203,9 @@ fn simple_pattern_unparser(
                       ").collect()).wrap()"])
         }
         SimplePattern::Ref(_r) =>
-            item(seq![ctxt.m.target(), "::from(", src.as_ref().unwrap().to_owned(),
+            item(seq![src.as_ref().unwrap().to_owned(),
                       if vc.is_struct { "" } else { ".as_ref()" },
-                      ")"]),
+                      ".unparse(_ctxt)"]),
     }
 }
 

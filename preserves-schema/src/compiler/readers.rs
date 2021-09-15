@@ -7,10 +7,11 @@ use crate::syntax::block::constructors::*;
 
 use preserves::value::AtomClass;
 use preserves::value::CompoundClass;
+use preserves::value::IOValue;
 use preserves::value::NestedValue;
 use preserves::value::ValueClass;
 
-use super::context::{ModuleContext, FunctionContext};
+use super::context::{ModuleContextMode, ModuleContext, FunctionContext};
 use super::names;
 use super::types::*;
 
@@ -18,8 +19,8 @@ use super::types::*;
 pub struct ReaderPlugin;
 
 impl compiler::Plugin for ReaderPlugin {
-    fn generate(&self, module_ctxt: &mut ModuleContext, definition_name: &str, definition: &Definition) {
-        if module_ctxt.mode.is_none() {
+    fn generate_definition(&self, module_ctxt: &mut ModuleContext, definition_name: &str, definition: &Definition) {
+        if let ModuleContextMode::TargetGeneric = module_ctxt.mode {
             gen_definition_reader(module_ctxt, definition_name, definition)
         }
     }
@@ -74,6 +75,8 @@ impl BoundaryTracker {
 }
 
 pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
+    let ty = definition_type(d);
+
     m.define_function(
         n,
         |mut ctxt| {
@@ -97,9 +100,12 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 item(seq![
                                     "fn ", fname.clone(), anglebrackets![
                                         "'de",
+                                        "_Any: preserves::value::NestedValue",
                                         "R: _support::Reader<'de, _Any>"],
                                     "(r: &mut R) -> ",
-                                    "std::result::Result<", names::render_constructor(n), ", _support::ParseError> ",
+                                    "std::result::Result<",
+                                    names::render_constructor(n), ty.generic_arg(ctxt.m),
+                                    ", _support::ParseError> ",
                                     block(body)])
                             });
                         body.push(item(seq![
@@ -132,9 +138,11 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
             }
 
             item(seq![
-                "impl", anglebrackets!["'de", "R: _support::Reader<'de, _Any>"], " ",
+                "impl", anglebrackets!["'de",
+                                       "_Any: preserves::value::NestedValue",
+                                       "R: _support::Reader<'de, _Any>"], " ",
                 "_support::Deserialize", anglebrackets!["'de", "_Any", "R"], " ",
-                "for ", names::render_constructor(n), " ", block![
+                "for ", names::render_constructor(n), ty.generic_arg(ctxt.m), " ", block![
                     seq!["fn deserialize(r: &mut R) -> ",
                          "std::result::Result<Self, _support::ParseError> ",
                          block(body)]]])
@@ -207,8 +215,8 @@ where
 }
 
 type LiteralContinuation = Box<dyn FnOnce(&mut FunctionContext, &mut Vec<Item>) -> ()>;
-type LiteralCases = Vec<(_Any, LiteralContinuation)>;
-type LiteralSeqCases = Vec<(Vec<_Any>, LiteralContinuation)>;
+type LiteralCases = Vec<(IOValue, LiteralContinuation)>;
+type LiteralSeqCases = Vec<(Vec<IOValue>, LiteralContinuation)>;
 
 fn read_expected_literal_seqs(
     ctxt: &mut FunctionContext,
@@ -418,7 +426,7 @@ fn simple_pattern_reader(
             dest
         },
         SimplePattern::Ref(r) => {
-            let tf = name![ctxt.m.render_ref(&**r), "deserialize"];
+            let tf = name![ctxt.m.render_ref(&**r, false), "deserialize"];
             ctxt.define_atom(body, &dest, item(seq![tf, "(r)?"]));
             dest
         },

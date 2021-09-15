@@ -11,14 +11,16 @@ use super::types::*;
 pub struct ParserPlugin;
 
 impl compiler::Plugin for ParserPlugin {
-    fn generate(&self, module_ctxt: &mut ModuleContext, definition_name: &str, definition: &Definition) {
-        if module_ctxt.mode.is_some() {
+    fn generate_definition(&self, module_ctxt: &mut ModuleContext, definition_name: &str, definition: &Definition) {
+        if let ModuleContextMode::TargetGeneric = module_ctxt.mode {
             gen_definition_parser(module_ctxt, definition_name, definition)
         }
     }
 }
 
 pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
+    let ty = definition_type(d);
+
     m.define_function(
         n,
         |mut ctxt| {
@@ -29,8 +31,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                     let mut ps = vec![&**pattern_0, &**pattern_1];
                     ps.extend(pattern_n);
                     for NamedAlternative { variant_label: name, pattern: pat } in ps {
-                        let fname = seq![ctxt.m.target_prefix(), "parse_",
-                                         names::render_fieldname(n), "_", names::render_fieldname(name)];
+                        let fname = seq!["parse_", names::render_fieldname(n), "_", names::render_fieldname(name)];
                         let ctorname = item(name![names::render_constructor(n), names::render_constructor(name)]);
                         ctxt.m.define_function(
                             &(n.to_owned() + "::" + name),
@@ -39,11 +40,14 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 let dest = pattern_parser(&mut ctxt, pat, "value", None, &mut body);
                                 let dest = dest.as_ref().map(String::as_str);
                                 construct(&ctxt, ctorname, false, &pattern_type(pat), dest, &mut body);
-                                item(seq!["fn ", fname.clone(), "(value: &", ctxt.m.target(), ") -> ",
-                                          "std::result::Result<", names::render_constructor(n), ", _support::ParseError> ",
-                                          block(body)])
+                                item(seq!["fn ", fname.clone(), ctxt.m.literals_generic_decls(),
+                                          "(_ctxt: ", ctxt.m.literals_type(), ", value: &", ctxt.m.any_type(), ") -> ",
+                                          "std::result::Result<",
+                                          names::render_constructor(n), ty.generic_arg(ctxt.m),
+                                          ", _support::ParseError> ",
+                                          codeblock(body)])
                             });
-                        body.push(item(seq!["if let Ok(r) = ", fname, "(value) { return Ok(r); }"]));
+                        body.push(item(seq!["if let Ok(r) = ", fname, "(_ctxt, value) { return Ok(r); }"]));
                     }
                     body.push(item(seq![ctxt.err_code()]));
                 }
@@ -62,13 +66,36 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
             }
 
-            item(seq!["impl std::convert::TryFrom", anglebrackets![seq!["&", ctxt.m.target()]], " for ",
-                      names::render_constructor(n), " ", block![
-                          seq!["type Error = _support::ParseError;"],
-                          seq!["fn try_from(value: &", ctxt.m.target(), ") -> ",
+            let (topdecl, innerdecl) = if ty.has_embedded(ctxt.m) {
+                (ctxt.m.literals_generic_decls(), item(""))
+            } else {
+                (item(""), ctxt.m.literals_generic_decls())
+            };
+
+            item(seq!["impl", topdecl, " ",
+                      names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
+                      block![
+                          seq!["pub fn parse", innerdecl, "(_ctxt: ", ctxt.m.literals_type(),
+                               ", value: &", ctxt.m.any_type(), ") -> ",
                                "std::result::Result<Self, _support::ParseError> ",
-                               block(body)]]])
+                               codeblock(body)]]])
         });
+
+    // m.define_function(
+    //     n,
+    //     |ctxt| {
+    //         item(seq!["impl", ctxt.m.literals_generic_decls(),
+    //                   " std::convert::TryFrom", anglebrackets![seq!["&", ctxt.m.any_type()]], " for ",
+    //                   names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
+    //                   block![
+    //                       seq!["type Error = _support::ParseError;"],
+    //                       seq!["fn try_from(value: &", ctxt.m.any_type(), ") -> ",
+    //                            "std::result::Result<Self, _support::ParseError> ",
+    //                            codeblock![
+    //                                seq!["Self::parse(",
+    //                                     ctxt.m.literals_base_type(), "::default()",
+    //                                     ", value)"]]]]])
+    //     });
 }
 
 fn construct(
@@ -118,12 +145,7 @@ fn simple_pattern_parser(
     let dest = ctxt.gentempname();
     match p {
         SimplePattern::Any => {
-            match ctxt.m.mode() {
-                ModuleContextMode::TargetIOValue =>
-                    ctxt.define_atom(body, &dest, item(seq!["_support::decode_embedded", parens![src.to_owned()], "?"])),
-                ModuleContextMode::TargetAny =>
-                    ctxt.define_atom(body, &dest, item(src.to_owned())),
-            }
+            ctxt.define_atom(body, &dest, item(src.to_owned()));
             dest
         },
         SimplePattern::Atom { atom_kind: k } => {
@@ -140,16 +162,8 @@ fn simple_pattern_parser(
             dest
         },
         SimplePattern::Embedded { .. } => {
-            match ctxt.m.mode() {
-                ModuleContextMode::TargetIOValue =>
-                    ctxt.define_atom(body, &dest, item(seq![
-                        "std::sync::Arc::new(_Dom::try_from",
-                        parens![seq![src.to_owned(), ".value().to_embedded()?"]],
-                        "?)"])),
-                ModuleContextMode::TargetAny =>
-                    ctxt.define_atom(body, &dest, item(seq![
-                        parens![seq![src.to_owned(), ".value().to_embedded()?"]]])),
-            }
+            ctxt.define_atom(body, &dest, item(seq![
+                parens![seq![src.to_owned(), ".value().to_embedded()?"]]]));
             dest
         },
         SimplePattern::Lit { value } => {
@@ -200,10 +214,10 @@ fn simple_pattern_parser(
             dest
         },
         SimplePattern::Ref(r) => {
-            let tf = name![ctxt.m.render_ref(&**r), "try_from"];
+            let tf = name![ctxt.m.render_ref(&**r, false), "parse"];
             ctxt.define_atom(body,
                              &dest,
-                             item(seq![tf, parens![seq![src.to_owned()]], "?"]));
+                             item(seq![tf, parens!["_ctxt", src.to_owned()], "?"]));
             dest
         },
     }

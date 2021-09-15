@@ -8,6 +8,7 @@ use convert_case::{Case, Casing};
 
 use lazy_static::lazy_static;
 
+use preserves::value::IOValue;
 use preserves::value::Map;
 use preserves::value::NestedValue;
 use preserves::value::Value;
@@ -16,25 +17,31 @@ use super::CompilerConfig;
 use super::names;
 use super::types;
 
-#[derive(Clone, Copy)]
-pub enum ModuleContextMode {
-    TargetIOValue,
-    TargetAny,
+pub struct BundleContext<'b> {
+    pub config: &'b CompilerConfig,
+    pub types: Map<Ref, types::TDefinition>,
+    pub literals: Map<IOValue, String>,
 }
 
-pub struct ModuleContext<'m> {
+#[derive(Clone, Copy, PartialOrd, Ord, PartialEq, Eq)]
+pub enum ModuleContextMode {
+    TargetModule,
+    TargetToplevel,
+    TargetGeneric,
+}
+
+pub struct ModuleContext<'m, 'b> {
+    pub bundle: &'m mut BundleContext<'b>,
     pub module_path: ModulePath,
-    pub config: &'m CompilerConfig,
-    pub literals: Map<_Any, String>,
+    pub schema: &'m Schema,
     pub typedefs: Vec<Item>,
     pub functiondefs: Vec<Item>,
-    pub mode: Option<ModuleContextMode>,
-    pub schema: &'m Schema,
+    pub mode: ModuleContextMode,
 }
 
-pub struct FunctionContext<'a, 'm> {
+pub struct FunctionContext<'a, 'm, 'b> {
     pub error_context: String,
-    pub m: &'a mut ModuleContext<'m>,
+    pub m: &'a mut ModuleContext<'m, 'b>,
     pub temp_counter: usize,
     pub captures: Vec<Capture>,
     pub capture_mode: CaptureMode,
@@ -55,24 +62,22 @@ lazy_static! {
     static ref ID_RE: regex::Regex = regex::Regex::new(r"^[a-zA-Z][a-zA-Z_0-9]*$").unwrap();
 }
 
-impl<'m> ModuleContext<'m> {
+impl<'b> BundleContext<'b> {
     pub fn new(
-        config: &'m CompilerConfig,
-        module_path: &ModulePath,
-        schema: &'m Schema,
+        config: &'b CompilerConfig,
     ) -> Self {
-        ModuleContext {
-            module_path: module_path.to_owned(),
+        BundleContext {
             config,
+            types: config.build_type_cache(),
             literals: Map::new(),
-            typedefs: Vec::new(),
-            functiondefs: Vec::new(),
-            mode: None,
-            schema,
         }
     }
 
-    pub fn define_literal(&mut self, v: &_Any) -> String {
+    pub fn type_for_name(&self, r: &Ref) -> &types::TDefinition {
+        self.types.get(r).unwrap_or_else(|| panic!("{:?} not found", r))
+    }
+
+    pub fn define_literal(&mut self, v: &IOValue) -> String {
         let prefix = format!("LIT_{}", self.literals.len());
         let next_id = match v.value() {
             Value::Boolean(b) => prefix + "_" + &b.to_string(),
@@ -82,7 +87,46 @@ impl<'m> ModuleContext<'m> {
             _ => prefix
         };
         let next_id = next_id.to_case(Case::UpperSnake);
-        "&*".to_owned() + self.target_prefix() + "::" + self.literals.entry(v.clone()).or_insert(next_id)
+        format!("&_ctxt.{}", self.literals.entry(v.clone()).or_insert(next_id))
+    }
+
+    pub fn generate_module<F: FnOnce(&mut ModuleContext)>(
+        &mut self,
+        path: &Vec<String>,
+        schema: &Schema,
+        mode: ModuleContextMode,
+        items: &mut Map<ModuleContextMode, Vec<Item>>,
+        f: F,
+    ) {
+        let mut m = ModuleContext::new(self, &ModulePath(path.clone()), schema, mode);
+        f(&mut m);
+        items.entry(mode).or_default().extend(m.extract());
+    }
+}
+
+impl<'m, 'b> ModuleContext<'m, 'b> {
+    pub fn new(
+        bundle: &'m mut BundleContext<'b>,
+        module_path: &ModulePath,
+        schema: &'m Schema,
+        mode: ModuleContextMode,
+    ) -> Self {
+        ModuleContext {
+            bundle,
+            module_path: module_path.to_owned(),
+            schema,
+            typedefs: Vec::new(),
+            functiondefs: Vec::new(),
+            mode,
+        }
+    }
+
+    pub fn reset_mode(&mut self) {
+        self.mode = ModuleContextMode::TargetToplevel;
+    }
+
+    pub fn define_literal(&mut self, v: &IOValue) -> String {
+        self.bundle.define_literal(v)
     }
 
     pub fn define_type(&mut self, i: Item) {
@@ -94,44 +138,79 @@ impl<'m> ModuleContext<'m> {
         self.functiondefs.push(i)
     }
 
-    pub fn render_ref(&self, r: &Ref) -> Item {
-        match self.config.module_aliases.get(&r.module.0) {
+    pub fn render_ref(&self, r: &Ref, with_generic_args: bool) -> Item {
+        let base = match self.bundle.config.module_aliases.get(&r.module.0) {
             None =>
                 if r.module.0.is_empty() {
                     item(r.name.to_owned())
                 } else {
                     let mut items = Vec::new();
-                    items.push(item(self.config.fully_qualified_module_prefix.to_owned()));
+                    items.push(item(self.bundle.config.fully_qualified_module_prefix.to_owned()));
                     for p in &r.module.0 { items.push(item(names::render_modname(p))) }
                     items.push(item(r.name.to_owned()));
                     item(name(items))
                 }
             Some(s) =>
                 item(name![s.to_owned(), r.name.to_owned()])
+        };
+        if with_generic_args && self.type_for_name(r).has_embedded(self) {
+            item(seq![base, anglebrackets!["_Any"]])
+        } else {
+            base
         }
     }
 
-    pub fn mode(&self) -> ModuleContextMode {
-        self.mode.expect("defined ModuleContextMode")
+    pub fn any_type(&self) -> &'static str {
+        "_Any"
     }
 
-    pub fn target(&self) -> &'static str {
-        match self.mode() {
-            ModuleContextMode::TargetIOValue => "preserves::value::IOValue",
-            ModuleContextMode::TargetAny => "_Any",
+    pub fn qualify(&self, r: &Ref) -> Ref {
+        if r.module.0.is_empty() {
+            Ref { module: self.module_path.clone(), name: r.name.clone() }
+        } else {
+            r.clone()
         }
     }
 
-    pub fn target_prefix(&self) -> &'static str {
-        match self.mode() {
-            ModuleContextMode::TargetIOValue => "_io_",
-            ModuleContextMode::TargetAny => "_any_",
-        }
+    pub fn type_for_name(&self, r: &Ref) -> &types::TDefinition {
+        self.bundle.type_for_name(&self.qualify(r))
+    }
+
+    pub fn literals_generic_decls(&self) -> Item {
+        item(anglebrackets!["_Any: preserves::value::NestedValue"])
+    }
+
+    pub fn literals_generic_decls_with_defaults(&self) -> Item {
+        item(anglebrackets![
+            seq!["_Any: preserves::value::NestedValue = ",
+                 if self.schema.embedded_type == EmbeddedTypeName::False {
+                     "preserves::value::IOValue"
+                 } else {
+                     "_Any"
+                 }]])
+    }
+
+    pub fn literals_generic_arg(&self) -> Item {
+        item("<_Any>")
+    }
+
+    pub fn literals_type(&self) -> Item {
+        item(seq!["&", self.literals_base_type(), self.literals_generic_arg()])
+    }
+
+    pub fn literals_base_type(&self) -> Item {
+        item(format!("{}::Literals", self.bundle.config.fully_qualified_module_prefix))
+    }
+
+    pub fn extract(&mut self) -> Vec<Item> {
+        let mut items = std::mem::take(&mut self.typedefs);
+        items.extend(std::mem::take(&mut self.functiondefs));
+        items
     }
 }
 
-impl<'a, 'm> FunctionContext<'a, 'm> {
-    pub fn new(m: &'a mut ModuleContext<'m>, error_context: &str) -> Self {
+impl<'a, 'm, 'b> FunctionContext<'a, 'm, 'b> {
+    pub fn new(m: &'a mut ModuleContext<'m, 'b>, error_context: &str) -> Self {
         FunctionContext {
             error_context: error_context.to_owned(),
             m: m,

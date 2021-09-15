@@ -1,9 +1,11 @@
 use crate::*;
-use crate::syntax::block::Emittable;
+use crate::syntax::block::{Item, Emittable};
 use crate::syntax::block::constructors::*;
 use crate::gen::schema::*;
 
-use super::context::ModuleContext;
+use preserves::value::Set;
+
+use super::context::{ModuleContextMode, ModuleContext};
 use super::names;
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
@@ -37,11 +39,23 @@ pub struct TRecord(pub Vec<(String, TField)>);
 pub struct TypePlugin;
 
 impl compiler::Plugin for TypePlugin {
-    fn generate(&self, m: &mut ModuleContext, n: &str, d: &Definition) {
-        if m.mode.is_none() {
-            m.define_type(item(render_definition_type(m, n, &definition_type(d))));
+    fn generate_module(&self, m: &mut ModuleContext) {
+        if let EmbeddedTypeName::Ref(r) = &m.schema.embedded_type {
+            m.define_type(item(vertical(false, seq![
+                seq!["pub type _Dom = ", m.render_ref(&*r, true), ";"],
+                seq!["pub type _Ptr = std::sync::Arc<_Dom>;"],
+                seq!["pub type _Any = preserves::value::ArcValue<_Ptr>;"]
+            ])));
+        }
+    }
+
+    fn generate_definition(&self, m: &mut ModuleContext, n: &str, d: &Definition) {
+        if let ModuleContextMode::TargetGeneric = m.mode {
+            let ty = definition_type(d);
+            m.define_type(item(ty.render(m, n)));
             m.define_type(item(seq![
-                "impl preserves::value::Domain for ", names::render_constructor(n), " {}"]));
+                "impl", ty.generic_decl(m), " preserves::value::Domain for ",
+                names::render_constructor(n), ty.generic_arg(m), " {}"]));
         }
     }
 }
@@ -165,59 +179,119 @@ pub fn field_type(p: &SimplePattern) -> TField {
     }
 }
 
-pub fn render_field_type(
-    ctxt: &ModuleContext,
-    box_needed: bool,
-    t: &TField,
-) -> impl Emittable {
-    match t {
-        TField::Unit => seq!["()"],
-        TField::Any => seq!["_Any"],
-        TField::Embedded => seq!["_Ptr"],
-        TField::Array(t) => seq!["std::vec::Vec<", render_field_type(ctxt, false, t), ">"],
-        TField::Set(t) => seq!["preserves::value::Set<", render_field_type(ctxt, false, t), ">"],
-        TField::Map(k, v) => seq!["preserves::value::Map",
-                                  anglebrackets![render_field_type(ctxt, false, k),
-                                                 render_field_type(ctxt, false, v)]],
-        TField::Ref(r) =>
-            if box_needed {
-                seq!["std::boxed::Box", anglebrackets![ctxt.render_ref(r)]]
-            } else {
-                seq![ctxt.render_ref(r)]
-            },
-        TField::Base(n) => seq![n.to_owned()],
+impl TField {
+    fn render(&self, ctxt: &ModuleContext, box_needed: bool) -> impl Emittable {
+        match self {
+            TField::Unit => seq!["()"],
+            TField::Any => seq!["_Any"],
+            TField::Embedded => seq!["_Ptr"],
+            TField::Array(t) => seq!["std::vec::Vec<", t.render(ctxt, false), ">"],
+            TField::Set(t) => seq!["preserves::value::Set<", t.render(ctxt, false), ">"],
+            TField::Map(k, v) => seq!["preserves::value::Map",
+                                      anglebrackets![k.render(ctxt, false),
+                                                     v.render(ctxt, false)]],
+            TField::Ref(r) =>
+                if box_needed {
+                    seq!["std::boxed::Box", anglebrackets![ctxt.render_ref(r, true)]]
+                } else {
+                    seq![ctxt.render_ref(r, true)]
+                },
+            TField::Base(n) => seq![n.to_owned()],
+        }
+    }
+
+    pub fn has_embedded(&self, ctxt: &ModuleContext, seen: &mut Set<Ref>) -> bool {
+        match self {
+            TField::Unit => false,
+            TField::Any => true, // at least potentially true
+            TField::Embedded => true,
+            TField::Array(f) => f.has_embedded(ctxt, seen),
+            TField::Set(f) => f.has_embedded(ctxt, seen),
+            TField::Map(k, v) => k.has_embedded(ctxt, seen) || v.has_embedded(ctxt, seen),
+            TField::Ref(r) => {
+                let r = ctxt.qualify(r);
+                if seen.contains(&r) {
+                    false
+                } else {
+                    seen.insert(r.clone());
+                    ctxt.type_for_name(&r)._has_embedded(ctxt, seen)
+                }
+            }
+            TField::Base(_) => false,
+        }
     }
 }
 
-pub fn render_recordlike_type(
-    ctxt: &ModuleContext,
-    is_struct: bool,
-    n: &str,
-    d: &TSimple,
-) -> impl Emittable {
-    let semi = if is_struct { seq![";"] } else { seq![] };
-    let ppub = if is_struct { "pub " } else { "" };
-    seq![names::render_constructor(n), match d {
-        TSimple::Record(TRecord(fs)) => seq![" ", braces(
-            fs.iter().map(|(n, d)| item(
-                seq![ppub, names::render_fieldname(n), ": ", render_field_type(ctxt, !is_struct, d)]
-            )).collect())],
-        TSimple::Field(TField::Unit) => semi,
-        TSimple::Field(t) => seq![parens![seq![ppub, render_field_type(ctxt, !is_struct, t)]], semi],
-    }]
+impl TSimple {
+    pub fn render(&self, ctxt: &ModuleContext, ptr: Item, is_struct: bool, n: &str) -> impl Emittable {
+        let semi = if is_struct { seq![";"] } else { seq![] };
+        let ppub = if is_struct { "pub " } else { "" };
+        seq![names::render_constructor(n), ptr.to_owned(),
+             match self {
+                 TSimple::Record(TRecord(fs)) => seq![" ", vertical(false, braces(
+                     fs.iter().map(|(n, d)| item(
+                         seq![ppub, names::render_fieldname(n), ": ", d.render(ctxt, !is_struct)]
+                     )).collect()))],
+                 TSimple::Field(TField::Unit) => semi,
+                 TSimple::Field(t) => seq![parens![seq![ppub, t.render(ctxt, !is_struct)]], semi],
+             }]
+    }
+
+    pub fn has_embedded(&self, ctxt: &ModuleContext, seen: &mut Set<Ref>) -> bool {
+        match self {
+            TSimple::Field(f) => f.has_embedded(ctxt, seen),
+            TSimple::Record(TRecord(fs)) => fs.iter().any(|(_k, v)| v.has_embedded(ctxt, seen)),
+        }
+    }
 }
 
-pub fn render_definition_type(
-    ctxt: &ModuleContext,
-    n: &str,
-    t: &TDefinition,
-) -> impl Emittable {
-    seq!["#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]\n",
-         match t {
-             TDefinition::Union(items) =>
-                 seq!["pub enum ", names::render_constructor(n), " ", braces(
-                     items.iter().map(|(n, d)| item(render_recordlike_type(ctxt, false, n, d))).collect())],
-             TDefinition::Simple(s) =>
-                 seq!["pub struct ", render_recordlike_type(ctxt, true, n, s)],
-         }]
+impl TDefinition {
+    pub fn generic_decl(&self, ctxt: &ModuleContext) -> Item {
+        if self.has_embedded(ctxt) {
+            ctxt.literals_generic_decls()
+        } else {
+            item("")
+        }
+    }
+
+    pub fn generic_decl_with_defaults(&self, ctxt: &ModuleContext) -> Item {
+        if self.has_embedded(ctxt) {
+            ctxt.literals_generic_decls_with_defaults()
+        } else {
+            item("")
+        }
+    }
+
+    pub fn generic_arg(&self, ctxt: &ModuleContext) -> Item {
+        if self.has_embedded(ctxt) {
+            ctxt.literals_generic_arg()
+        } else {
+            item("")
+        }
+    }
+
+    pub fn render(&self, ctxt: &ModuleContext, n: &str) -> impl Emittable {
+        vertical(false, seq![
+            "#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]",
+            match self {
+                TDefinition::Union(items) =>
+                    seq!["pub enum ",
+                         names::render_constructor(n), self.generic_decl_with_defaults(ctxt), " ",
+                         vertical(false, braces(items.iter().map(
+                             |(n, d)| item(d.render(ctxt, item(""), false, n))).collect()))],
+                TDefinition::Simple(s) =>
+                    seq!["pub struct ", s.render(ctxt, self.generic_decl_with_defaults(ctxt), true, n)],
+            }])
+    }
+
+    pub fn has_embedded(&self, ctxt: &ModuleContext) -> bool {
+        self._has_embedded(ctxt, &mut Set::new())
+    }
+
+    fn _has_embedded(&self, ctxt: &ModuleContext, seen: &mut Set<Ref>) -> bool {
+        match self {
+            TDefinition::Union(entries) => entries.iter().any(|(_k, v)| v.has_embedded(ctxt, seen)),
+            TDefinition::Simple(t) => t.has_embedded(ctxt, seen),
+        }
+    }
 }
