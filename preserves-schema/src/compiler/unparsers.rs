@@ -101,7 +101,7 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                       " _support::Unparse", anglebrackets![ctxt.m.any_type()], " for ",
                       names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
                       codeblock![
-                          "type Language = crate::gen::Language<_Value>;",
+                          seq!["type Language = ", ctxt.m.language_type(), ";"],
                           seq!["fn unparse<'a, _LL: Into<&'a Self::Language>>",
                                "(&self, _ctxt: _LL) -> ", ctxt.m.any_type(),
                                " where ", ctxt.m.language_type(), ": 'a ",
