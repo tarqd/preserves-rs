@@ -43,7 +43,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 let dest = pattern_parser(&mut ctxt, pat, "value", None, &mut body);
                                 let dest = dest.as_ref().map(String::as_str);
                                 construct(&ctxt, ctorname, false, &pattern_type(pat), dest, &mut body);
-                                item(seq!["fn ", fname.clone(), ctxt.m.generic_decls(),
+                                item(seq!["fn ", fname.clone(), ctxt.m.generic_static_decls(),
                                           "(_ctxt: &", ctxt.m.language_type(), ", value: &", ctxt.m.any_type(), ") -> ",
                                           "std::result::Result<",
                                           names::render_constructor(n), ty.generic_arg(ctxt.m),
@@ -69,12 +69,12 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
             }
 
-            item(seq!["impl", ctxt.m.generic_decls(),
-                      " _support::Parse", anglebrackets![ctxt.m.language_type(),
-                                                         ctxt.m.any_type()], " for ",
+            item(seq!["impl", ctxt.m.generic_static_decls(),
+                      " _support::Parse", anglebrackets![ctxt.m.any_type()], " for ",
                       names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
-                      block![
-                          seq!["fn parse<'a, _LL: Into<&'a ", ctxt.m.language_type(), ">>",
+                      codeblock![
+                          "type Language = crate::gen::Language<_Value>;",
+                          seq!["fn parse<'a, _LL: Into<&'a Self::Language>>",
                                "(_ctxt: _LL, value: &", ctxt.m.any_type(), ") ",
                                " -> std::result::Result<Self, _support::ParseError>",
                                " where ", ctxt.m.language_type(), ": 'a ",
@@ -166,7 +166,7 @@ fn simple_pattern_parser(
             ctxt.declare_compound(body, &dest, item("std::vec::Vec::new()"));
             body.push(item(seq!["for ", tmp.to_owned(),
                                 " in &", src.to_owned(), brackets![seq![n.to_string() , ".."]],
-                                " ", block(inner)]));
+                                " ", codeblock(inner)]));
             dest
         },
         SimplePattern::Setof { pattern } => {
@@ -178,7 +178,7 @@ fn simple_pattern_parser(
             ctxt.declare_compound(body, &dest, item("preserves::value::Set::new()"));
             body.push(item(seq!["for ", tmp.to_owned(),
                                 " in ", src.to_owned(), ".value().to_set()?",
-                                " ", block(inner)]));
+                                " ", codeblock(inner)]));
             dest
         },
         SimplePattern::Dictof { key, value } => {
@@ -194,7 +194,7 @@ fn simple_pattern_parser(
             ctxt.declare_compound(body, &dest, item("preserves::value::Map::new()"));
             body.push(item(seq!["for (", tmp_key.to_owned(), ", ", tmp_value.to_owned(), ")",
                                 " in ", src.to_owned(), ".value().to_dictionary()?",
-                                " ", block(inner)]));
+                                " ", codeblock(inner)]));
             dest
         },
         SimplePattern::Ref(r) => {

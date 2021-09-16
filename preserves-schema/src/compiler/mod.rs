@@ -40,12 +40,19 @@ pub trait Plugin: std::fmt::Debug {
 }
 
 #[derive(Debug)]
+pub struct ExternalModule {
+    pub path: ModulePath,
+    pub rust_namespace: String,
+    pub rust_language_type: Option<String>,
+}
+
+#[derive(Debug)]
 pub struct CompilerConfig {
     pub bundle: Map<ModulePath, Schema>,
     pub output_dir: PathBuf,
     pub fully_qualified_module_prefix: String,
     pub support_crate: String,
-    pub module_aliases: Map<ModulePath, String>,
+    pub external_modules: Map<ModulePath, ExternalModule>,
     pub plugins: Vec<Box<dyn Plugin>>,
 }
 
@@ -59,13 +66,20 @@ impl CompilerConfig {
             output_dir: output_dir,
             fully_qualified_module_prefix: fully_qualified_module_prefix,
             support_crate: "preserves_schema".to_owned(),
-            module_aliases: Map::new(),
+            external_modules: Map::new(),
             plugins: vec![
                 Box::new(types::TypePlugin),
                 Box::new(readers::ReaderPlugin),
                 Box::new(parsers::ParserPlugin),
                 Box::new(unparsers::UnparserPlugin),
             ],
+        }
+    }
+
+    pub fn add_external_module(&mut self, m: ExternalModule) {
+        let path = m.path.clone();
+        if self.external_modules.insert(path.clone(), m).is_some() {
+            panic!("Duplicate external module installed: {:?}", path)
         }
     }
 
@@ -253,8 +267,8 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
         lines.push("".to_owned());
         lines.push(Formatter::to_string(item(seq![
             "impl", anglebrackets!["N: preserves::value::NestedValue"],
-            " Default for Language<N> ", block![
-                seq!["fn default() -> Self ", block![
+            " Default for Language<N> ", codeblock![
+                seq!["fn default() -> Self ", codeblock![
                     seq!["Language ", vertical(false, braces(b.literals.iter().map(|(value, name)| {
                         let bs = preserves::value::PackedWriter::encode_iovalue(&value).unwrap();
                         item(format!("{}: /* {:?} */ _support::decode_lit(&vec!{:?}).unwrap()",

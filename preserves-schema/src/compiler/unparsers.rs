@@ -72,7 +72,7 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 Definition::Or { pattern_0, pattern_1, pattern_n } => {
                     let mut ps = vec![&**pattern_0, &**pattern_1];
                     ps.extend(pattern_n);
-                    body.push(item(seq!["match self ", block(ps.iter().map(
+                    body.push(item(seq!["match self ", codeblock(ps.iter().map(
                         | NamedAlternative { variant_label: name, pattern: pat } | ctxt.branch(|ctxt| {
                             let ctorname = item(name![names::render_constructor(n), names::render_constructor(name)]);
                             let (patpat, vc) = destruct(ctxt, ctorname, false, &pattern_type(pat));
@@ -97,15 +97,15 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
             }
 
-            item(seq!["impl", ctxt.m.generic_decls(),
-                      " _support::Unparse", anglebrackets![ctxt.m.language_type(),
-                                                           ctxt.m.any_type()], " for ",
+            item(seq!["impl", ctxt.m.generic_static_decls(),
+                      " _support::Unparse", anglebrackets![ctxt.m.any_type()], " for ",
                       names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
-                      block![
-                          seq!["fn unparse<'a, _LL: Into<&'a ", ctxt.m.language_type(), ">>",
+                      codeblock![
+                          "type Language = crate::gen::Language<_Value>;",
+                          seq!["fn unparse<'a, _LL: Into<&'a Self::Language>>",
                                "(&self, _ctxt: _LL) -> ", ctxt.m.any_type(),
                                " where ", ctxt.m.language_type(), ": 'a ",
-                               block(body)]]])
+                               codeblock(body)]]])
         });
 }
 
@@ -162,7 +162,7 @@ fn simple_pattern_unparser(
             let tmp = ctxt.gentempname();
             fields_sink.body.push(item(seq![
                 "for ", tmp.to_owned(), " in ",
-                src.as_ref().unwrap().to_owned(), " ", block![
+                src.as_ref().unwrap().to_owned(), " ", codeblock![
                     seq![fields_sink.vec_expr.clone(), ".push(",
                          simple_pattern_unparser(ctxt,
                                                  pattern,
@@ -265,7 +265,7 @@ fn pattern_unparser(
                             named_pattern_unparser(ctxt, &promote(value_pat), &normal_none(vc.is_struct))], ";"]));
                     }
                     body.push(item(seq!["preserves::value::Value::Dictionary(", dtmp, ").wrap()"]));
-                    item(block(body))
+                    item(codeblock(body))
                 }
             }
         },
@@ -295,7 +295,7 @@ fn sequenceify<'a>(
 
 fn finish(mut fields_sink: FieldsSink) -> Item {
     fields_sink.body.push(fields_sink.finish);
-    item(block(fields_sink.body))
+    item(codeblock(fields_sink.body))
 }
 
 fn fixed_sequence_parser(

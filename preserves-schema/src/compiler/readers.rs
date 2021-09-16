@@ -73,7 +73,7 @@ impl BoundaryTracker {
             "while !r.close_compound", parens![
                 seq!["&mut ", self.tracker_name.clone()],
                 seq!["&", self.item_expr]], "? ",
-            block(inner)]))
+            codeblock(inner)]))
     }
 }
 
@@ -109,7 +109,7 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                                     "std::result::Result<",
                                     names::render_constructor(n), ty.generic_arg(ctxt.m),
                                     ", _support::ParseError> ",
-                                    block(body)])
+                                    codeblock(body)])
                             });
                         body.push(item(seq![
                             "match ", fname, "(r) { ",
@@ -145,10 +145,10 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                                        "_Value: preserves::value::NestedValue",
                                        "R: _support::Reader<'de, _Value>"], " ",
                 "_support::Deserialize", anglebrackets!["'de", "_Value", "R"], " ",
-                "for ", names::render_constructor(n), ty.generic_arg(ctxt.m), " ", block![
+                "for ", names::render_constructor(n), ty.generic_arg(ctxt.m), " ", codeblock![
                     seq!["fn deserialize(r: &mut R) -> ",
                          "std::result::Result<Self, _support::ParseError> ",
-                         block(body)]]])
+                         codeblock(body)]]])
         });
 }
 
@@ -238,7 +238,7 @@ fn read_expected_literal_seqs(
             None => {
                 let mut inner = Vec::new();
                 group.into_iter().next().unwrap().1(ctxt, &mut inner);
-                cases.push(item(seq!["preserves::value::Token::End => ", block(inner)]));
+                cases.push(item(seq!["preserves::value::Token::End => ", codeblock(inner)]));
             },
             Some(h) => {
                 let tails = group.into_iter().map(|(mut vs, f)| {
@@ -252,7 +252,7 @@ fn read_expected_literal_seqs(
         }
     }
     cases.extend(read_expected_literals_cases(ctxt, nested));
-    body.push(item(seq!["match r.next_token(true)? ", block(cases)]));
+    body.push(item(seq!["match r.next_token(true)? ", codeblock(cases)]));
 }
 
 fn read_expected_literals_cases(
@@ -287,10 +287,10 @@ fn read_expected_literals_cases(
                                 format!(" if w == {}", escape_string(p.0.value().to_symbol().unwrap())),
                         },
                         " => ",
-                        block(inner)]));
+                        codeblock(inner)]));
                 }
                 subcases.push(item(seq!["_ => return ", ctxt.err_code(), "?,"]));
-                item(seq!["preserves::value::Token::Atom(v) => match v.value() ", block(subcases)])
+                item(seq!["preserves::value::Token::Atom(v) => match v.value() ", codeblock(subcases)])
             }
             ValueClass::Compound(CompoundClass::Record) => {
                 let mut subcases = Vec::new();
@@ -300,7 +300,7 @@ fn read_expected_literals_cases(
                 }).collect());
                 item(seq![
                     "preserves::value::Token::Compound(preserves::value::CompoundClass::Record) => ",
-                    block(subcases)])
+                    codeblock(subcases)])
             }
             ValueClass::Compound(CompoundClass::Sequence) => {
                 let mut subcases = Vec::new();
@@ -310,7 +310,7 @@ fn read_expected_literals_cases(
                 }).collect());
                 item(seq![
                     "preserves::value::Token::Compound(preserves::value::CompoundClass::Sequence) => ",
-                    block(subcases)])
+                    codeblock(subcases)])
             }
             ValueClass::Compound(CompoundClass::Set) => {
                 panic!("Sets in literal constants in Schema not yet supported");
@@ -333,7 +333,7 @@ fn read_expected_literals(
     possibilities: LiteralCases,
 ) {
     let cases = read_expected_literals_cases(ctxt, possibilities);
-    body.push(item(seq!["match r.next_token(true)? ", block(cases)]));
+    body.push(item(seq!["match r.next_token(true)? ", codeblock(cases)]));
 }
 
 fn simple_pattern_reader(

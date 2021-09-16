@@ -19,37 +19,57 @@ use std::sync::Arc;
 
 use thiserror::Error;
 
-pub trait Parse<L, Value: NestedValue>: Sized {
-    fn parse<'a, LL: Into<&'a L>>(language: LL, value: &Value) -> Result<Self, ParseError> where L: 'a;
+pub trait Parse<Value: NestedValue>: Sized {
+    type Language;
+
+    fn parse<'a, LL: Into<&'a Self::Language>>(language: LL, value: &Value) ->
+        Result<Self, ParseError> where Self::Language: 'a;
 }
 
-impl<Value: NestedValue> Parse<(), Value> for Value {
-    fn parse<'a, LL: Into<&'a ()>>(_language: LL, value: &Value) -> Result<Self, ParseError> {
+impl<Value: NestedValue> Parse<Value> for Value {
+    type Language = ();
+
+    fn parse<'a, LL: Into<&'a Self::Language>>(_language: LL, value: &Value) ->
+        Result<Self, ParseError> where Self::Language: 'a
+    {
         Ok(value.clone())
     }
 }
 
-pub trait Unparse<L, Value: NestedValue> {
-    fn unparse<'a, LL: Into<&'a L>>(&self, language: LL) -> Value where L: 'a;
+pub trait Unparse<Value: NestedValue> {
+    type Language;
+
+    fn unparse<'a, LL: Into<&'a Self::Language>>(&self, language: LL) ->
+        Value where Self::Language: 'a;
 }
 
-impl<Value: NestedValue> Unparse<(), Value> for Value {
-    fn unparse<'a, LL: Into<&'a ()>>(&self, _language: LL) -> Value {
+impl<Value: NestedValue> Unparse<Value> for Value {
+    type Language = ();
+
+    fn unparse<'a, LL: Into<&'a Self::Language>>(&self, _language: LL) ->
+        Value where Self::Language: 'a
+    {
         self.clone()
     }
 }
 
-pub trait Codec<L, N: NestedValue> {
-    fn parse<T: Parse<L, N>>(&self, value: &N) -> Result<T, ParseError>;
-    fn unparse<T: Unparse<L, N>>(&self, value: &T) -> N;
+pub trait Codec<N: NestedValue, LL> {
+    fn parse<T: Parse<N>>(&self, value: &N) -> Result<T, ParseError>
+    where for<'a> &'a LL: Into<&'a T::Language>;
+    fn unparse<T: Unparse<N>>(&self, value: &T) -> N
+    where for<'a> &'a LL: Into<&'a T::Language>;
 }
 
-impl<L, N: NestedValue, LL> Codec<L, N> for LL where for<'a> &'a LL: Into<&'a L> {
-    fn parse<T: Parse<L, N>>(&self, value: &N) -> Result<T, ParseError> {
+impl<N: NestedValue + 'static, LL> Codec<N, LL> for LL {
+    fn parse<T: Parse<N>>(&self, value: &N) -> Result<T, ParseError>
+    where for<'a> &'a LL: Into<&'a T::Language>
+    {
         T::parse(self, value)
     }
 
-    fn unparse<T: Unparse<L, N>>(&self, value: &T) -> N {
+    fn unparse<T: Unparse<N>>(&self, value: &T) -> N
+    where for<'a> &'a LL: Into<&'a T::Language>
+    {
         value.unparse(self)
     }
 }

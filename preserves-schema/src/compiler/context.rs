@@ -83,7 +83,7 @@ impl<'b> BundleContext<'b> {
             panic!("BundleContext::type_for_name with module-relative ref {:?}", r);
         }
         let result = self.types.get(r);
-        if result.is_none() && !self.config.module_aliases.contains_key(&r.module.0) {
+        if result.is_none() && !self.config.external_modules.contains_key(&r.module.0) {
             panic!("Attempted to lookup unknown type {:?}", r)
         }
         result
@@ -151,7 +151,7 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
     }
 
     pub fn render_ref(&self, r: &Ref, style: RefRenderStyle) -> Item {
-        let base = match self.bundle.config.module_aliases.get(&r.module.0) {
+        let base = match self.bundle.config.external_modules.get(&r.module.0) {
             None =>
                 if r.module.0.is_empty() {
                     item(r.name.to_owned())
@@ -162,8 +162,8 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
                     items.push(item(r.name.to_owned()));
                     item(name(items))
                 }
-            Some(s) =>
-                item(name![s.to_owned(), r.name.to_owned()])
+            Some(xm) =>
+                item(name![xm.rust_namespace.clone(), r.name.to_owned()])
         };
         let q = self.ref_has_embedded(r);
         match style {
@@ -186,6 +186,10 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
 
     pub fn generic_decls(&self) -> Item {
         item(anglebrackets!["_Value: preserves::value::NestedValue"])
+    }
+
+    pub fn generic_static_decls(&self) -> Item {
+        item(anglebrackets!["_Value: preserves::value::NestedValue + 'static"])
     }
 
     pub fn generic_decls_with_defaults(&self) -> Item {

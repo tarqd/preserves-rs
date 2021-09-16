@@ -336,6 +336,10 @@ pub mod constructors {
         v.set_vertical_mode(if spaced { VerticalMode::ExtraNewline } else { VerticalMode::Normal });
         v
     }
+
+    pub fn indented(sequence: Sequence) -> Grouping {
+        Grouping { sequence, open: "", close: "" }
+    }
 }
 
 pub mod macros {
