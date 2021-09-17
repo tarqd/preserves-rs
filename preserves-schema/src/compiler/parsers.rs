@@ -43,7 +43,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 let dest = pattern_parser(&mut ctxt, pat, "value", None, &mut body);
                                 let dest = dest.as_ref().map(String::as_str);
                                 construct(&ctxt, ctorname, false, &pattern_type(pat), dest, &mut body);
-                                item(seq!["fn ", fname.clone(), ctxt.m.generic_static_decls(),
+                                item(seq!["fn ", fname.clone(), ctxt.m.generic_decls(),
                                           "(_ctxt: &", ctxt.m.language_type(), ", value: &", ctxt.m.any_type(), ") -> ",
                                           "std::result::Result<",
                                           names::render_constructor(n), ty.generic_arg(ctxt.m),
@@ -69,15 +69,12 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
             }
 
-            item(seq!["impl", ctxt.m.generic_static_decls(),
-                      " _support::Parse", anglebrackets![ctxt.m.any_type()], " for ",
+            item(seq!["impl<'a, _L: Into<&'a ", ctxt.m.language_type(), ">, ", ctxt.m.any_type(), ": preserves::value::NestedValue + 'a>",
+                      " _support::Parse", anglebrackets!["_L", ctxt.m.any_type()], " for ",
                       names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
                       codeblock![
-                          seq!["type Language = ", ctxt.m.language_type(), ";"],
-                          seq!["fn parse<'a, _LL: Into<&'a Self::Language>>",
-                               "(_ctxt: _LL, value: &", ctxt.m.any_type(), ") ",
-                               " -> std::result::Result<Self, _support::ParseError>",
-                               " where ", ctxt.m.language_type(), ": 'a ",
+                          seq!["fn parse(_ctxt: _L, value: &", ctxt.m.any_type(), ")",
+                               " -> std::result::Result<Self, _support::ParseError> ",
                                codeblock(body)]]])
         });
 }

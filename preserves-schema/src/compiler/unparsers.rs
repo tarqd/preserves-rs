@@ -97,14 +97,11 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
             }
 
-            item(seq!["impl", ctxt.m.generic_static_decls(),
-                      " _support::Unparse", anglebrackets![ctxt.m.any_type()], " for ",
+            item(seq!["impl<'a, _L: Into<&'a ", ctxt.m.language_type(), ">, ", ctxt.m.any_type(), ": preserves::value::NestedValue + 'a>",
+                      " _support::Unparse", anglebrackets!["_L", ctxt.m.any_type()], " for ",
                       names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
                       codeblock![
-                          seq!["type Language = ", ctxt.m.language_type(), ";"],
-                          seq!["fn unparse<'a, _LL: Into<&'a Self::Language>>",
-                               "(&self, _ctxt: _LL) -> ", ctxt.m.any_type(),
-                               " where ", ctxt.m.language_type(), ": 'a ",
+                          seq!["fn unparse(&self, _ctxt: _L) -> ", ctxt.m.any_type(), " ",
                                codeblock(body)]]])
         });
 }
