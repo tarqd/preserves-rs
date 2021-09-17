@@ -74,7 +74,11 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
             }
 
-            item(seq!["impl<'a, _L: Copy + Into<&'a ", ctxt.m.language_type(), ">, ", ctxt.m.any_type(), ": preserves::value::NestedValue + 'a>",
+            item(seq!["impl",
+                      anglebrackets![
+                          "'a",
+                          seq!["_L: Copy + Into<&'a ", ctxt.m.language_type(), ">"],
+                          seq![ctxt.m.any_type(), ": preserves::value::NestedValue + 'a"]],
                       " _support::Parse", anglebrackets!["_L", ctxt.m.any_type()], " for ",
                       names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
                       codeblock![

@@ -114,6 +114,10 @@ impl<'b> BundleContext<'b> {
         f(&mut m);
         items.entry(mode).or_default().extend(m.extract());
     }
+
+    pub fn language_struct_name(&self) -> &'static str {
+        "Language"
+    }
 }
 
 impl<'m, 'b> ModuleContext<'m, 'b> {
@@ -189,7 +193,9 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
     }
 
     pub fn language_base_type(&self) -> Item {
-        item(format!("{}::Language", self.bundle.config.fully_qualified_module_prefix))
+        item(format!("{}::{}",
+                     self.bundle.config.fully_qualified_module_prefix,
+                     self.bundle.language_struct_name()))
     }
 
     pub fn extract(&mut self) -> Vec<Item> {

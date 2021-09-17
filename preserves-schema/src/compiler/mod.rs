@@ -260,16 +260,16 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
 
         lines.push("#[allow(non_snake_case)]".to_owned());
         lines.push(Formatter::to_string(item(seq![
-            "pub struct Language", anglebrackets!["N: preserves::value::NestedValue"], " ",
+            "pub struct ", b.language_struct_name(), anglebrackets!["N: preserves::value::NestedValue"], " ",
             vertical(false, braces(b.literals.iter().map(
                 |(value, name)| item(format!("pub {}: N /* {:?} */", name, value))).collect()))
         ])));
         lines.push("".to_owned());
         lines.push(Formatter::to_string(item(seq![
             "impl", anglebrackets!["N: preserves::value::NestedValue"],
-            " Default for Language<N> ", codeblock![
+            " Default for ", b.language_struct_name(), "<N> ", codeblock![
                 seq!["fn default() -> Self ", codeblock![
-                    seq!["Language ", vertical(false, braces(b.literals.iter().map(|(value, name)| {
+                    seq![b.language_struct_name(), " ", vertical(false, braces(b.literals.iter().map(|(value, name)| {
                         let bs = preserves::value::PackedWriter::encode_iovalue(&value).unwrap();
                         item(format!("{}: /* {:?} */ _support::decode_lit(&vec!{:?}).unwrap()",
                                      name,
