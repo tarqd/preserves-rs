@@ -27,7 +27,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
     m.define_function(
         n,
         |mut ctxt| {
-            let mut body = vec![item("let _ctxt = _ctxt.into();")];
+            let mut body = vec![];
 
             match d {
                 Definition::Or { pattern_0, pattern_1, pattern_n } => {
@@ -43,8 +43,13 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 let dest = pattern_parser(&mut ctxt, pat, "value", None, &mut body);
                                 let dest = dest.as_ref().map(String::as_str);
                                 construct(&ctxt, ctorname, false, &pattern_type(pat), dest, &mut body);
-                                item(seq!["fn ", fname.clone(), ctxt.m.generic_decls(),
-                                          "(_ctxt: &", ctxt.m.language_type(), ", value: &", ctxt.m.any_type(), ") -> ",
+
+                                item(seq!["fn ", fname.clone(),
+                                          anglebrackets![
+                                              "'a",
+                                              seq!["_L: Copy + Into<&'a ", ctxt.m.language_type(), ">"],
+                                              seq![ctxt.m.any_type(), ": preserves::value::NestedValue + 'a"]],
+                                          "(_ctxt: _L, value: &", ctxt.m.any_type(), ") -> ",
                                           "std::result::Result<",
                                           names::render_constructor(n), ty.generic_arg(ctxt.m),
                                           ", _support::ParseError> ",
@@ -69,7 +74,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 }
             }
 
-            item(seq!["impl<'a, _L: Into<&'a ", ctxt.m.language_type(), ">, ", ctxt.m.any_type(), ": preserves::value::NestedValue + 'a>",
+            item(seq!["impl<'a, _L: Copy + Into<&'a ", ctxt.m.language_type(), ">, ", ctxt.m.any_type(), ": preserves::value::NestedValue + 'a>",
                       " _support::Parse", anglebrackets!["_L", ctxt.m.any_type()], " for ",
                       names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
                       codeblock![

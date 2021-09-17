@@ -99,7 +99,7 @@ impl<'b> BundleContext<'b> {
             _ => prefix
         };
         let next_id = next_id.to_case(Case::UpperSnake);
-        format!("&_ctxt.{}", self.literals.entry(v.clone()).or_insert(next_id))
+        format!("&_ctxt.into().{}", self.literals.entry(v.clone()).or_insert(next_id))
     }
 
     pub fn generate_module<F: FnOnce(&mut ModuleContext)>(
