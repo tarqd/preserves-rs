@@ -195,8 +195,8 @@ impl TField {
     fn render(&self, ctxt: &ModuleContext, box_needed: bool) -> impl Emittable {
         match self {
             TField::Unit => seq!["()"],
-            TField::Any => seq!["_Value"],
-            TField::Embedded => seq!["_Value::Embedded"],
+            TField::Any => seq![ctxt.any_type()],
+            TField::Embedded => seq![ctxt.any_type(), "::Embedded"],
             TField::Array(t) => seq!["std::vec::Vec<", t.render(ctxt, false), ">"],
             TField::Set(t) => seq!["preserves::value::Set<", t.render(ctxt, false), ">"],
             TField::Map(k, v) => seq!["preserves::value::Map",
@@ -267,7 +267,8 @@ impl TSimple {
 impl TDefinition {
     pub fn generic_decl(&self, ctxt: &ModuleContext) -> Item {
         if self.has_embedded(ctxt.bundle) {
-            ctxt.generic_decls()
+            item(anglebrackets![
+                seq![ctxt.any_type(), ": preserves::value::NestedValue"]])
         } else {
             item("")
         }
@@ -275,7 +276,12 @@ impl TDefinition {
 
     pub fn generic_decl_with_defaults(&self, ctxt: &ModuleContext) -> Item {
         if self.has_embedded(ctxt.bundle) {
-            ctxt.generic_decls_with_defaults()
+            item(anglebrackets![
+                seq![ctxt.any_type(), ": preserves::value::NestedValue = ",
+                     match ctxt.schema.embedded_type {
+                         EmbeddedTypeName::False => "preserves::value::IOValue",
+                         EmbeddedTypeName::Ref(_) => "_Any",
+                     }]])
         } else {
             item("")
         }
@@ -283,7 +289,7 @@ impl TDefinition {
 
     pub fn generic_arg(&self, ctxt: &ModuleContext) -> Item {
         if self.has_embedded(ctxt.bundle) {
-            ctxt.generic_arg()
+            item(anglebrackets![ctxt.any_type()])
         } else {
             item("")
         }

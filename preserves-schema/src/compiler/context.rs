@@ -170,7 +170,7 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
             RefRenderStyle::Bare =>
                 base,
             RefRenderStyle::Qualified =>
-                if q { item(seq![base, anglebrackets!["_Value"]]) } else { base },
+                if q { item(seq![base, anglebrackets![self.any_type()]]) } else { base },
         }
     }
 
@@ -184,30 +184,8 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
         // ^ TODO: should the "false" be configurable?
     }
 
-    pub fn generic_decls(&self) -> Item {
-        item(anglebrackets!["_Value: preserves::value::NestedValue"])
-    }
-
-    pub fn generic_static_decls(&self) -> Item {
-        item(anglebrackets!["_Value: preserves::value::NestedValue + 'static"])
-    }
-
-    pub fn generic_decls_with_defaults(&self) -> Item {
-        item(anglebrackets![
-            seq!["_Value: preserves::value::NestedValue = ",
-                 if self.schema.embedded_type == EmbeddedTypeName::False {
-                     "preserves::value::IOValue"
-                 } else {
-                     "_Any"
-                 }]])
-    }
-
-    pub fn generic_arg(&self) -> Item {
-        item("<_Value>")
-    }
-
     pub fn language_type(&self) -> Item {
-        item(seq![self.language_base_type(), self.generic_arg()])
+        item(seq![self.language_base_type(), anglebrackets![self.any_type()]])
     }
 
     pub fn language_base_type(&self) -> Item {
