@@ -191,6 +191,37 @@ pub fn field_type(p: &SimplePattern) -> TField {
     }
 }
 
+struct WalkState<'a, 'b> {
+    ctxt: &'a BundleContext<'b>,
+    current_module_path: ModulePath,
+    seen: Set<Ref>,
+}
+
+impl<'a, 'b> WalkState<'a, 'b> {
+    fn cycle_check<R, Ks: FnOnce(&mut Self, Option<&TDefinition>) -> R, Kf: FnOnce() -> R>(
+        &mut self,
+        r: &Ref,
+        ks: Ks,
+        kf: Kf,
+    ) -> R {
+        let r = r.qualify(&self.current_module_path);
+        if self.seen.contains(&r) {
+            kf()
+        } else {
+            self.seen.insert(r.clone());
+            match self.ctxt.type_for_name(&r) {
+                Some(ty) => {
+                    let saved = std::mem::replace(&mut self.current_module_path, ty.self_ref.module.clone());
+                    let result = ks(self, Some(ty));
+                    self.current_module_path = saved;
+                    result
+                },
+                None => ks(self, None),
+            }
+        }
+    }
+}
+
 impl TField {
     fn render(&self, ctxt: &ModuleContext, box_needed: bool) -> impl Emittable {
         match self {
@@ -213,28 +244,39 @@ impl TField {
         }
     }
 
-    pub fn has_embedded(&self, default_module_path: &ModulePath, ctxt: &BundleContext, seen: &mut Set<Ref>) -> bool {
+    fn language_types(&self, s: &mut WalkState, ts: &mut Set<String>) {
         match self {
-            TField::Unit => false,
-            TField::Any => true, // at least potentially true
-            TField::Embedded => true,
-            TField::Array(f) => f.has_embedded(default_module_path, ctxt, seen),
-            TField::Set(f) => f.has_embedded(default_module_path, ctxt, seen),
-            TField::Map(k, v) =>
-                k.has_embedded(default_module_path, ctxt, seen) ||
-                v.has_embedded(default_module_path, ctxt, seen),
-            TField::Ref(r) => {
-                let r = r.qualify(default_module_path);
-                if seen.contains(&r) {
-                    false
-                } else {
-                    seen.insert(r.clone());
-                    ctxt.type_for_name(&r).map(|ty| ty._has_embedded(ctxt, seen)).unwrap_or(false)
-                    // ^ TODO: should the "false" be configurable?
-                    // cf. ModuleContext::ref_has_embedded.
-                }
+            TField::Unit | TField::Any | TField::Embedded | TField::Base(_) => (),
+            TField::Array(f) => f.language_types(s, ts),
+            TField::Set(f) => f.language_types(s, ts),
+            TField::Map(k, v) => {
+                k.language_types(s, ts);
+                v.language_types(s, ts);
             }
-            TField::Base(_) => false,
+            TField::Ref(r) =>
+                s.cycle_check(r, |s,t| match t {
+                    Some(ty) => ty._language_types(s, ts),
+                    None => {
+                        let xmts = &s.ctxt.config.external_modules.get(&r.module.0).unwrap()
+                            .rust_language_types;
+                        if let Some(f) = xmts.definitions.get(&r.name).or(xmts.fallback.as_ref()) {
+                            ts.extend(f(s.ctxt.any_type()));
+                        }
+                    }
+                }, || ()),
+        }
+    }
+
+    fn has_embedded(&self, s: &mut WalkState) -> bool {
+        match self {
+            TField::Unit | TField::Base(_) => false,
+            TField::Any | TField::Embedded => true, // at least potentially true
+            TField::Array(f) => f.has_embedded(s),
+            TField::Set(f) => f.has_embedded(s),
+            TField::Map(k, v) => k.has_embedded(s) || v.has_embedded(s),
+            TField::Ref(r) =>
+                // v TODO: should the "false" be configurable? cf. ModuleContext::ref_has_embedded.
+                s.cycle_check(r, |s,t| t.map(|t| t._has_embedded(s)).unwrap_or(false), || false),
         }
     }
 }
@@ -254,12 +296,17 @@ impl TSimple {
              }]
     }
 
-    pub fn has_embedded(&self, default_module_path: &ModulePath, ctxt: &BundleContext, seen: &mut Set<Ref>) -> bool {
+    fn language_types(&self, s: &mut WalkState, ts: &mut Set<String>) {
         match self {
-            TSimple::Field(f) =>
-                f.has_embedded(default_module_path, ctxt, seen),
-            TSimple::Record(TRecord(fs)) =>
-                fs.iter().any(|(_k, v)| v.has_embedded(default_module_path, ctxt, seen)),
+            TSimple::Field(f) => f.language_types(s, ts),
+            TSimple::Record(TRecord(fs)) => fs.iter().for_each(|(_k, v)| v.language_types(s, ts)),
+        }
+    }
+
+    fn has_embedded(&self, s: &mut WalkState) -> bool {
+        match self {
+            TSimple::Field(f) => f.has_embedded(s),
+            TSimple::Record(TRecord(fs)) => fs.iter().any(|(_k, v)| v.has_embedded(s)),
         }
     }
 }
@@ -309,16 +356,39 @@ impl TDefinition {
             }])
     }
 
-    pub fn has_embedded(&self, ctxt: &BundleContext) -> bool {
-        self._has_embedded(ctxt, &mut Set::new())
+    fn walk_state<'a, 'b>(&self, ctxt: &'a BundleContext<'b>) -> WalkState<'a, 'b> {
+        WalkState {
+            current_module_path: self.self_ref.module.clone(),
+            ctxt,
+            seen: Set::new(),
+        }
     }
 
-    fn _has_embedded(&self, ctxt: &BundleContext, seen: &mut Set<Ref>) -> bool {
+    pub fn language_types(&self, ctxt: &BundleContext) -> Set<String> {
+        let mut ts = Set::new();
+        self._language_types(&mut self.walk_state(ctxt), &mut ts);
+        ts
+    }
+
+    fn _language_types(&self, s: &mut WalkState, ts: &mut Set<String>) {
         match &self.body {
-            TDefinitionBody::Union(entries) =>
-                entries.iter().any(|(_k, v)| v.has_embedded(&self.self_ref.module, ctxt, seen)),
-            TDefinitionBody::Simple(t) =>
-                t.has_embedded(&self.self_ref.module, ctxt, seen),
+            TDefinitionBody::Union(entries) => entries.iter().for_each(|(_k, v)| v.language_types(s, ts)),
+            TDefinitionBody::Simple(t) => t.language_types(s, ts),
+        }
+    }
+
+    pub fn has_embedded(&self, ctxt: &BundleContext) -> bool {
+        self._has_embedded(&mut WalkState {
+            current_module_path: self.self_ref.module.clone(),
+            ctxt,
+            seen: Set::new(),
+        })
+    }
+
+    fn _has_embedded(&self, s: &mut WalkState) -> bool {
+        match &self.body {
+            TDefinitionBody::Union(entries) => entries.iter().any(|(_k, v)| v.has_embedded(s)),
+            TDefinitionBody::Simple(t) => t.has_embedded(s),
         }
     }
 }

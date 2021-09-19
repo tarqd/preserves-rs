@@ -78,6 +78,10 @@ impl<'b> BundleContext<'b> {
         }
     }
 
+    pub fn any_type(&self) -> &'static str {
+        "_Value"
+    }
+
     pub fn type_for_name(&self, r: &Ref) -> Option<&types::TDefinition> {
         if r.module.0.is_empty() {
             panic!("BundleContext::type_for_name with module-relative ref {:?}", r);
@@ -99,7 +103,9 @@ impl<'b> BundleContext<'b> {
             _ => prefix
         };
         let next_id = next_id.to_case(Case::UpperSnake);
-        format!("&_ctxt.into().{}", self.literals.entry(v.clone()).or_insert(next_id))
+        format!("&<_L as Into<&'a {}>>::into(_ctxt).{}",
+                self.language_type(),
+                self.literals.entry(v.clone()).or_insert(next_id))
     }
 
     pub fn generate_module<F: FnOnce(&mut ModuleContext)>(
@@ -118,6 +124,16 @@ impl<'b> BundleContext<'b> {
     pub fn language_struct_name(&self) -> &'static str {
         "Language"
     }
+
+    pub fn language_type_base(&self) -> String {
+        format!("{}::{}",
+                self.config.fully_qualified_module_prefix.clone(),
+                self.language_struct_name())
+    }
+
+    pub fn language_type(&self) -> String {
+        format!("{}<{}>", self.language_type_base(), self.any_type())
+    }
 }
 
 impl<'m, 'b> ModuleContext<'m, 'b> {
@@ -135,6 +151,10 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
             functiondefs: Vec::new(),
             mode,
         }
+    }
+
+    pub fn any_type(&self) -> &'static str {
+        self.bundle.any_type()
     }
 
     pub fn reset_mode(&mut self) {
@@ -178,21 +198,20 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
         }
     }
 
-    pub fn any_type(&self) -> &'static str {
-        "_Value"
-    }
-
     pub fn ref_has_embedded(&self, r: &Ref) -> bool {
         let r = r.qualify(&self.module_path);
         self.bundle.type_for_name(&r).map(|ty| ty.has_embedded(self.bundle)).unwrap_or(false)
         // ^ TODO: should the "false" be configurable?
     }
 
-    pub fn language_type(&self) -> Item {
-        item(seq![self.bundle.config.fully_qualified_module_prefix.clone(),
-                  "::",
-                  self.bundle.language_struct_name(),
-                  anglebrackets![self.any_type()]])
+    pub fn parse_unparse_generic_decls(&self, ty: &types::TDefinition) -> Item {
+        let mut lts = ty.language_types(self.bundle);
+        lts.insert(self.bundle.language_type());
+        item(anglebrackets![
+            "'a",
+            seq!["_L: Copy",
+                 seq(lts.into_iter().map(|t| item(seq![" + Into<&'a ", t, ">"])).collect())],
+            seq![self.any_type(), ": preserves::value::NestedValue + 'a"]])
     }
 
     pub fn extract(&mut self) -> Vec<Item> {

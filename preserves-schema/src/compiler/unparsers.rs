@@ -98,10 +98,7 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
             }
 
             item(seq!["impl",
-                      anglebrackets![
-                          "'a",
-                          seq!["_L: Copy + Into<&'a ", ctxt.m.language_type(), ">"],
-                          seq![ctxt.m.any_type(), ": preserves::value::NestedValue + 'a"]],
+                      ctxt.m.parse_unparse_generic_decls(&ty),
                       " _support::Unparse", anglebrackets!["_L", ctxt.m.any_type()], " for ",
                       names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
                       codeblock![

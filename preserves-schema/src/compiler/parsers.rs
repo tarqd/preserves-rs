@@ -45,10 +45,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 construct(&ctxt, ctorname, false, &pattern_type(pat), dest, &mut body);
 
                                 item(seq!["fn ", fname.clone(),
-                                          anglebrackets![
-                                              "'a",
-                                              seq!["_L: Copy + Into<&'a ", ctxt.m.language_type(), ">"],
-                                              seq![ctxt.m.any_type(), ": preserves::value::NestedValue + 'a"]],
+                                          ctxt.m.parse_unparse_generic_decls(&ty),
                                           "(_ctxt: _L, value: &", ctxt.m.any_type(), ") -> ",
                                           "std::result::Result<",
                                           names::render_constructor(n), ty.generic_arg(ctxt.m),
@@ -75,10 +72,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
             }
 
             item(seq!["impl",
-                      anglebrackets![
-                          "'a",
-                          seq!["_L: Copy + Into<&'a ", ctxt.m.language_type(), ">"],
-                          seq![ctxt.m.any_type(), ": preserves::value::NestedValue + 'a"]],
+                      ctxt.m.parse_unparse_generic_decls(&ty),
                       " _support::Parse", anglebrackets!["_L", ctxt.m.any_type()], " for ",
                       names::render_constructor(n), ty.generic_arg(ctxt.m), " ",
                       codeblock![

@@ -35,11 +35,7 @@ fn main() -> Result<(), Error> {
             (pieces[0], pieces[1])
         };
         let modulepath: Vec<String> = modulepath_str.split('.').map(str::to_owned).collect();
-        config.add_external_module(ExternalModule {
-            path: modulepath,
-            rust_namespace: target.to_owned(),
-            rust_language_type: None,
-        });
+        config.add_external_module(ExternalModule::new(modulepath, target));
     }
     if let Some(c) = args.support_crate {
         config.support_crate = c;

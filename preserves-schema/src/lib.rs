@@ -50,3 +50,31 @@ mod tests {
         Ok(())
     }
 }
+
+#[macro_export]
+macro_rules! define_language {
+    ($fname:ident () : $lang:ident < $default_value:ty > { $($field:ident : $($type:ident)::+ ,)* }) => {
+        pub struct $lang<N: $crate::support::preserves::value::NestedValue> {
+            $(pub $field: std::sync::Arc<$($type)::*<N>>),*
+        }
+
+        $(impl<'a, N: $crate::support::preserves::value::NestedValue> From<&'a $lang<N>> for &'a $($type)::*<N> {
+            fn from(v: &'a $lang<N>) -> Self {
+                &v.$field
+            }
+        })*
+
+        mod $fname {
+            use super::*;
+            lazy_static::lazy_static! {
+                pub static ref GLOBAL_LANG: $lang<$default_value> = $lang {
+                    $($field: std::sync::Arc::new($($type)::*::default())),*
+                };
+            }
+        }
+
+        pub fn $fname() -> &'static $lang<$default_value> {
+            &*$fname::GLOBAL_LANG
+        }
+    };
+}
