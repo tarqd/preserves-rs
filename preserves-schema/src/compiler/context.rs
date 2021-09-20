@@ -82,6 +82,10 @@ impl<'b> BundleContext<'b> {
         "_Value"
     }
 
+    pub fn lookup_definition(&self, r: &Ref) -> Option<&Definition> {
+        self.config.bundle.get(&r.module.0).and_then(|s| s.definitions.0.get(&r.name))
+    }
+
     pub fn type_for_name(&self, r: &Ref) -> Option<&types::TDefinition> {
         if r.module.0.is_empty() {
             panic!("BundleContext::type_for_name with module-relative ref {:?}", r);
