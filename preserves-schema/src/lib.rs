@@ -64,6 +64,9 @@ macro_rules! define_language {
             }
         })*
 
+        impl<N: $crate::support::preserves::value::NestedValue> $crate::support::NestedValueCodec
+            for $lang<N> {}
+
         mod $fname {
             use super::*;
             lazy_static::lazy_static! {

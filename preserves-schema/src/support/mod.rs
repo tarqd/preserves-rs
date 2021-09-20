@@ -19,12 +19,15 @@ use std::sync::Arc;
 
 use thiserror::Error;
 
+pub trait NestedValueCodec {} // marker trait
+impl NestedValueCodec for () {}
+
 pub trait Parse<L, Value: NestedValue>: Sized {
     fn parse(language: L, value: &Value) -> Result<Self, ParseError>;
 }
 
-impl<'a, Value: NestedValue> Parse<&'a (), Value> for Value {
-    fn parse(_language: &'a (), value: &Value) -> Result<Self, ParseError> {
+impl<'a, T: NestedValueCodec, Value: NestedValue> Parse<&'a T, Value> for Value {
+    fn parse(_language: &'a T, value: &Value) -> Result<Self, ParseError> {
         Ok(value.clone())
     }
 }
@@ -33,8 +36,8 @@ pub trait Unparse<L, Value: NestedValue> {
     fn unparse(&self, language: L) -> Value;
 }
 
-impl<'a, Value: NestedValue> Unparse<&'a (), Value> for Value {
-    fn unparse(&self, _language: &'a ()) -> Value {
+impl<'a, T: NestedValueCodec, Value: NestedValue> Unparse<&'a T, Value> for Value {
+    fn unparse(&self, _language: &'a T) -> Value {
         self.clone()
     }
 }
