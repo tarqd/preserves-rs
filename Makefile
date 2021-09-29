@@ -5,6 +5,11 @@
 all:
 	cargo build --all-targets
 
+aarch64-binary: aarch64-binary-release
+
+aarch64-binary-release:
+	cross build --target=aarch64-unknown-linux-musl --release --all-targets
+
 test:
 	cargo test
 
