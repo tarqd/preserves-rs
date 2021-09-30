@@ -10,6 +10,7 @@ impl<T> Suspendable<T> {
         Suspendable::Active(t)
     }
 
+    #[inline(always)]
     pub fn suspend(&mut self) -> Self {
         match self {
             Suspendable::Active(_) => std::mem::replace(self, Suspendable::Suspended),
@@ -18,6 +19,7 @@ impl<T> Suspendable<T> {
         }
     }
 
+    #[inline(always)]
     pub fn resume(&mut self, other: Self) {
         match self {
             Suspendable::Suspended =>
@@ -31,6 +33,7 @@ impl<T> Suspendable<T> {
         }
     }
 
+    #[inline(always)]
     pub fn take(self) -> T {
         match self {
             Suspendable::Active(t) => t,
@@ -42,6 +45,7 @@ impl<T> Suspendable<T> {
 
 impl<T> Deref for Suspendable<T> {
     type Target = T;
+    #[inline(always)]
     fn deref(&self) -> &Self::Target {
         match self {
             Suspendable::Suspended => panic!("Suspended Suspendable at deref"),
@@ -51,6 +55,7 @@ impl<T> Deref for Suspendable<T> {
 }
 
 impl<T> DerefMut for Suspendable<T> {
+    #[inline(always)]
     fn deref_mut(&mut self) -> &mut Self::Target {
         match self {
             Suspendable::Suspended => panic!("Empty Suspendable at deref_mut"),

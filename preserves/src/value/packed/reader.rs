@@ -41,21 +41,27 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
     for PackedReader<'de, 'src, N, Dec, S>
 {
     type Mark = S::Mark;
+    #[inline(always)]
     fn mark(&mut self) -> io::Result<Self::Mark> {
         self.source.mark()
     }
+    #[inline(always)]
     fn restore(&mut self, mark: &Self::Mark) -> io::Result<()> {
         self.source.restore(mark)
     }
+    #[inline(always)]
     fn skip(&mut self) -> io::Result<()> {
         self.source.skip()
     }
+    #[inline(always)]
     fn peek(&mut self) -> io::Result<u8> {
         self.source.peek()
     }
+    #[inline(always)]
     fn readbytes(&mut self, count: usize) -> io::Result<Cow<'de, [u8]>> {
         self.source.readbytes(count)
     }
+    #[inline(always)]
     fn readbytes_into(&mut self, bs: &mut [u8]) -> io::Result<()> {
         self.source.readbytes_into(bs)
     }
@@ -66,10 +72,12 @@ fn out_of_range<I: Into<BigInt>>(i: I) -> error::Error {
 }
 
 impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<'de>> PackedReader<'de, 'src, N, Dec, S> {
+    #[inline(always)]
     pub fn new(source: &'src mut S, decode_embedded: Dec) -> Self {
         PackedReader { source, decode_embedded, phantom: PhantomData }
     }
 
+    #[inline(always)]
     fn read(&mut self) -> io::Result<u8> {
         let v = self.peek()?;
         self.skip()?;
@@ -83,6 +91,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
         }
     }
 
+    #[inline(always)]
     fn varint(&mut self) -> io::Result<usize> {
         let mut shift = 0;
         let mut acc: usize = 0;
@@ -94,6 +103,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
         }
     }
 
+    #[inline(always)]
     fn peekend(&mut self) -> io::Result<bool> {
         if self.peek()? == Tag::End.into() {
             self.skip()?;
@@ -103,6 +113,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
         }
     }
 
+    #[inline(always)]
     fn peek_next_nonannotation_tag(&mut self) -> ReaderResult<Tag> {
         loop {
             match Tag::try_from(self.peek()?)? {
@@ -137,6 +148,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
         }
     }
 
+    #[inline(always)]
     fn read_signed_integer(&mut self, count: usize) -> io::Result<SignedInteger> {
         if count == 0 {
             return Ok(SignedInteger::from(0_i128));
@@ -173,6 +185,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
         }
     }
 
+    #[inline(always)]
     fn next_unsigned<T: FromPrimitive, F>(&mut self, f: F) -> ReaderResult<T>
     where
         F: FnOnce(u128) -> Option<T>
@@ -204,6 +217,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
         }
     }
 
+    #[inline(always)]
     fn next_signed<T: FromPrimitive, F>(&mut self, f: F) -> ReaderResult<T>
     where
         F: FnOnce(i128) -> Option<T>
@@ -353,6 +367,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
         }))
     }
 
+    #[inline(always)]
     fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<B::Type> {
         self.next_compound(Tag::Record, ExpectedKind::Record(arity))?;
         let mut b = B::Type::default();
@@ -360,6 +375,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
         Ok(b)
     }
 
+    #[inline(always)]
     fn open_sequence_or_set(&mut self) -> ReaderResult<B::Item> {
         match self.peek_next_nonannotation_tag()? {
             Tag::Sequence => {
@@ -375,41 +391,49 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
         }
     }
 
+    #[inline(always)]
     fn open_sequence(&mut self) -> ReaderResult<()> {
         self.next_compound(Tag::Sequence, ExpectedKind::Sequence)
     }
 
+    #[inline(always)]
     fn open_set(&mut self) -> ReaderResult<()> {
         self.next_compound(Tag::Set, ExpectedKind::Set)
     }
 
+    #[inline(always)]
     fn open_dictionary(&mut self) -> ReaderResult<()> {
         self.next_compound(Tag::Dictionary, ExpectedKind::Dictionary)
     }
 
-    #[inline]
+    #[inline(always)]
     fn boundary(&mut self, _b: &B::Type) -> ReaderResult<()> {
         Ok(())
     }
 
+    #[inline(always)]
     fn close_compound(&mut self, _b: &mut B::Type, _i: &B::Item) -> ReaderResult<bool> {
         Ok(self.peekend()?)
     }
 
+    #[inline(always)]
     fn open_embedded(&mut self) -> ReaderResult<()> {
         self.next_compound(Tag::Embedded, ExpectedKind::Embedded)
     }
 
+    #[inline(always)]
     fn close_embedded(&mut self) -> ReaderResult<()> {
         Ok(())
     }
 
     type Mark = S::Mark;
 
+    #[inline(always)]
     fn mark(&mut self) -> io::Result<Self::Mark> {
         self.source.mark()
     }
 
+    #[inline(always)]
     fn restore(&mut self, mark: &Self::Mark) -> io::Result<()> {
         self.source.restore(mark)
     }
@@ -462,6 +486,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
         }
     }
 
+    #[inline(always)]
     fn next_boolean(&mut self) -> ReaderResult<bool> {
         match self.peek_next_nonannotation_tag()? {
             Tag::False => { self.skip()?; Ok(false) }
@@ -551,6 +576,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
     }
 }
 
+#[inline(always)]
 fn decodestr(cow: Cow<'_, [u8]>) -> io::Result<Cow<'_, str>> {
     match cow {
         Cow::Borrowed(bs) =>

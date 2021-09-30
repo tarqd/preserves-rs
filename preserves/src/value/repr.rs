@@ -28,18 +28,22 @@ impl<D: Domain> Domain for Arc<D> {}
 pub trait NestedValue: Sized + Debug + Clone + Eq + Hash + Ord {
     type Embedded: Embeddable;
 
+    #[inline(always)]
     fn new<V>(v: V) -> Self where Value<Self>: From<V> {
         Value::from(v).wrap()
     }
 
+    #[inline(always)]
     fn domain<E>(e: E) -> Self where Self::Embedded: From<E> {
         Value::Embedded(e.into()).wrap()
     }
 
+    #[inline(always)]
     fn symbol(n: &str) -> Self {
         Value::symbol(n).wrap()
     }
 
+    #[inline(always)]
     fn bytestring<'a, V: Into<Cow<'a, [u8]>>>(v: V) -> Self {
         Value::bytestring(v).wrap()
     }
@@ -51,6 +55,7 @@ pub trait NestedValue: Sized + Debug + Clone + Eq + Hash + Ord {
     fn pieces(self) -> (Annotations<Self>, Value<Self>);
     fn value_owned(self) -> Value<Self>;
 
+    #[inline(always)]
     fn value_class(&self) -> ValueClass {
         self.value().value_class()
     }
@@ -144,34 +149,42 @@ pub struct Double(pub f64);
 pub struct Record<N>(pub Vec<N>);
 
 impl<N> Record<N> {
+    #[inline(always)]
     pub fn label(&self) -> &N {
         &self.0[0]
     }
 
+    #[inline(always)]
     pub fn label_mut(&mut self) -> &mut N {
         &mut self.0[0]
     }
 
+    #[inline(always)]
     pub fn arity(&self) -> usize {
         self.0.len() - 1
     }
 
+    #[inline(always)]
     pub fn fields(&self) -> &[N] {
         &self.0[1..]
     }
 
+    #[inline(always)]
     pub fn fields_mut(&mut self) -> &mut [N] {
         &mut self.0[1..]
     }
 
+    #[inline(always)]
     pub fn fields_vec(&self) -> &Vec<N> {
         &self.0
     }
 
+    #[inline(always)]
     pub fn fields_vec_mut(&mut self) -> &mut Vec<N> {
         &mut self.0
     }
 
+    #[inline(always)]
     pub fn finish(self) -> Value<N> where N: NestedValue {
         Value::Record(self)
     }
@@ -388,10 +401,12 @@ impl<N: NestedValue> Value<N> {
         Error::Expected(k, Received::ReceivedOtherValue(format!("{:?}", self.clone().wrap())))
     }
 
+    #[inline(always)]
     pub fn is_boolean(&self) -> bool {
         self.as_boolean().is_some()
     }
 
+    #[inline(always)]
     pub fn as_boolean(&self) -> Option<bool> {
         if let Value::Boolean(b) = self {
             Some(*b)
@@ -400,6 +415,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn as_boolean_mut(&mut self) -> Option<&mut bool> {
         if let Value::Boolean(b) = self {
             Some(b)
@@ -408,14 +424,17 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_boolean(&self) -> Result<bool, Error> {
         self.as_boolean().ok_or_else(|| self.expected(ExpectedKind::Boolean))
     }
 
+    #[inline(always)]
     pub fn is_float(&self) -> bool {
         self.as_float().is_some()
     }
 
+    #[inline(always)]
     pub fn as_float(&self) -> Option<&Float> {
         if let Value::Float(f) = self {
             Some(f)
@@ -424,6 +443,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn as_float_mut(&mut self) -> Option<&mut Float> {
         if let Value::Float(f) = self {
             Some(f)
@@ -432,30 +452,37 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_float(&self) -> Result<&Float, Error> {
         self.as_float().ok_or_else(|| self.expected(ExpectedKind::Float))
     }
 
+    #[inline(always)]
     pub fn is_f32(&self) -> bool {
         self.is_float()
     }
 
+    #[inline(always)]
     pub fn as_f32(&self) -> Option<f32> {
         self.as_float().map(|f| f.0)
     }
 
+    #[inline(always)]
     pub fn as_f32_mut(&mut self) -> Option<&mut f32> {
         self.as_float_mut().map(|f| &mut f.0)
     }
 
+    #[inline(always)]
     pub fn to_f32(&self) -> Result<f32, Error> {
         self.to_float().map(|f| f.0)
     }
 
+    #[inline(always)]
     pub fn is_double(&self) -> bool {
         self.as_double().is_some()
     }
 
+    #[inline(always)]
     pub fn as_double(&self) -> Option<&Double> {
         if let Value::Double(f) = self {
             Some(f)
@@ -464,6 +491,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn as_double_mut(&mut self) -> Option<&mut Double> {
         if let Value::Double(f) = self {
             Some(f)
@@ -472,30 +500,37 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_double(&self) -> Result<&Double, Error> {
         self.as_double().ok_or_else(|| self.expected(ExpectedKind::Double))
     }
 
+    #[inline(always)]
     pub fn is_f64(&self) -> bool {
         self.is_double()
     }
 
+    #[inline(always)]
     pub fn as_f64(&self) -> Option<f64> {
         self.as_double().map(|f| f.0)
     }
 
+    #[inline(always)]
     pub fn as_f64_mut(&mut self) -> Option<&mut f64> {
         self.as_double_mut().map(|f| &mut f.0)
     }
 
+    #[inline(always)]
     pub fn to_f64(&self) -> Result<f64, Error> {
         self.to_double().map(|f| f.0)
     }
 
+    #[inline(always)]
     pub fn is_signedinteger(&self) -> bool {
         self.as_signedinteger().is_some()
     }
 
+    #[inline(always)]
     pub fn as_signedinteger(&self) -> Option<&SignedInteger> {
         if let Value::SignedInteger(n) = self {
             Some(n)
@@ -504,6 +539,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn as_signedinteger_mut(&mut self) -> Option<&mut SignedInteger> {
         if let Value::SignedInteger(n) = self {
             Some(n)
@@ -512,47 +548,67 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_signedinteger(&self) -> Result<&SignedInteger, Error> {
         self.as_signedinteger().ok_or_else(|| self.expected(ExpectedKind::SignedInteger))
     }
 
+    #[inline(always)]
     pub fn is_i(&self) -> bool {
         self.as_i().is_some()
     }
 
+    #[inline(always)]
     pub fn as_i(&self) -> Option<i128> {
         self.as_signedinteger().and_then(|n| n.try_into().ok())
     }
 
+    #[inline(always)]
     pub fn to_i(&self) -> Result<i128, Error> {
         self.as_i().ok_or_else(|| self.expected(ExpectedKind::SignedIntegerI128))
     }
 
+    #[inline(always)]
     pub fn is_u(&self) -> bool {
         self.as_u().is_some()
     }
 
+    #[inline(always)]
     pub fn as_u(&self) -> Option<u128> {
         self.as_signedinteger().and_then(|n| n.try_into().ok())
     }
 
+    #[inline(always)]
     pub fn to_u(&self) -> Result<u128, Error> {
         self.as_u().ok_or_else(|| self.expected(ExpectedKind::SignedIntegerU128))
     }
 
+    #[inline(always)]
     pub fn as_u8(&self) -> Option<u8> { self.as_u().and_then(|i| i.to_u8()) }
+    #[inline(always)]
     pub fn as_i8(&self) -> Option<i8> { self.as_i().and_then(|i| i.to_i8()) }
+    #[inline(always)]
     pub fn as_u16(&self) -> Option<u16> { self.as_u().and_then(|i| i.to_u16()) }
+    #[inline(always)]
     pub fn as_i16(&self) -> Option<i16> { self.as_i().and_then(|i| i.to_i16()) }
+    #[inline(always)]
     pub fn as_u32(&self) -> Option<u32> { self.as_u().and_then(|i| i.to_u32()) }
+    #[inline(always)]
     pub fn as_i32(&self) -> Option<i32> { self.as_i().and_then(|i| i.to_i32()) }
+    #[inline(always)]
     pub fn as_u64(&self) -> Option<u64> { self.as_u().and_then(|i| i.to_u64()) }
+    #[inline(always)]
     pub fn as_i64(&self) -> Option<i64> { self.as_i().and_then(|i| i.to_i64()) }
+    #[inline(always)]
     pub fn as_u128(&self) -> Option<u128> { self.as_u().and_then(|i| i.to_u128()) }
+    #[inline(always)]
     pub fn as_i128(&self) -> Option<i128> { self.as_i().and_then(|i| i.to_i128()) }
+    #[inline(always)]
     pub fn as_usize(&self) -> Option<usize> { self.as_u().and_then(|i| i.to_usize()) }
+    #[inline(always)]
     pub fn as_isize(&self) -> Option<isize> { self.as_i().and_then(|i| i.to_isize()) }
 
+    #[inline(always)]
     pub fn to_i8(&self) -> Result<i8, Error> {
         match self.as_i() {
             Some(i) => i.to_i8().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
@@ -560,6 +616,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_u8(&self) -> Result<u8, Error> {
         match self.as_u() {
             Some(i) => i.to_u8().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
@@ -567,6 +624,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_i16(&self) -> Result<i16, Error> {
         match self.as_i() {
             Some(i) => i.to_i16().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
@@ -574,6 +632,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_u16(&self) -> Result<u16, Error> {
         match self.as_u() {
             Some(i) => i.to_u16().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
@@ -581,6 +640,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_i32(&self) -> Result<i32, Error> {
         match self.as_i() {
             Some(i) => i.to_i32().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
@@ -588,6 +648,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_u32(&self) -> Result<u32, Error> {
         match self.as_u() {
             Some(i) => i.to_u32().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
@@ -595,6 +656,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_i64(&self) -> Result<i64, Error> {
         match self.as_i() {
             Some(i) => i.to_i64().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
@@ -602,6 +664,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_u64(&self) -> Result<u64, Error> {
         match self.as_u() {
             Some(i) => i.to_u64().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
@@ -609,6 +672,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_i128(&self) -> Result<i128, Error> {
         match self.as_i() {
             Some(i) => i.to_i128().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
@@ -616,6 +680,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_u128(&self) -> Result<u128, Error> {
         match self.as_u() {
             Some(i) => i.to_u128().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
@@ -623,6 +688,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_isize(&self) -> Result<isize, Error> {
         match self.as_i() {
             Some(i) => i.to_isize().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
@@ -630,6 +696,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_usize(&self) -> Result<usize, Error> {
         match self.as_u() {
             Some(i) => i.to_usize().ok_or_else(|| Error::NumberOutOfRange(BigInt::from(i))),
@@ -637,16 +704,19 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_char(&self) -> Result<char, Error> {
         let fs = self.to_simple_record("UnicodeScalar", Some(1))?;
         let c = fs[0].value().to_u32()?;
         char::try_from(c).map_err(|_| Error::InvalidUnicodeScalar(c))
     }
 
+    #[inline(always)]
     pub fn is_string(&self) -> bool {
         self.as_string().is_some()
     }
 
+    #[inline(always)]
     pub fn as_string(&self) -> Option<&String> {
         if let Value::String(s) = self {
             Some(s)
@@ -655,6 +725,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn as_string_mut(&mut self) -> Option<&mut String> {
         if let Value::String(s) = self {
             Some(s)
@@ -663,18 +734,22 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_string(&self) -> Result<&String, Error> {
         self.as_string().ok_or_else(|| self.expected(ExpectedKind::String))
     }
 
+    #[inline(always)]
     pub fn bytestring<'a, V: Into<Cow<'a, [u8]>>>(v: V) -> Self {
         Value::ByteString(v.into().into_owned())
     }
 
+    #[inline(always)]
     pub fn is_bytestring(&self) -> bool {
         self.as_bytestring().is_some()
     }
 
+    #[inline(always)]
     pub fn as_bytestring(&self) -> Option<&Vec<u8>> {
         if let Value::ByteString(s) = self {
             Some(s)
@@ -683,6 +758,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn as_bytestring_mut(&mut self) -> Option<&mut Vec<u8>> {
         if let Value::ByteString(s) = self {
             Some(s)
@@ -691,18 +767,22 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_bytestring(&self) -> Result<&Vec<u8>, Error> {
         self.as_bytestring().ok_or_else(|| self.expected(ExpectedKind::ByteString))
     }
 
+    #[inline(always)]
     pub fn symbol(s: &str) -> Value<N> {
         Value::Symbol(s.to_string())
     }
 
+    #[inline(always)]
     pub fn is_symbol(&self) -> bool {
         self.as_symbol().is_some()
     }
 
+    #[inline(always)]
     pub fn as_symbol(&self) -> Option<&String> {
         if let Value::Symbol(s) = self {
             Some(s)
@@ -711,6 +791,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn as_symbol_mut(&mut self) -> Option<&mut String> {
         if let Value::Symbol(s) = self {
             Some(s)
@@ -719,20 +800,24 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_symbol(&self) -> Result<&String, Error> {
         self.as_symbol().ok_or_else(|| self.expected(ExpectedKind::Symbol))
     }
 
+    #[inline(always)]
     pub fn record(label: N, expected_arity: usize) -> Record<N> {
         let mut v = Vec::with_capacity(expected_arity + 1);
         v.push(label);
         Record(v)
     }
 
+    #[inline(always)]
     pub fn is_record(&self) -> bool {
         matches!(*self, Value::Record(_))
     }
 
+    #[inline(always)]
     pub fn as_record(&self, arity: Option<usize>) -> Option<&Record<N>> {
         if let Value::Record(r) = self {
             match arity {
@@ -745,6 +830,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn into_record(self) -> Option<Record<N>> {
         match self {
             Value::Record(r) => Some(r),
@@ -752,6 +838,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn as_record_mut(&mut self, arity: Option<usize>) -> Option<&mut Record<N>> {
         if let Value::Record(r) = self {
             match arity {
@@ -764,28 +851,34 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_record(&self, arity: Option<usize>) -> Result<&Record<N>, Error> {
         self.as_record(arity).ok_or_else(|| self.expected(ExpectedKind::Record(arity)))
     }
 
+    #[inline(always)]
     pub fn simple_record(label: &str, expected_arity: usize) -> Record<N> {
         Self::record(N::symbol(label), expected_arity)
     }
 
+    #[inline(always)]
     pub fn simple_record0(label: &str) -> Value<N> {
         Self::simple_record(label, 0).finish()
     }
 
+    #[inline(always)]
     pub fn simple_record1(label: &str, field: N) -> Value<N> {
         let mut r = Self::simple_record(label, 1);
         r.fields_vec_mut().push(field);
         r.finish()
     }
 
+    #[inline(always)]
     pub fn is_simple_record(&self, label: &str, arity: Option<usize>) -> bool {
         self.as_simple_record(label, arity).is_some()
     }
 
+    #[inline(always)]
     pub fn as_simple_record(&self, label: &str, arity: Option<usize>) -> Option<&[N]> {
         self.as_record(arity).and_then(|r| {
             match r.label().value() {
@@ -795,6 +888,7 @@ impl<N: NestedValue> Value<N> {
         })
     }
 
+    #[inline(always)]
     pub fn to_simple_record(&self, label: &str, arity: Option<usize>) ->
         Result<&[N], Error>
     {
@@ -802,6 +896,7 @@ impl<N: NestedValue> Value<N> {
             .ok_or_else(|| self.expected(ExpectedKind::SimpleRecord(label.to_owned(), arity)))
     }
 
+    #[inline(always)]
     pub fn to_option(&self) -> Result<Option<&N>, Error> {
         match self.as_simple_record("None", Some(0)) {
             Some(_fs) => Ok(None),
@@ -812,10 +907,12 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn is_sequence(&self) -> bool {
         self.as_sequence().is_some()
     }
 
+    #[inline(always)]
     pub fn as_sequence(&self) -> Option<&Vec<N>> {
         if let Value::Sequence(s) = self {
             Some(s)
@@ -824,6 +921,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn into_sequence(self) -> Option<Vec<N>> {
         match self {
             Value::Sequence(s) => Some(s),
@@ -831,6 +929,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn as_sequence_mut(&mut self) -> Option<&mut Vec<N>> {
         if let Value::Sequence(s) = self {
             Some(s)
@@ -839,14 +938,17 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_sequence(&self) -> Result<&Vec<N>, Error> {
         self.as_sequence().ok_or_else(|| self.expected(ExpectedKind::Sequence))
     }
 
+    #[inline(always)]
     pub fn is_set(&self) -> bool {
         self.as_set().is_some()
     }
 
+    #[inline(always)]
     pub fn as_set(&self) -> Option<&Set<N>> {
         if let Value::Set(s) = self {
             Some(s)
@@ -855,6 +957,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn into_set(self) -> Option<Set<N>> {
         match self {
             Value::Set(s) => Some(s),
@@ -862,6 +965,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn as_set_mut(&mut self) -> Option<&mut Set<N>> {
         if let Value::Set(s) = self {
             Some(s)
@@ -870,14 +974,17 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_set(&self) -> Result<&Set<N>, Error> {
         self.as_set().ok_or_else(|| self.expected(ExpectedKind::Set))
     }
 
+    #[inline(always)]
     pub fn is_dictionary(&self) -> bool {
         self.as_dictionary().is_some()
     }
 
+    #[inline(always)]
     pub fn as_dictionary(&self) -> Option<&Map<N, N>> {
         if let Value::Dictionary(s) = self {
             Some(s)
@@ -886,6 +993,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn into_dictionary(self) -> Option<Map<N, N>> {
         match self {
             Value::Dictionary(s) => Some(s),
@@ -893,6 +1001,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn as_dictionary_mut(&mut self) -> Option<&mut Map<N, N>> {
         if let Value::Dictionary(s) = self {
             Some(s)
@@ -901,14 +1010,17 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_dictionary(&self) -> Result<&Map<N, N>, Error> {
         self.as_dictionary().ok_or_else(|| self.expected(ExpectedKind::Dictionary))
     }
 
+    #[inline(always)]
     pub fn is_embedded(&self) -> bool {
         self.as_embedded().is_some()
     }
 
+    #[inline(always)]
     pub fn as_embedded(&self) -> Option<&N::Embedded> {
         if let Value::Embedded(d) = self {
             Some(d)
@@ -917,6 +1029,7 @@ impl<N: NestedValue> Value<N> {
         }
     }
 
+    #[inline(always)]
     pub fn to_embedded(&self) -> Result<&N::Embedded, Error> {
         self.as_embedded().ok_or_else(|| self.expected(ExpectedKind::Embedded))
     }
@@ -995,12 +1108,14 @@ impl<N: NestedValue> Value<N> {
 impl<N: NestedValue> Index<usize> for Value<N> {
     type Output = N;
 
+    #[inline(always)]
     fn index(&self, i: usize) -> &Self::Output {
         &self.as_sequence().unwrap()[i]
     }
 }
 
 impl<N: NestedValue> IndexMut<usize> for Value<N> {
+    #[inline(always)]
     fn index_mut(&mut self, i: usize) -> &mut Self::Output {
         &mut self.as_sequence_mut().unwrap()[i]
     }
@@ -1009,6 +1124,7 @@ impl<N: NestedValue> IndexMut<usize> for Value<N> {
 impl<N: NestedValue> Index<&N> for Value<N> {
     type Output = N;
 
+    #[inline(always)]
     fn index(&self, i: &N) -> &Self::Output {
         &(*self.as_dictionary().unwrap())[i]
     }
@@ -1035,14 +1151,17 @@ impl<'de> serde::Deserialize<'de> for UnwrappedIOValue {
 pub struct Annotations<N: NestedValue>(Option<Box<Vec<N>>>);
 
 impl<N: NestedValue> Annotations<N> {
+    #[inline(always)]
     pub fn empty() -> Self {
         Annotations(None)
     }
 
+    #[inline(always)]
     pub fn new(anns: Option<Vec<N>>) -> Self {
         Annotations(anns.map(Box::new))
     }
 
+    #[inline(always)]
     pub fn maybe_slice(&self) -> Option<&[N]> {
         match &self.0 {
             None => None,
@@ -1050,10 +1169,12 @@ impl<N: NestedValue> Annotations<N> {
         }
     }
 
+    #[inline(always)]
     pub fn slice(&self) -> &[N] {
         self.maybe_slice().unwrap_or(&[])
     }
 
+    #[inline(always)]
     pub fn to_vec(self) -> Vec<N> {
         use std::ops::DerefMut;
         self.0.map(|mut b| std::mem::take(b.deref_mut())).unwrap_or_default()
@@ -1101,12 +1222,14 @@ impl<N: NestedValue> Annotations<N> {
 pub struct AnnotatedValue<N: NestedValue>(pub Annotations<N>, pub Value<N>);
 
 impl<N: NestedValue> AnnotatedValue<N> {
+    #[inline(always)]
     fn new(anns: Annotations<N>, value: Value<N>) -> Self {
         AnnotatedValue(anns, value)
     }
 }
 
 impl<N: NestedValue> PartialEq for AnnotatedValue<N> {
+    #[inline(always)]
     fn eq(&self, other: &Self) -> bool {
         self.1.eq(&other.1)
     }
@@ -1115,18 +1238,21 @@ impl<N: NestedValue> PartialEq for AnnotatedValue<N> {
 impl<N: NestedValue> Eq for AnnotatedValue<N> {}
 
 impl<N: NestedValue> Hash for AnnotatedValue<N> {
+    #[inline(always)]
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.1.hash(state);
     }
 }
 
 impl<N: NestedValue> PartialOrd for AnnotatedValue<N> {
+    #[inline(always)]
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
 impl<N: NestedValue> Ord for AnnotatedValue<N> {
+    #[inline(always)]
     fn cmp(&self, other: &Self) -> Ordering {
         self.1.cmp(&other.1)
     }
@@ -1138,10 +1264,12 @@ impl<N: NestedValue> Ord for AnnotatedValue<N> {
 pub struct PlainValue<D: Embeddable>(AnnotatedValue<PlainValue<D>>);
 
 impl<D: Embeddable> PlainValue<D> {
+    #[inline(always)]
     pub fn annotations_mut(&mut self) -> &mut Annotations<Self> {
         &mut (self.0).0
     }
 
+    #[inline(always)]
     pub fn value_mut(&mut self) -> &mut Value<Self> {
         &mut (self.0).1
     }
@@ -1150,23 +1278,28 @@ impl<D: Embeddable> PlainValue<D> {
 impl<D: Embeddable> NestedValue for PlainValue<D> {
     type Embedded = D;
 
+    #[inline(always)]
     fn wrap(anns: Annotations<Self>, v: Value<Self>) -> Self {
         PlainValue(AnnotatedValue::new(anns, v))
     }
 
+    #[inline(always)]
     fn annotations(&self) -> &Annotations<Self> {
         &(self.0).0
     }
 
+    #[inline(always)]
     fn value(&self) -> &Value<Self> {
         &(self.0).1
     }
 
+    #[inline(always)]
     fn pieces(self) -> (Annotations<Self>, Value<Self>) {
         let AnnotatedValue(anns, v) = self.0;
         (anns, v)
     }
 
+    #[inline(always)]
     fn value_owned(self) -> Value<Self> {
         (self.0).1
     }
@@ -1188,18 +1321,22 @@ pub struct RcValue<D: Embeddable>(Rc<AnnotatedValue<RcValue<D>>>);
 impl<D: Embeddable> NestedValue for RcValue<D> {
     type Embedded = D;
 
+    #[inline(always)]
     fn wrap(anns: Annotations<Self>, v: Value<Self>) -> Self {
         RcValue(Rc::new(AnnotatedValue::new(anns, v)))
     }
 
+    #[inline(always)]
     fn annotations(&self) -> &Annotations<Self> {
         &(self.0).0
     }
 
+    #[inline(always)]
     fn value(&self) -> &Value<Self> {
         &(self.0).1
     }
 
+    #[inline(always)]
     fn pieces(self) -> (Annotations<Self>, Value<Self>) {
         match Rc::try_unwrap(self.0) {
             Ok(AnnotatedValue(anns, v)) => (anns, v),
@@ -1207,6 +1344,7 @@ impl<D: Embeddable> NestedValue for RcValue<D> {
         }
     }
 
+    #[inline(always)]
     fn value_owned(self) -> Value<Self> {
         Rc::try_unwrap(self.0).unwrap_or_else(|_| panic!("value_owned on RcValue with refcount greater than one")).1
     }
@@ -1226,18 +1364,22 @@ pub struct ArcValue<D: Embeddable>(Arc<AnnotatedValue<ArcValue<D>>>);
 impl<D: Embeddable> NestedValue for ArcValue<D> {
     type Embedded = D;
 
+    #[inline(always)]
     fn wrap(anns: Annotations<Self>, v: Value<Self>) -> Self {
         ArcValue(Arc::new(AnnotatedValue::new(anns, v)))
     }
 
+    #[inline(always)]
     fn annotations(&self) -> &Annotations<Self> {
         &(self.0).0
     }
 
+    #[inline(always)]
     fn value(&self) -> &Value<Self> {
         &(self.0).1
     }
 
+    #[inline(always)]
     fn pieces(self) -> (Annotations<Self>, Value<Self>) {
         match Arc::try_unwrap(self.0) {
             Ok(AnnotatedValue(anns, v)) => (anns, v),
@@ -1245,6 +1387,7 @@ impl<D: Embeddable> NestedValue for ArcValue<D> {
         }
     }
 
+    #[inline(always)]
     fn value_owned(self) -> Value<Self> {
         Arc::try_unwrap(self.0).unwrap_or_else(|_| panic!("value_owned on ArcValue with refcount greater than one")).1
     }
@@ -1267,18 +1410,22 @@ impl Domain for IOValue {}
 impl NestedValue for IOValue {
     type Embedded = Self;
 
+    #[inline(always)]
     fn wrap(anns: Annotations<Self>, v: Value<Self>) -> Self {
         IOValue(Arc::new(AnnotatedValue::new(anns, v)))
     }
 
+    #[inline(always)]
     fn annotations(&self) -> &Annotations<Self> {
         &(self.0).0
     }
 
+    #[inline(always)]
     fn value(&self) -> &Value<Self> {
         &(self.0).1
     }
 
+    #[inline(always)]
     fn pieces(self) -> (Annotations<Self>, Value<Self>) {
         match Arc::try_unwrap(self.0) {
             Ok(AnnotatedValue(anns, v)) => (anns, v),
@@ -1286,6 +1433,7 @@ impl NestedValue for IOValue {
         }
     }
 
+    #[inline(always)]
     fn value_owned(self) -> Value<Self> {
         match Arc::try_unwrap(self.0) {
             Ok(AnnotatedValue(_anns, v)) => v,
@@ -1324,6 +1472,7 @@ impl<D: Embeddable> Debug for DummyValue<D> {
 }
 
 impl<D: Embeddable> DummyValue<D> {
+    #[inline(always)]
     pub fn new() -> Self {
         DummyValue(AnnotatedValue::new(Annotations::empty(), Value::Boolean(false)))
     }
@@ -1332,22 +1481,27 @@ impl<D: Embeddable> DummyValue<D> {
 impl<D: Embeddable> NestedValue for DummyValue<D> {
     type Embedded = D;
 
+    #[inline(always)]
     fn wrap(_anns: Annotations<Self>, _v: Value<Self>) -> Self {
         DummyValue::new()
     }
 
+    #[inline(always)]
     fn annotations(&self) -> &Annotations<Self> {
         &self.0.0
     }
 
+    #[inline(always)]
     fn value(&self) -> &Value<Self> {
         &self.0.1
     }
 
+    #[inline(always)]
     fn pieces(self) -> (Annotations<Self>, Value<Self>) {
         (self.0.0, self.0.1)
     }
 
+    #[inline(always)]
     fn value_owned(self) -> Value<Self> {
         self.0.1
     }

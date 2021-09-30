@@ -14,14 +14,14 @@ impl<'de> serde::de::Visitor<'de> for IOValueVisitor {
     }
 }
 
-#[inline]
+#[inline(always)]
 pub fn output_value<S: serde::Serializer>(serializer: S, v: IOValue) ->
     Result<S::Ok, S::Error>
 {
     serializer.serialize_newtype_struct(MAGIC, &(Box::into_raw(Box::new(v)) as u64))
 }
 
-#[inline]
+#[inline(always)]
 pub fn input_value<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<IOValue, D::Error>
 {
     deserializer.deserialize_newtype_struct(MAGIC, IOValueVisitor)

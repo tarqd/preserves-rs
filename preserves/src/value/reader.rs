@@ -262,6 +262,7 @@ pub struct IOBinarySource<R: io::Read + io::Seek> {
 }
 
 impl<R: io::Read + io::Seek> IOBinarySource<R> {
+    #[inline(always)]
     pub fn new(read: R) -> Self {
         IOBinarySource { read, buf: None }
     }
@@ -270,22 +271,26 @@ impl<R: io::Read + io::Seek> IOBinarySource<R> {
 impl<'de, R: io::Read + io::Seek> BinarySource<'de> for IOBinarySource<R> {
     type Mark = u64;
 
+    #[inline(always)]
     fn mark(&mut self) -> io::Result<Self::Mark> {
         Ok(self.read.stream_position()? - (if self.buf.is_some() { 1 } else { 0 }))
     }
 
+    #[inline(always)]
     fn restore(&mut self, mark: &Self::Mark) -> io::Result<()> {
         self.read.seek(io::SeekFrom::Start(*mark))?;
         self.buf = None;
         Ok(())
     }
 
+    #[inline(always)]
     fn skip(&mut self) -> io::Result<()> {
         if self.buf.is_none() { unreachable!(); }
         self.buf = None;
         Ok(())
     }
 
+    #[inline(always)]
     fn peek(&mut self) -> io::Result<u8> {
         match self.buf {
             Some(b) => Ok(b),
@@ -303,6 +308,7 @@ impl<'de, R: io::Read + io::Seek> BinarySource<'de> for IOBinarySource<R> {
         }
     }
 
+    #[inline(always)]
     fn readbytes(&mut self, count: usize) -> io::Result<Cow<'de, [u8]>> {
         if self.buf.is_some() { unreachable!(); }
         let mut bs = vec![0; count];
@@ -310,6 +316,7 @@ impl<'de, R: io::Read + io::Seek> BinarySource<'de> for IOBinarySource<R> {
         Ok(Cow::Owned(bs))
     }
 
+    #[inline(always)]
     fn readbytes_into(&mut self, bs: &mut [u8]) -> io::Result<()> {
         if self.buf.is_some() { unreachable!(); }
         self.read.read_exact(bs)
@@ -322,6 +329,7 @@ pub struct BytesBinarySource<'de> {
 }
 
 impl<'de> BytesBinarySource<'de> {
+    #[inline(always)]
     pub fn new(bytes: &'de [u8]) -> Self {
         BytesBinarySource { bytes, index: 0 }
     }
@@ -330,21 +338,25 @@ impl<'de> BytesBinarySource<'de> {
 impl<'de> BinarySource<'de> for BytesBinarySource<'de> {
     type Mark = usize;
 
+    #[inline(always)]
     fn mark(&mut self) -> io::Result<Self::Mark> {
         Ok(self.index)
     }
 
+    #[inline(always)]
     fn restore(&mut self, mark: &Self::Mark) -> io::Result<()> {
         self.index = *mark;
         Ok(())
     }
 
+    #[inline(always)]
     fn skip(&mut self) -> io::Result<()> {
         if self.index >= self.bytes.len() { unreachable!(); }
         self.index += 1;
         Ok(())
     }
 
+    #[inline(always)]
     fn peek(&mut self) -> io::Result<u8> {
         if self.index >= self.bytes.len() {
             Err(io_eof())
@@ -353,6 +365,7 @@ impl<'de> BinarySource<'de> for BytesBinarySource<'de> {
         }
     }
 
+    #[inline(always)]
     fn readbytes(&mut self, count: usize) -> io::Result<Cow<'de, [u8]>> {
         if self.index + count > self.bytes.len() {
             Err(io_eof())
@@ -363,6 +376,7 @@ impl<'de> BinarySource<'de> for BytesBinarySource<'de> {
         }
     }
 
+    #[inline(always)]
     fn readbytes_into(&mut self, bs: &mut [u8]) -> io::Result<()> {
         let count = bs.len();
         if self.index + count > self.bytes.len() {
