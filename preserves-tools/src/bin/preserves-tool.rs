@@ -108,7 +108,10 @@ struct Convert {
     collect: bool,
 
     #[clap(long, arg_enum, value_name = "on/off", default_value = "on")]
-    annotations: Boolish,
+    read_annotations: Boolish,
+
+    #[clap(long, arg_enum, value_name = "on/off", default_value = "on")]
+    write_annotations: Boolish,
 }
 
 #[derive(ArgEnum, Clone, Debug)]
@@ -362,7 +365,8 @@ fn print_unquoted(v: &IOValue) {
 }
 
 fn convert(c: Convert) -> io::Result<()> {
-    let mut vs = ValueStream::new(c.input_format, c.annotations.into(), io::stdin());
+    let mut vs = ValueStream::new(c.input_format, c.read_annotations.into(), io::stdin());
+    let write_ann: bool = c.write_annotations.into();
     let mut w: Box<dyn FnMut(&IOValue) -> io::Result<()>> = match c.output_format {
         OutputFormat::Text => {
             let mut t = TextWriter::new(io::stdout()).set_escape_spaces(c.escape_spaces);
@@ -370,14 +374,22 @@ fn convert(c: Convert) -> io::Result<()> {
                 t.indentation = 2;
             }
             Box::new(move |v| {
-                t.write(&mut IOValueDomainCodec, v)?;
+                if write_ann {
+                    t.write(&mut IOValueDomainCodec, v)?;
+                } else {
+                    t.write(&mut IOValueDomainCodec, &v.strip_annotations::<IOValue>())?;
+                }
                 println!();
                 Ok(())
             })
         }
         OutputFormat::Binary => {
             let mut p = PackedWriter::new(io::stdout());
-            Box::new(move |v| p.write(&mut IOValueDomainCodec, v))
+            Box::new(move |v| if write_ann {
+                p.write(&mut IOValueDomainCodec, v)
+            } else {
+                p.write(&mut IOValueDomainCodec, &v.strip_annotations::<IOValue>())
+            })
         }
         OutputFormat::Unquoted =>
             Box::new(|v| Ok(print_unquoted(v))),

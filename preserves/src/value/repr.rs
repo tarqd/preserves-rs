@@ -62,6 +62,10 @@ pub trait NestedValue: Sized + Debug + Clone + Eq + Hash + Ord {
         self.value().fmt(f)
     }
 
+    fn strip_annotations<M: NestedValue<Embedded = Self::Embedded>>(&self) -> M {
+        M::wrap(Annotations::empty(), self.value().strip_annotations())
+    }
+
     fn copy_via<M: NestedValue, F, Err>(&self, f: &mut F) -> Result<M, Err>
     where
         F: FnMut(&Self::Embedded) -> Result<Value<M>, Err>
@@ -915,6 +919,27 @@ impl<N: NestedValue> Value<N> {
 
     pub fn to_embedded(&self) -> Result<&N::Embedded, Error> {
         self.as_embedded().ok_or_else(|| self.expected(ExpectedKind::Embedded))
+    }
+
+    pub fn strip_annotations<M: NestedValue<Embedded = N::Embedded>>(&self) -> Value<M> {
+        match self {
+            Value::Boolean(b) => Value::Boolean(*b),
+            Value::Float(f) => Value::Float(f.clone()),
+            Value::Double(d) => Value::Double(d.clone()),
+            Value::SignedInteger(n) => Value::SignedInteger(n.clone()),
+            Value::String(s) => Value::String(s.clone()),
+            Value::ByteString(v) => Value::ByteString(v.clone()),
+            Value::Symbol(v) => Value::Symbol(v.clone()),
+            Value::Record(r) => Value::Record(Record(r.fields_vec().iter().map(
+                |a| a.strip_annotations()).collect())),
+            Value::Sequence(v) => Value::Sequence(v.iter().map(
+                |a| a.strip_annotations()).collect()),
+            Value::Set(v) => Value::Set(v.iter().map(
+                |a| a.strip_annotations()).collect()),
+            Value::Dictionary(v) => Value::Dictionary(v.iter().map(
+                |(a,b)| (a.strip_annotations(), b.strip_annotations())).collect()),
+            Value::Embedded(d) => Value::Embedded(d.clone()),
+        }
     }
 
     pub fn copy_via<M: NestedValue, F, Err>(&self, f: &mut F) -> Result<Value<M>, Err>
