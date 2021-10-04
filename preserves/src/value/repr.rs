@@ -735,6 +735,14 @@ impl<N: NestedValue> Value<N> {
     }
 
     #[inline(always)]
+    pub fn into_string(self) -> Option<String> {
+        match self {
+            Value::String(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    #[inline(always)]
     pub fn to_string(&self) -> Result<&String, Error> {
         self.as_string().ok_or_else(|| self.expected(ExpectedKind::String))
     }
@@ -768,6 +776,14 @@ impl<N: NestedValue> Value<N> {
     }
 
     #[inline(always)]
+    pub fn into_bytestring(self) -> Option<Vec<u8>> {
+        match self {
+            Value::ByteString(bs) => Some(bs),
+            _ => None,
+        }
+    }
+
+    #[inline(always)]
     pub fn to_bytestring(&self) -> Result<&Vec<u8>, Error> {
         self.as_bytestring().ok_or_else(|| self.expected(ExpectedKind::ByteString))
     }
@@ -797,6 +813,14 @@ impl<N: NestedValue> Value<N> {
             Some(s)
         } else {
             None
+        }
+    }
+
+    #[inline(always)]
+    pub fn into_symbol(self) -> Option<String> {
+        match self {
+            Value::Symbol(s) => Some(s),
+            _ => None,
         }
     }
 
