@@ -4,6 +4,8 @@ pub use preserves;
 pub use preserves::value::Reader;
 pub use preserves::value::boundary as B;
 
+pub mod interpret;
+
 use preserves::value::ArcValue;
 use preserves::value::Domain;
 use preserves::value::IOValue;

@@ -2,7 +2,7 @@
 // If we could make Schemas produce generics...
 
 use crate::CompilationError;
-use crate::path::Path;
+use crate::context::Context;
 use crate::predicate::CompiledPredicate;
 use crate::predicate::Predicate;
 use crate::schemas::path;
@@ -18,8 +18,9 @@ use preserves::value::NestedValue;
 use preserves::value::Value;
 use preserves::value::ValueClass;
 
+use preserves_schema::support::interpret;
+
 use std::cell::RefCell;
-use std::collections::VecDeque;
 use std::iter::Iterator;
 use std::rc::Rc;
 
@@ -28,7 +29,7 @@ pub trait StepMaker {
 }
 
 pub trait Step: std::fmt::Debug {
-    fn accept(&mut self, path: Rc<Path>, value: &IOValue);
+    fn accept(&mut self, ctxt: &mut Context, value: &IOValue);
     fn finish(&mut self);
     fn reset(&mut self) -> Vec<IOValue>;
 }
@@ -99,14 +100,14 @@ impl Node {
         Node(Rc::new(RefCell::new(s)))
     }
 
-    pub fn test(&self, path: Rc<Path>, value: &IOValue) -> bool {
-        self.accept(path, value);
+    pub fn test(&self, ctxt: &mut Context, value: &IOValue) -> bool {
+        self.accept(ctxt, value);
         self.finish();
         !self.reset().is_empty()
     }
 
-    pub fn accept(&self, path: Rc<Path>, value: &IOValue) {
-        self.0.borrow_mut().accept(path, value)
+    pub fn accept(&self, ctxt: &mut Context, value: &IOValue) {
+        self.0.borrow_mut().accept(ctxt, value)
     }
 
     pub fn finish(&self) {
@@ -117,8 +118,8 @@ impl Node {
         self.0.borrow_mut().reset()
     }
 
-    pub fn exec(&self, value: &IOValue) -> Vec<IOValue> {
-        self.accept(Path::root(), value);
+    pub fn exec(&self, ctxt: &mut Context, value: &IOValue) -> Vec<IOValue> {
+        self.accept(ctxt, value);
         self.finish();
         self.reset()
     }
@@ -154,83 +155,85 @@ impl StepMaker for path::Axis {
     }
 }
 
+fn descendants(ctxt: &mut Context, step: &mut Node, v: &IOValue) {
+    step.accept(ctxt, v);
+    for c in v.value().children() {
+        ctxt.with_path_step(&c, |ctxt| descendants(ctxt, step, &c));
+    }
+}
+
 impl Step for AxisStep {
-    fn accept(&mut self, path: Rc<Path>, value: &IOValue) {
-        match &self.axis {
-            path::Axis::Values => {
-                let path = path.step(value);
+    fn accept(&mut self, ctxt: &mut Context, value: &IOValue) {
+        ctxt.with_path_step(value, |ctxt| match &self.axis {
+            path::Axis::Values =>
                 for c in value.value().children() {
-                    self.step.accept(Rc::clone(&path), &c)
-                }
-            }
-            path::Axis::Descendants => {
-                let mut q = VecDeque::new();
-                q.push_back((path, value.clone()));
-                while let Some((p, c)) = q.pop_front() {
-                    let p = p.step(&c);
-                    for cc in c.value().children() {
-                        q.push_back((Rc::clone(&p), cc.clone()));
-                    }
-                    self.step.accept(p, &c)
-                }
-            }
+                    self.step.accept(ctxt, &c)
+                },
+            path::Axis::Descendants =>
+                descendants(ctxt, &mut self.step, value),
             path::Axis::At { key } => match value.value() {
                 Value::String(s) | Value::Symbol(s) =>
-                    step_index(path.step(value), s.chars(), &key, |c| IOValue::new(String::from(c)), &mut self.step),
+                    step_index(ctxt, s.chars(), &key, |c| IOValue::new(String::from(c)), &mut self.step),
                 Value::Record(r) =>
-                    step_index(path.step(value), r.fields().iter(), &key, |v| v.clone(), &mut self.step),
+                    step_index(ctxt, r.fields().iter(), &key, |v| v.clone(), &mut self.step),
                 Value::Sequence(vs) =>
-                    step_index(path.step(value), vs.iter(), &key, |v| v.clone(), &mut self.step),
+                    step_index(ctxt, vs.iter(), &key, |v| v.clone(), &mut self.step),
                 Value::Dictionary(d) =>
                     if let Some(v) = d.get(&key) {
-                        self.step.accept(path.step(value), v)
+                        self.step.accept(ctxt, v)
                     },
                 _ =>
                     (),
             },
             path::Axis::Label => if let Some(r) = value.value().as_record(None) {
-                self.step.accept(path.step(value), r.label())
+                self.step.accept(ctxt, r.label())
             },
             path::Axis::Keys => match value.value() {
                 Value::String(s) | Value::Symbol(s) =>
-                    step_keys(path.step(value), s.len(), &mut self.step),
-                Value::ByteString(bs) => step_keys(path.step(value), bs.len(), &mut self.step),
-                Value::Record(r) => step_keys(path.step(value), r.arity(), &mut self.step),
-                Value::Sequence(vs) => step_keys(path.step(value), vs.len(), &mut self.step),
-                Value::Dictionary(d) => {
-                    let path = path.step(value);
+                    step_keys(ctxt, s.len(), &mut self.step),
+                Value::ByteString(bs) => step_keys(ctxt, bs.len(), &mut self.step),
+                Value::Record(r) => step_keys(ctxt, r.arity(), &mut self.step),
+                Value::Sequence(vs) => step_keys(ctxt, vs.len(), &mut self.step),
+                Value::Dictionary(d) =>
                     for k in d.keys() {
-                        self.step.accept(Rc::clone(&path), k)
-                    }
-                },
+                        self.step.accept(ctxt, k)
+                    },
                 _ => (),
             },
             path::Axis::Length => match value.value() {
                 Value::String(s) | Value::Symbol(s) =>
-                    self.step.accept(path.step(value), &IOValue::new(s.len())),
-                Value::ByteString(bs) => self.step.accept(path.step(value), &IOValue::new(bs.len())),
-                Value::Record(r) => self.step.accept(path.step(value), &IOValue::new(r.arity())),
-                Value::Sequence(vs) => self.step.accept(path.step(value), &IOValue::new(vs.len())),
-                Value::Dictionary(d) => self.step.accept(path.step(value), &IOValue::new(d.len())),
-                _ => self.step.accept(path.step(value), &IOValue::new(0)),
+                    self.step.accept(ctxt, &IOValue::new(s.len())),
+                Value::ByteString(bs) => self.step.accept(ctxt, &IOValue::new(bs.len())),
+                Value::Record(r) => self.step.accept(ctxt, &IOValue::new(r.arity())),
+                Value::Sequence(vs) => self.step.accept(ctxt, &IOValue::new(vs.len())),
+                Value::Dictionary(d) => self.step.accept(ctxt, &IOValue::new(d.len())),
+                _ => self.step.accept(ctxt, &IOValue::new(0)),
             },
-            path::Axis::Annotations => {
-                let path = path.step(value);
+            path::Axis::Annotations =>
                 for c in value.annotations().slice() {
-                    self.step.accept(Rc::clone(&path), &c)
+                    self.step.accept(ctxt, &c)
+                },
+            path::Axis::Embedded => if let Some(d) = value.value().as_embedded() {
+                self.step.accept(ctxt, d)
+            },
+            path::Axis::Parse { module, name } => {
+                if let Some(p) = interpret::Context::new(&ctxt.env.0).dynamic_parse(module, name, value) {
+                    self.step.accept(ctxt, &p)
                 }
             }
-            path::Axis::Embedded => if let Some(d) = value.value().as_embedded() {
-                self.step.accept(path.step(value), d)
-            },
-        }
+            path::Axis::Unparse { module, name } => {
+                if let Some(p) = interpret::Context::new(&ctxt.env.0).dynamic_unparse(module, name, value) {
+                    self.step.accept(ctxt, &p)
+                }
+            }
+        })
     }
 
     delegate_finish_and_reset!(self, self.step);
 }
 
 fn step_index<T, Ts: Iterator<Item = T>, F: FnOnce(T) -> IOValue>(
-    p: Rc<Path>,
+    ctxt: &mut Context,
     mut vs: Ts,
     key: &IOValue,
     f: F,
@@ -239,14 +242,14 @@ fn step_index<T, Ts: Iterator<Item = T>, F: FnOnce(T) -> IOValue>(
     if let Some(i) = key.value().as_usize() {
         match vs.nth(i) {
             None => (),
-            Some(v) => step.accept(p, &f(v)),
+            Some(v) => step.accept(ctxt, &f(v)),
         }
     }
 }
 
-fn step_keys(p: Rc<Path>, count: usize, step: &mut Node) {
+fn step_keys(ctxt: &mut Context, count: usize, step: &mut Node) {
     for i in 0 .. count {
-        step.accept(Rc::clone(&p), &IOValue::new(i))
+        step.accept(ctxt, &IOValue::new(i))
     }
 }
 
@@ -285,7 +288,7 @@ impl StepMaker for path::Filter {
 }
 
 impl Step for CompareStep {
-    fn accept(&mut self, path: Rc<Path>, value: &IOValue) {
+    fn accept(&mut self, ctxt: &mut Context, value: &IOValue) {
         if match self.op {
             path::Comparison::Eq => value == &self.literal,
             path::Comparison::Ne => value != &self.literal,
@@ -294,7 +297,7 @@ impl Step for CompareStep {
             path::Comparison::Gt => value > &self.literal,
             path::Comparison::Le => value <= &self.literal,
         } {
-            self.step.accept(path, value)
+            self.step.accept(ctxt, value)
         }
     }
 
@@ -302,10 +305,10 @@ impl Step for CompareStep {
 }
 
 impl Step for RegexStep {
-    fn accept(&mut self, path: Rc<Path>, value: &IOValue) {
+    fn accept(&mut self, ctxt: &mut Context, value: &IOValue) {
         match value.value() {
             Value::String(s) | Value::Symbol(s) =>
-                if self.regex.is_match(s) { self.step.accept(path, value) },
+                if self.regex.is_match(s) { self.step.accept(ctxt, value) },
             _ =>
                 (),
         }
@@ -315,9 +318,9 @@ impl Step for RegexStep {
 }
 
 impl Step for TestStep {
-    fn accept(&mut self, path: Rc<Path>, value: &IOValue) {
-        if self.pred.test(Rc::clone(&path), value) {
-            self.step.accept(path, value)
+    fn accept(&mut self, ctxt: &mut Context, value: &IOValue) {
+        if self.pred.test(ctxt, value) {
+            self.step.accept(ctxt, value)
         }
     }
 
@@ -325,13 +328,13 @@ impl Step for TestStep {
 }
 
 impl Step for RealStep {
-    fn accept(&mut self, path: Rc<Path>, value: &IOValue) {
+    fn accept(&mut self, ctxt: &mut Context, value: &IOValue) {
         match value.value() {
             Value::SignedInteger(i) => if let Some(r) = BigInt::from(i).to_f64() {
-                self.step.accept(path, &IOValue::new(r))
+                self.step.accept(ctxt, &IOValue::new(r))
             },
-            Value::Float(f) => self.step.accept(path, &IOValue::new(f32::from(*f) as f64)),
-            Value::Double(_) => self.step.accept(path, value),
+            Value::Float(f) => self.step.accept(ctxt, &IOValue::new(f32::from(*f) as f64)),
+            Value::Double(_) => self.step.accept(ctxt, value),
             _ => (),
         }
     }
@@ -340,14 +343,14 @@ impl Step for RealStep {
 }
 
 impl Step for IntStep {
-    fn accept(&mut self, path: Rc<Path>, value: &IOValue) {
+    fn accept(&mut self, ctxt: &mut Context, value: &IOValue) {
         match value.value() {
-            Value::SignedInteger(_) => self.step.accept(path, value),
+            Value::SignedInteger(_) => self.step.accept(ctxt, value),
             Value::Float(f) => if let Some(i) = BigInt::from_f32(f32::from(*f)) {
-                self.step.accept(path, &IOValue::new(i))
+                self.step.accept(ctxt, &IOValue::new(i))
             },
             Value::Double(d) => if let Some(i) = BigInt::from_f64(f64::from(*d)) {
-                self.step.accept(path, &IOValue::new(i))
+                self.step.accept(ctxt, &IOValue::new(i))
             },
             _ => (),
         }
@@ -363,7 +366,7 @@ impl VecCollector {
 }
 
 impl Step for VecCollector {
-    fn accept(&mut self, _path: Rc<Path>, value: &IOValue) {
+    fn accept(&mut self, _ctxt: &mut Context, value: &IOValue) {
         self.accumulator.push(value.clone())
     }
 
@@ -382,7 +385,7 @@ impl BoolCollector {
 }
 
 impl Step for BoolCollector {
-    fn accept(&mut self, _path: Rc<Path>, _value: &IOValue) {
+    fn accept(&mut self, _ctxt: &mut Context, _value: &IOValue) {
         self.seen_value = true
     }
 
@@ -397,9 +400,9 @@ impl Step for BoolCollector {
 }
 
 impl Step for KindStep {
-    fn accept(&mut self, path: Rc<Path>, value: &IOValue) {
+    fn accept(&mut self, ctxt: &mut Context, value: &IOValue) {
         if value.value_class() == self.kind {
-            self.step.accept(path, value)
+            self.step.accept(ctxt, value)
         }
     }
 
@@ -411,7 +414,7 @@ impl path::Selector {
         self.connect(VecCollector::new())
     }
 
-    pub fn exec(&self, value: &IOValue) -> Result<Vec<IOValue>, CompilationError> {
-        Ok(self.compile()?.exec(value))
+    pub fn exec(&self, ctxt: &mut Context, value: &IOValue) -> Result<Vec<IOValue>, CompilationError> {
+        Ok(self.compile()?.exec(ctxt, value))
     }
 }
