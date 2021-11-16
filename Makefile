@@ -5,9 +5,14 @@
 all:
 	cargo build --all-targets
 
-arm-binary: arm-binary-release
+x86_64-binary: x86_64-binary-release
 
-arm-binary-release:
+x86_64-binary-release:
+	cross build --target=x86_64-unknown-linux-musl --release --all-targets
+
+armv7-binary: armv7-binary-release
+
+armv7-binary-release:
 	cross build --target=armv7-unknown-linux-musleabihf --release --all-targets
 
 aarch64-binary: aarch64-binary-release
