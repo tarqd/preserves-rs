@@ -56,6 +56,8 @@ pub trait Writer: Sized {
     fn start_embedded(&mut self) -> io::Result<Self::EmbeddedWriter>;
     fn end_embedded(&mut self, ptr: Self::EmbeddedWriter) -> io::Result<()>;
 
+    fn flush(&mut self) -> io::Result<()>;
+
     //---------------------------------------------------------------------------
 
     fn write<N: NestedValue, Enc: DomainEncode<N::Embedded>>(

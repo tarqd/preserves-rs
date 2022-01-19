@@ -121,6 +121,10 @@ impl<W: io::Write> TextWriter<W> {
             write!(self.w, " ")
         }
     }
+
+    pub fn borrow_write(&mut self) -> &mut W {
+        &mut self.w
+    }
 }
 
 impl<W: io::Write> CompoundWriter for TextWriter<W> {
@@ -312,5 +316,9 @@ impl<W: io::Write> Writer for TextWriter<W> {
     fn end_embedded(&mut self, ptr: Self::EmbeddedWriter) -> io::Result<()> {
         self.resume(ptr);
         Ok(())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.w.flush()
     }
 }
