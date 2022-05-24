@@ -4,7 +4,7 @@ version = "3.1.0"
 authors = ["Tony Garnock-Jones <tonyg@leastfixedpoint.com>"]
 edition = "2018"
 description = "Implementation of preserves-path, a query language for Preserves documents."
-homepage = "https://preserves.gitlab.io/"
+homepage = "https://preserves.dev/"
 repository = "https://gitlab.com/preserves/preserves"
 license = "Apache-2.0"
 

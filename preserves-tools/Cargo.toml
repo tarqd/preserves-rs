@@ -4,7 +4,7 @@ version = "2.4.0"
 authors = ["Tony Garnock-Jones <tonyg@leastfixedpoint.com>"]
 edition = "2018"
 description = "Command-line utilities for working with Preserves documents."
-homepage = "https://preserves.gitlab.io/"
+homepage = "https://preserves.dev/"
 repository = "https://gitlab.com/preserves/preserves"
 license = "Apache-2.0"
 
