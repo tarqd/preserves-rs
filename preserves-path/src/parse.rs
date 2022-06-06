@@ -93,6 +93,22 @@ fn parse_step<'a>(env: &Env, tokens: &'a [IOValue]) -> Result<Option<(path::Step
         })), remainder)));
     }
 
+    match tokens[0].value().as_record(None) {
+        None => (),
+        Some(r) => match r.label().value().as_symbol() {
+            None => return Err(CompilationError::InvalidStep),
+            Some(t) => match t.as_str() {
+                "count" => return Ok(Some((
+                    path::Step::Function(Box::new(path::Function {
+                        selector: parse_selector(env, r.fields())?,
+                    })),
+                    remainder
+                ))),
+                _ => return Err(CompilationError::InvalidStep),
+            }
+        }
+    }
+
     match tokens[0].value().as_symbol() {
         None => return Err(CompilationError::InvalidStep),
         Some(t) => match t.as_str() {

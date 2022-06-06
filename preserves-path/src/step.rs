@@ -95,15 +95,24 @@ struct KindStep {
     step: Node,
 }
 
+#[derive(Debug)]
+pub struct CountCollector {
+    count: usize,
+}
+
+#[derive(Debug)]
+struct CountStep {
+    step: Node,
+    counter: Node,
+}
+
 impl Node {
     fn new<S: Step + 'static>(s: S) -> Self {
         Node(Rc::new(RefCell::new(s)))
     }
 
     pub fn test(&self, ctxt: &mut Context, value: &IOValue) -> bool {
-        self.accept(ctxt, value);
-        self.finish();
-        !self.reset().is_empty()
+        !self.exec(ctxt, value).is_empty()
     }
 
     pub fn accept(&self, ctxt: &mut Context, value: &IOValue) {
@@ -145,6 +154,7 @@ impl StepMaker for path::Step {
         match self {
             path::Step::Axis(b) => (&**b).connect(step),
             path::Step::Filter(b) => (&**b).connect(step),
+            path::Step::Function(b) => (&**b).connect(step),
         }
     }
 }
@@ -417,4 +427,41 @@ impl path::Selector {
     pub fn exec(&self, ctxt: &mut Context, value: &IOValue) -> Result<Vec<IOValue>, CompilationError> {
         Ok(self.compile()?.exec(ctxt, value))
     }
+}
+
+impl StepMaker for path::Function {
+    fn connect(&self, step: Node) -> Result<Node, CompilationError> {
+        // For now, there's just one function: `count`.
+        Ok(Node::new(CountStep { step, counter: self.selector.connect(CountCollector::new())? }))
+    }
+}
+
+impl CountCollector {
+    pub fn new() -> Node {
+        Node::new(CountCollector { count: 0 })
+    }
+}
+
+impl Step for CountCollector {
+    fn accept(&mut self, _ctxt: &mut Context, _value: &IOValue) {
+        self.count += 1
+    }
+
+    fn finish(&mut self) {
+    }
+
+    fn reset(&mut self) -> Vec<IOValue> {
+        let result = vec![IOValue::new(self.count)];
+        self.count = 0;
+        result
+    }
+}
+
+impl Step for CountStep {
+    fn accept(&mut self, ctxt: &mut Context, value: &IOValue) {
+        let count = &self.counter.exec(ctxt, value)[0];
+        self.step.accept(ctxt, count)
+    }
+
+    delegate_finish_and_reset!(self, self.step);
 }
