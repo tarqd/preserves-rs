@@ -12,7 +12,7 @@ use std::io;
 
 use super::super::boundary as B;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum CommaStyle {
     None,
     Separating,
@@ -57,6 +57,11 @@ impl<W: io::Write> TextWriter<W> {
             escape_spaces: false,
             indent: "\n".to_owned(),
         }
+    }
+
+    pub fn set_comma_style(mut self, v: CommaStyle) -> Self {
+        self.comma_style = v;
+        self
     }
 
     pub fn set_escape_spaces(mut self, v: bool) -> Self {

@@ -21,6 +21,8 @@ use preserves::value::Value;
 use preserves::value::ViaCodec;
 use preserves::value::Writer;
 
+use preserves::value::text::writer::CommaStyle;
+
 use std::iter::FromIterator;
 use std::io;
 use std::io::Read;
@@ -47,6 +49,13 @@ enum OutputFormat {
 }
 
 #[derive(ArgEnum, Clone, Debug)]
+enum CommasFormat {
+    None,
+    Separating,
+    Terminating,
+}
+
+#[derive(ArgEnum, Clone, Debug)]
 enum CompletionDialect {
     Bash,
     Zsh,
@@ -66,6 +75,16 @@ enum Boolish {
 impl From<Boolish> for bool {
     fn from(b: Boolish) -> Self {
         matches!(b, Boolish::Enabled)
+    }
+}
+
+impl From<CommasFormat> for CommaStyle {
+    fn from(commas: CommasFormat) -> Self {
+        match commas {
+            CommasFormat::None => CommaStyle::None,
+            CommasFormat::Separating => CommaStyle::Separating,
+            CommasFormat::Terminating => CommaStyle::Terminating,
+        }
     }
 }
 
@@ -91,6 +110,9 @@ struct Convert {
 
     #[clap(long)]
     escape_spaces: bool,
+
+    #[clap(long, short, arg_enum, default_value = "none")]
+    commas: CommasFormat,
 
     #[clap(long)]
     limit: Option<usize>,
@@ -381,7 +403,9 @@ fn convert(c: Convert) -> io::Result<()> {
     let write_ann: bool = c.write_annotations.into();
     let mut w: Box<dyn FnMut(&IOValue) -> io::Result<()>> = match c.output_format {
         OutputFormat::Text => {
-            let mut t = TextWriter::new(io::stdout()).set_escape_spaces(c.escape_spaces);
+            let mut t = TextWriter::new(io::stdout())
+                .set_escape_spaces(c.escape_spaces)
+                .set_comma_style(c.commas.into());
             if c.indent.into() {
                 t.indentation = 2;
             }
