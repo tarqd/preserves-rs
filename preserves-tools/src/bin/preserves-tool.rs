@@ -138,8 +138,8 @@ struct Convert {
     #[clap(long, value_name = "filename")]
     bundle: Vec<std::path::PathBuf>,
 
-    #[clap(long)]
-    schema: Option<String>,
+    // #[clap(long)]
+    // schema: Option<String>,
 }
 
 #[derive(ArgEnum, Clone, Debug)]
