@@ -141,13 +141,13 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
             }
 
             item(seq![
-                "impl", anglebrackets![
-                    "'de",
-                    seq![ctxt.m.any_type(), ": preserves::value::NestedValue"],
-                    seq!["R: _support::Reader<'de, ", ctxt.m.any_type(), ">"]], " ",
-                "_support::Deserialize", anglebrackets!["'de", ctxt.m.any_type(), "R"], " ",
-                "for ", names::render_constructor(n), ty.generic_arg(ctxt.m), " ", codeblock![
-                    seq!["fn deserialize(r: &mut R) -> ",
+                "impl", anglebrackets![seq![ctxt.m.any_type(), ": preserves::value::NestedValue"]],
+                " _support::Deserialize", anglebrackets![ctxt.m.any_type()], " for ",
+                names::render_constructor(n), ty.generic_arg(ctxt.m), " ", codeblock![
+                    seq!["fn deserialize",
+                         anglebrackets!["'de",
+                                        seq!["R: _support::Reader<'de, ", ctxt.m.any_type(), ">"]],
+                         "(r: &mut R) -> ",
                          "std::result::Result<Self, _support::ParseError> ",
                          codeblock(body)]]])
         });

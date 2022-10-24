@@ -59,11 +59,11 @@ impl<L, N: NestedValue> Codec<N> for L {
     }
 }
 
-pub trait Deserialize<'de, N: NestedValue, R: Reader<'de, N>>
+pub trait Deserialize<N: NestedValue>
 where
     Self: Sized
 {
-    fn deserialize(r: &mut R) -> Result<Self, ParseError>;
+    fn deserialize<'de, R: Reader<'de, N>>(r: &mut R) -> Result<Self, ParseError>;
 }
 
 pub fn decode_lit<N: NestedValue>(bs: &[u8]) -> io::Result<N> {
