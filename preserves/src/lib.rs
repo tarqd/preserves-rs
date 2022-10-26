@@ -19,6 +19,17 @@ mod dom {
 
     impl Domain for Dom {}
 
+    impl std::str::FromStr for Dom {
+        type Err = io::Error;
+        fn from_str(s: &str) -> Result<Self, Self::Err> {
+            match s {
+                "One" => Ok(Dom::One),
+                "Two" => Ok(Dom::Two),
+                _ => Err(io::Error::new(io::ErrorKind::Other, "cannot parse preserves test domain")),
+            }
+        }
+    }
+
     fn dom_as_preserves(v: &Dom) -> io::Result<UnwrappedIOValue> {
         Ok(match v {
             Dom::One => Value::bytestring(vec![255, 255, 255, 255]),
@@ -363,6 +374,48 @@ mod decoder_tests {
         assert_eq!(from_bytes::<u64>(b"\xa7\0\0\0\0\0\0\0\0").unwrap(), 0);
         assert_eq!(from_bytes::<u64>(b"\x90").unwrap(), 0);
         assert_eq!(from_bytes::<u64>(b"\xa7\x7f\xff\xff\xff\xff\xff\xff\xff").unwrap(), 9223372036854775807);
+    }
+}
+
+#[cfg(test)]
+mod formatting_tests {
+    use super::dom::Dom;
+    use super::value::ArcValue;
+    use super::value::IOValue;
+    use super::value::Value;
+
+    #[test] fn format_debug_and_parse() {
+        let v = "[1, {z: 2, a: #!\"One\"}, 3]".parse::<Value<ArcValue<Dom>>>().unwrap();
+        assert_eq!(format!("{:?}", &v), "[1, {a: #!\"One\", z: 2}, 3]");
+    }
+
+    #[test] fn format_pretty_debug_and_parse() {
+        let v = "[1, {z: 2, a: #!\"One\"}, 3]".parse::<Value<ArcValue<Dom>>>().unwrap();
+        assert_eq!(format!("{:#?}", &v), concat!(
+            "[\n",
+            "    1,\n",
+            "    {\n",
+            "        a: #!\"One\",\n",
+            "        z: 2\n",
+            "    },\n",
+            "    3\n",
+            "]"));
+    }
+
+    #[test] fn iovalue_parse() {
+        let v = "[1 @{a:b c:d} @\"foo\" #![2 3] 4]".parse::<IOValue>().unwrap();
+        assert_eq!(format!("{:#?}", &v), concat!(
+            "[\n",
+            "    1,\n",
+            "    @{\n",
+            "        a: b,\n",
+            "        c: d\n",
+            "    } @\"foo\" #![\n",
+            "        2,\n",
+            "        3\n",
+            "    ],\n",
+            "    4\n",
+            "]"));
     }
 }
 

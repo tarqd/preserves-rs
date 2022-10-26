@@ -4,6 +4,7 @@ use super::BinarySource;
 use super::BytesBinarySource;
 use super::Embeddable;
 use super::IOValue;
+use super::NestedValue;
 use super::Reader;
 use super::Writer;
 use super::packed;
@@ -47,6 +48,22 @@ impl<'a, D: Embeddable, T: DomainDecode<D>> DomainDecode<D> for &'a mut T {
         read_annotations: bool,
     ) -> io::Result<D> {
         (**self).decode_embedded(src, read_annotations)
+    }
+}
+
+pub struct DebugDomainEncode;
+
+impl<D: Embeddable> DomainEncode<D> for DebugDomainEncode {
+    fn encode_embedded<W: Writer>(&mut self, w: &mut W, d: &D) -> io::Result<()> {
+        d.debug_encode(w)
+    }
+}
+
+pub struct FromStrDomainParse;
+
+impl<Err: Into<io::Error>, D: Embeddable + std::str::FromStr<Err = Err>> DomainParse<D> for FromStrDomainParse {
+    fn parse_embedded(&mut self, v: &IOValue) -> io::Result<D> {
+        Ok(D::from_str(v.value().to_string()?).map_err(|e| e.into())?)
     }
 }
 

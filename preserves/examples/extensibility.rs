@@ -34,7 +34,7 @@ enum Variety {
 
 fn try_file(kind: &str, path: &str) -> io::Result<()> {
     let fruits_value = IOBinarySource::new(&mut File::open(path)?).packed_iovalues().demand_next(true)?;
-    println!("{:?}", fruits_value);
+    println!("{:#?}", fruits_value);
 
     let fruits1: Vec<Fruit> = value::de::from_value(&fruits_value)?;
     println!("(via generic decoding) {}: {:?}", kind, fruits1);

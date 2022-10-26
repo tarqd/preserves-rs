@@ -7,6 +7,7 @@ use std::convert::TryFrom;
 use std::convert::TryInto;
 use std::fmt::Debug;
 use std::hash::{Hash, Hasher};
+use std::io;
 use std::ops::Index;
 use std::ops::IndexMut;
 use std::string::String;
@@ -16,14 +17,29 @@ use std::vec::Vec;
 pub use std::collections::BTreeSet as Set;
 pub use std::collections::BTreeMap as Map;
 
+use super::DebugDomainEncode;
+use super::FromStrDomainParse;
+use super::IOValueDomainCodec;
+use super::TextWriter;
+use super::Writer;
 use super::signed_integer::SignedInteger;
+use super::text;
 use crate::error::{Error, ExpectedKind, Received};
 
-pub trait Domain: Sized + Debug + Eq + Hash + Ord {}
+pub trait Domain: Sized + Debug + Eq + Hash + Ord {
+    fn debug_encode<W: Writer>(&self, w: &mut W) -> io::Result<()> {
+        w.write_string(&format!("{:?}", self))
+    }
+}
+
 pub trait Embeddable: Domain + Clone {}
 impl<T> Embeddable for T where T: Domain + Clone {}
 
-impl<D: Domain> Domain for Arc<D> {}
+impl<D: Domain> Domain for Arc<D> {
+    fn debug_encode<W: Writer>(&self, w: &mut W) -> io::Result<()> {
+        self.as_ref().debug_encode(w)
+    }
+}
 
 pub trait NestedValue: Sized + Debug + Clone + Eq + Hash + Ord {
     type Embedded: Embeddable;
@@ -312,46 +328,18 @@ impl<N: NestedValue> From<Set<N>> for Value<N> { fn from(v: Set<N>) -> Self { Va
 impl<N: NestedValue> From<Map<N, N>> for Value<N> { fn from(v: Map<N, N>) -> Self { Value::Dictionary(v) } }
 
 impl<N: NestedValue> Debug for Value<N> {
-    // Not *quite* a formatter for the Preserves text syntax, since it
-    // doesn't escape strings/symbols properly.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Value::Boolean(false) => f.write_str("#f"),
-            Value::Boolean(true) => f.write_str("#t"),
-            Value::Float(Float(v)) => write!(f, "{:?}f", v),
-            Value::Double(Double(v)) => write!(f, "{:?}", v),
-            Value::SignedInteger(v) => write!(f, "{}", v),
-            Value::String(v) => write!(f, "{:?}", v), // TODO: proper escaping!
-            Value::ByteString(v) => {
-                f.write_str("#x\"")?;
-                for b in v { write!(f, "{:02x}", b)? }
-                f.write_str("\"")
-            }
-            Value::Symbol(v) => {
-                // TODO: proper escaping!
-                if v.is_empty() {
-                    f.write_str("||")
-                } else {
-                    write!(f, "{}", v)
-                }
-            }
-            Value::Record(r) => {
-                f.write_str("<")?;
-                r.label().fmt(f)?;
-                for v in r.fields() {
-                    f.write_str(" ")?;
-                    v.fmt(f)?;
-                }
-                f.write_str(">")
-            }
-            Value::Sequence(v) => v.fmt(f),
-            Value::Set(v) => {
-                f.write_str("#")?;
-                f.debug_set().entries(v.iter()).finish()
-            }
-            Value::Dictionary(v) => f.debug_map().entries(v.iter()).finish(),
-            Value::Embedded(d) => write!(f, "#!{:?}", d),
-        }
+        TextWriter::fmt_value(f, &mut DebugDomainEncode, self).map_err(|_| std::fmt::Error)
+    }
+}
+
+impl<Err: Into<io::Error>, D: Embeddable + std::str::FromStr<Err = Err>, N: NestedValue<Embedded = D>>
+    std::str::FromStr for Value<N>
+{
+    type Err = io::Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(text::from_str::<N, _>(s, FromStrDomainParse)?.value_owned())
     }
 }
 
@@ -1432,7 +1420,11 @@ impl<D: Embeddable> Debug for ArcValue<D> {
 pub struct IOValue(Arc<AnnotatedValue<IOValue>>);
 pub type UnwrappedIOValue = Value<IOValue>;
 
-impl Domain for IOValue {}
+impl Domain for IOValue {
+    fn debug_encode<W: Writer>(&self, w: &mut W) -> io::Result<()> {
+        w.write(&mut IOValueDomainCodec, self)
+    }
+}
 
 impl NestedValue for IOValue {
     type Embedded = Self;
@@ -1472,6 +1464,13 @@ impl NestedValue for IOValue {
 impl Debug for IOValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.debug_fmt(f)
+    }
+}
+
+impl std::str::FromStr for IOValue {
+    type Err = io::Error;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        text::annotated_iovalue_from_str(s)
     }
 }
 

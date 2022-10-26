@@ -29,11 +29,24 @@ pub struct TextWriter<W: io::Write> {
 
 impl std::default::Default for CommaStyle {
     fn default() -> Self {
-        CommaStyle::None
+        CommaStyle::Separating
     }
 }
 
 impl TextWriter<&mut Vec<u8>> {
+    pub fn fmt_value<N: NestedValue, Enc: DomainEncode<N::Embedded>>(
+        f: &mut std::fmt::Formatter<'_>,
+        enc: &mut Enc,
+        v: &crate::value::Value<N>,
+    ) -> io::Result<()> {
+        let mut buf: Vec<u8> = Vec::new();
+        let mut w = TextWriter::new(&mut buf);
+        if f.alternate() { w.indentation = 4 }
+        w.write_value(enc, v)?;
+        f.write_str(std::str::from_utf8(&buf).expect("valid UTF-8 from TextWriter")).map_err(
+            |_| io::Error::new(io::ErrorKind::Other, "could not append to Formatter"))
+    }
+
     pub fn encode<N: NestedValue, Enc: DomainEncode<N::Embedded>>(
         enc: &mut Enc,
         v: &N,
