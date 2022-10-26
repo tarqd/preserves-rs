@@ -36,7 +36,11 @@ impl HexParser {
                     },
             }
         }
-        Some(result)
+        if buf_full {
+            None // odd number of hexits
+        } else {
+            Some(result)
+        }
     }
 }
 
