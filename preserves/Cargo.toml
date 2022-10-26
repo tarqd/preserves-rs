@@ -1,6 +1,6 @@
 [package]
 name = "preserves"
-version = "2.4.0"
+version = "2.4.1"
 authors = ["Tony Garnock-Jones <tonyg@leastfixedpoint.com>"]
 edition = "2018"
 description = "Implementation of the Preserves serialization format via serde."
