@@ -9,7 +9,7 @@ repository = "https://gitlab.com/preserves/preserves"
 license = "Apache-2.0"
 
 [dependencies]
-preserves = { path = "../preserves", version = "^2.4.0"}
+preserves = { path = "../preserves", version = "2.4"}
 
 convert_case = "0.4.0"
 glob = "0.3.0"
@@ -17,3 +17,6 @@ lazy_static = "1.4.0"
 regex = "1.5"
 structopt = "0.3.14"
 thiserror = "1.0"
+
+[package.metadata.workspaces]
+independent = true
