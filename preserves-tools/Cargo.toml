@@ -9,7 +9,7 @@ repository = "https://gitlab.com/preserves/preserves"
 license = "Apache-2.0"
 
 [dependencies]
-preserves = { path = "../preserves", version = "2.4"}
+preserves = { path = "../preserves", version = "2.5.0"}
 preserves-path = { path = "../preserves-path", version = "4.0"}
 preserves-schema = { path = "../preserves-schema", version = "3.0"}
 
