@@ -5,3 +5,6 @@ members = [
   "preserves-schema",
   "preserves-tools",
   ]
+
+[profile.bench]
+debug = true
