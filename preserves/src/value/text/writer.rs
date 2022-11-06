@@ -1,3 +1,4 @@
+use crate::hex::HexFormatter;
 use crate::value::DomainEncode;
 use crate::value::IOValue;
 use crate::value::IOValueDomainCodec;
@@ -5,6 +6,8 @@ use crate::value::NestedValue;
 use crate::value::Writer;
 use crate::value::suspendable::Suspendable;
 use crate::value::writer::CompoundWriter;
+
+use lazy_static::lazy_static;
 
 use num::bigint::BigInt;
 
@@ -231,13 +234,23 @@ impl<W: io::Write> Writer for TextWriter<W> {
     }
 
     fn write_f32(&mut self, v: f32) -> io::Result<()> {
-        dtoa::write(&mut *self.w, v)?;
-        write!(self.w, "f")
+        if v.is_nan() || v.is_infinite() {
+            write!(self.w, "#xf\"{}\"",
+                   HexFormatter::Packed.encode(&u32::to_be_bytes(f32::to_bits(v))))
+        } else {
+            dtoa::write(&mut *self.w, v)?;
+            write!(self.w, "f")
+        }
     }
 
     fn write_f64(&mut self, v: f64) -> io::Result<()> {
-        dtoa::write(&mut *self.w, v)?;
-        Ok(())
+        if v.is_nan() || v.is_infinite() {
+            write!(self.w, "#xd\"{}\"",
+                   HexFormatter::Packed.encode(&u64::to_be_bytes(f64::to_bits(v))))
+        } else {
+            dtoa::write(&mut *self.w, v)?;
+            Ok(())
+        }
     }
 
     simple_writer_method!(write_i8, i8);
@@ -269,9 +282,12 @@ impl<W: io::Write> Writer for TextWriter<W> {
     }
 
     fn write_symbol(&mut self, v: &str) -> io::Result<()> {
-        // FIXME: This regular expression is conservatively correct, but Anglo-chauvinistic.
-        let re = regex::Regex::new("^[a-zA-Z~!$%^&*?_=+/.][-a-zA-Z~!$%^&*?_=+/.0-9]*$").unwrap();
-        if re.is_match(v) {
+        lazy_static! {
+            // FIXME: This regular expression is conservatively correct, but Anglo-chauvinistic.
+            static ref RE: regex::Regex =
+                regex::Regex::new("^[-a-zA-Z0-9~!$%^&*?_=+/.]+$").unwrap();
+        }
+        if RE.is_match(v) {
             write!(self.w, "{}", v)
         } else {
             write!(self.w, "|")?;
