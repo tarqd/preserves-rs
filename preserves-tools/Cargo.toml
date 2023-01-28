@@ -10,8 +10,8 @@ license = "Apache-2.0"
 
 [dependencies]
 preserves = { path = "../preserves", version = "3.0"}
-preserves-path = { path = "../preserves-path", version = "4.0"}
-preserves-schema = { path = "../preserves-schema", version = "3.0"}
+preserves-path = { path = "../preserves-path", version = "4.1.0"}
+preserves-schema = { path = "../preserves-schema", version = "3.1.0"}
 
 bytes = "1.0"
 clap = "=3.0.0-beta.2"
