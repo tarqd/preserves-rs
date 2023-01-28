@@ -70,9 +70,16 @@ macro_rules! define_language {
         mod $fname {
             use super::*;
             lazy_static::lazy_static! {
-                pub static ref GLOBAL_LANG: $lang<$default_value> = $lang {
-                    $($field: std::sync::Arc::new($($type)::*::default())),*
-                };
+                pub static ref GLOBAL_LANG: std::sync::Arc<$lang<$default_value>> =
+                    std::sync::Arc::new($lang {
+                        $($field: std::sync::Arc::new($($type)::*::default())),*
+                    });
+            }
+        }
+
+        impl $lang<$default_value> {
+            pub fn arc() -> &'static std::sync::Arc<$lang<$default_value>> {
+                &*$fname::GLOBAL_LANG
             }
         }
 

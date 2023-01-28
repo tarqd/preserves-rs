@@ -11,8 +11,15 @@ use super::context::ModuleContextMode;
 use super::context::RefRenderStyle;
 use super::names;
 
+#[derive(Debug, PartialEq, Eq, Clone, Copy, PartialOrd, Ord)]
+pub enum Purpose {
+    Codegen,
+    Xref,
+}
+
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
 pub struct TDefinition {
+    pub purpose: Purpose,
     pub self_ref: Ref,
     pub body: TDefinitionBody,
 }
@@ -60,7 +67,7 @@ impl compiler::Plugin for TypePlugin {
 
     fn generate_definition(&self, m: &mut ModuleContext, n: &str, d: &Definition) {
         if let ModuleContextMode::TargetGeneric = m.mode {
-            let ty = definition_type(&m.module_path, n, d);
+            let ty = definition_type(&m.module_path, Purpose::Codegen, n, d);
             m.define_type(item(ty.render(m, n)));
             m.define_type(item(seq![
                 "impl", ty.generic_decl(m), " preserves::value::Domain for ",
@@ -69,8 +76,9 @@ impl compiler::Plugin for TypePlugin {
     }
 }
 
-pub fn definition_type(module: &ModulePath, n: &str, d: &Definition) -> TDefinition {
+pub fn definition_type(module: &ModulePath, purpose: Purpose, n: &str, d: &Definition) -> TDefinition {
     TDefinition {
+        purpose,
         self_ref: Ref { module: module.clone(), name: n.to_owned() },
         body: match d {
             Definition::Or { pattern_0, pattern_1, pattern_n } =>
@@ -229,8 +237,8 @@ impl TField {
                     r,
                     |ctxt, r| ctxt.type_for_name(r),
                     |s, t| match t {
-                        Some(ty) => ty._language_types(s, ts),
-                        None => {
+                        Some(ty) if ty.purpose == Purpose::Codegen => ty._language_types(s, ts),
+                        Some(_) | None => {
                             let xmts = &s.context.config.external_modules.get(&r.module.0).unwrap()
                                 .rust_language_types;
                             if let Some(f) = xmts.definitions.get(&r.name).or(xmts.fallback.as_ref()) {

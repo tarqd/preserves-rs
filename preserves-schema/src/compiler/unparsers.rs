@@ -53,15 +53,15 @@ struct ValueContext {
 }
 
 fn normal_none(is_struct: bool) -> ValueContext {
-    ValueContext { src: None, sink: ValueSink::Normal, is_struct: is_struct }
+    ValueContext { src: None, sink: ValueSink::Normal, is_struct }
 }
 
 fn normal_src(src: String, is_struct: bool) -> ValueContext {
-    ValueContext { src: Some(src), sink: ValueSink::Normal, is_struct: is_struct }
+    ValueContext { src: Some(src), sink: ValueSink::Normal, is_struct }
 }
 
 pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
-    let ty = definition_type(&m.module_path, n, d);
+    let ty = definition_type(&m.module_path, Purpose::Codegen, n, d);
 
     m.define_function(
         n,
@@ -234,7 +234,7 @@ fn pattern_unparser(
                         sink: ValueSink::Fields(Rc::new(Cell::new(Some(FieldsSink {
                             finish: item(seq![rtmp.clone(), ".finish().wrap()"]),
                             vec_expr: item(seq![rtmp.clone(), ".fields_vec_mut()"]),
-                            body: body,
+                            body,
                         })))),
                         is_struct: vc.is_struct,
                     })
@@ -285,7 +285,7 @@ fn sequenceify<'a>(
                 finish: item(seq![
                     "preserves::value::Value::Sequence", parens![rtmp.clone()], ".wrap()"]),
                 vec_expr: item(rtmp),
-                body: body,
+                body,
             }
         }
     }

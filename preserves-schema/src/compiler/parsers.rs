@@ -22,7 +22,7 @@ impl compiler::Plugin for ParserPlugin {
 }
 
 pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
-    let ty = definition_type(&m.module_path, n, d);
+    let ty = definition_type(&m.module_path, Purpose::Codegen, n, d);
 
     m.define_function(
         n,

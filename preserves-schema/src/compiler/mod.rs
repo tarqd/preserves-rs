@@ -8,6 +8,7 @@ pub mod unparsers;
 
 use crate::*;
 use crate::compiler::context::*;
+use crate::compiler::types::Purpose;
 use crate::gen::Language;
 use crate::gen::schema;
 use crate::gen::schema::*;
@@ -97,7 +98,7 @@ impl ExternalModule {
 
 #[derive(Debug)]
 pub struct CompilerConfig {
-    pub bundle: Map<ModulePath, Schema>,
+    pub bundle: Map<ModulePath, (Schema, Purpose)>,
     pub output_dir: PathBuf,
     pub fully_qualified_module_prefix: String,
     pub support_crate: String,
@@ -105,7 +106,21 @@ pub struct CompilerConfig {
     pub plugins: Vec<Box<dyn Plugin>>,
 }
 
-pub fn load_schema_or_bundle(bundle: &mut Map<ModulePath, Schema>, i: &PathBuf) -> io::Result<()> {
+pub fn load_schema_or_bundle_with_purpose(
+    bundle: &mut Map<ModulePath, (Schema, Purpose)>,
+    i: &PathBuf,
+    purpose: Purpose,
+) -> io::Result<()> {
+    let mut inserted = Map::<ModulePath, Schema>::new();
+    load_schema_or_bundle(&mut inserted, i)?;
+    for (k, v) in inserted.into_iter() { bundle.insert(k, (v, purpose)); }
+    Ok(())
+}
+
+pub fn load_schema_or_bundle(
+    bundle: &mut Map<ModulePath, Schema>,
+    i: &PathBuf,
+) -> io::Result<()> {
     let mut f = File::open(&i)?;
     let mut src = IOBinarySource::new(&mut f);
     let mut reader = src.packed_iovalues();
@@ -139,8 +154,8 @@ impl CompilerConfig {
     ) -> Self {
         CompilerConfig {
             bundle: Map::new(),
-            output_dir: output_dir,
-            fully_qualified_module_prefix: fully_qualified_module_prefix,
+            output_dir,
+            fully_qualified_module_prefix,
             support_crate: "preserves_schema".to_owned(),
             external_modules: Map::new(),
             plugins: vec![
@@ -159,9 +174,12 @@ impl CompilerConfig {
         }
     }
 
-    pub fn load_schemas_and_bundles(&mut self, inputs: &Vec<PathBuf>) -> io::Result<()> {
+    pub fn load_schemas_and_bundles(&mut self, inputs: &Vec<PathBuf>, xrefs: &Vec<PathBuf>) -> io::Result<()> {
         for i in inputs {
-            load_schema_or_bundle(&mut self.bundle, i)?;
+            load_schema_or_bundle_with_purpose(&mut self.bundle, i, Purpose::Codegen)?;
+        }
+        for i in xrefs {
+            load_schema_or_bundle_with_purpose(&mut self.bundle, i, Purpose::Xref)?;
         }
         Ok(())
     }
@@ -169,8 +187,8 @@ impl CompilerConfig {
     fn build_type_cache(&self) -> Map<Ref, types::TDefinition> {
         self.bundle.iter().flat_map(|(modpath, s)| {
             let modpath = ModulePath(modpath.clone());
-            s.definitions.0.iter().map(move |(name, def)| {
-                let ty = types::definition_type(&modpath, name, def);
+            s.0.definitions.0.iter().map(move |(name, def)| {
+                let ty = types::definition_type(&modpath, s.1, name, def);
                 (ty.self_ref.clone(), ty)
             })
         }).collect()
@@ -237,7 +255,11 @@ impl Schema {
 pub fn compile(config: &CompilerConfig) -> io::Result<()> {
     let mut b = BundleContext::new(config);
 
-    for (k, v) in config.bundle.iter() {
+    for (k, (v, module_purpose)) in config.bundle.iter() {
+        if *module_purpose != Purpose::Codegen {
+            continue;
+        }
+
         let mut output_path = config.output_dir.clone();
         output_path.extend(k);
         let module_name = output_path.file_stem().unwrap().to_str().unwrap().to_owned();
@@ -300,7 +322,10 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
         mod_rs.extend(vec!["mod.rs"]);
         let mut lines = Vec::new();
 
-        for modpath in config.bundle.keys() {
+        for (modpath, (_, module_purpose)) in config.bundle.iter() {
+            if *module_purpose != Purpose::Codegen {
+                continue;
+            }
             lines.push(format!("pub mod {};", names::render_modname(modpath.last().unwrap())));
         }
         lines.push("".to_owned());

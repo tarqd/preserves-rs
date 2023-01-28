@@ -16,6 +16,7 @@ use preserves::value::Value;
 use super::CompilerConfig;
 use super::names;
 use super::types;
+use super::types::Purpose;
 
 pub struct BundleContext<'b> {
     pub config: &'b CompilerConfig,
@@ -82,8 +83,9 @@ impl<'b> BundleContext<'b> {
         "_Value"
     }
 
-    pub fn lookup_definition(&self, r: &Ref) -> Option<&Definition> {
-        self.config.bundle.get(&r.module.0).and_then(|s| s.definitions.0.get(&r.name))
+    pub fn lookup_definition(&self, r: &Ref) -> Option<(&Definition, Purpose)> {
+        self.config.bundle.get(&r.module.0).and_then(
+            |s| s.0.definitions.0.get(&r.name).map(|d| (d, s.1)))
     }
 
     pub fn type_for_name(&self, r: &Ref) -> Option<&types::TDefinition> {
@@ -229,7 +231,7 @@ impl<'a, 'm, 'b> FunctionContext<'a, 'm, 'b> {
     pub fn new(m: &'a mut ModuleContext<'m, 'b>, error_context: &str) -> Self {
         FunctionContext {
             error_context: error_context.to_owned(),
-            m: m,
+            m,
             temp_counter: 0,
             captures: Vec::new(),
             capture_mode: CaptureMode::Definite,
@@ -238,8 +240,8 @@ impl<'a, 'm, 'b> FunctionContext<'a, 'm, 'b> {
 
     pub fn capture(&mut self, field_name: String, ty: types::TField, source_expr: String) {
         self.captures.push(Capture {
-            field_name: field_name,
-            ty: ty,
+            field_name,
+            ty,
             source_expr: match self.capture_mode {
                 CaptureMode::Definite =>
                     source_expr,

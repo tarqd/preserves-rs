@@ -19,6 +19,9 @@ struct CommandLine {
     #[structopt(long)]
     module: Vec<String>,
 
+    #[structopt(long)]
+    xref: Vec<String>,
+
     input_glob: Vec<String>,
 }
 
@@ -40,6 +43,8 @@ fn main() -> Result<(), Error> {
     if let Some(c) = args.support_crate {
         config.support_crate = c;
     }
-    config.load_schemas_and_bundles(&expand_inputs(&args.input_glob)?)?;
+    config.load_schemas_and_bundles(
+        &expand_inputs(&args.input_glob)?,
+        &expand_inputs(&args.xref)?)?;
     compile(&config)
 }
