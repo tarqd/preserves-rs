@@ -17,7 +17,7 @@ use crate::syntax::block::constructors::*;
 
 use glob::glob;
 use preserves::value::BinarySource;
-use preserves::value::IOBinarySource;
+use preserves::value::BytesBinarySource;
 use preserves::value::Map;
 use preserves::value::Set;
 use preserves::value::Reader;
@@ -117,23 +117,48 @@ pub fn load_schema_or_bundle_with_purpose(
     Ok(())
 }
 
+pub fn load_schema_or_bundle_bin_with_purpose(
+    bundle: &mut Map<ModulePath, (Schema, Purpose)>,
+    prefix: &str,
+    input: &[u8],
+    purpose: Purpose,
+) -> io::Result<()> {
+    let mut inserted = Map::<ModulePath, Schema>::new();
+    load_schema_or_bundle_bin(&mut inserted, prefix, input)?;
+    for (k, v) in inserted.into_iter() { bundle.insert(k, (v, purpose)); }
+    Ok(())
+}
+
+fn bundle_prefix(i: &PathBuf) -> io::Result<&str> {
+    i.file_stem().ok_or_else(
+        || io::Error::new(io::ErrorKind::InvalidData,
+                          format!("Bad schema file stem: {:?}", i)))?
+        .to_str().ok_or_else(
+            || io::Error::new(io::ErrorKind::InvalidData,
+                              format!("Invalid UTF-8 in schema file name: {:?}", i)))
+}
+
 pub fn load_schema_or_bundle(
     bundle: &mut Map<ModulePath, Schema>,
     i: &PathBuf,
 ) -> io::Result<()> {
     let mut f = File::open(&i)?;
-    let mut src = IOBinarySource::new(&mut f);
+    let mut bs = vec![];
+    f.read_to_end(&mut bs)?;
+    load_schema_or_bundle_bin(bundle, bundle_prefix(i)?, &bs[..])
+}
+
+pub fn load_schema_or_bundle_bin(
+    bundle: &mut Map<ModulePath, Schema>,
+    prefix: &str,
+    input: &[u8],
+) -> io::Result<()> {
+    let mut src = BytesBinarySource::new(input);
     let mut reader = src.packed_iovalues();
     let blob = reader.demand_next(false)?;
     let language = Language::default();
 
     if let Ok(s) = language.parse(&blob) {
-        let prefix = i.file_stem().ok_or_else(
-            || io::Error::new(io::ErrorKind::InvalidData,
-                              format!("Bad schema file stem: {:?}", i)))?
-            .to_str().ok_or_else(
-                || io::Error::new(io::ErrorKind::InvalidData,
-                                  format!("Invalid UTF-8 in schema file name: {:?}", i)))?;
         bundle.insert(vec![prefix.to_owned()], s);
     } else if let Ok(Bundle { modules }) = language.parse(&blob) {
         for (ModulePath(k), v) in modules.0 {
@@ -141,7 +166,7 @@ pub fn load_schema_or_bundle(
         }
     } else {
         return Err(io::Error::new(io::ErrorKind::InvalidData,
-                                  format!("Invalid schema binary blob {:?}", i)));
+                                  format!("Invalid schema binary blob {:?}", prefix)));
     }
 
     Ok(())
@@ -182,6 +207,11 @@ impl CompilerConfig {
             load_schema_or_bundle_with_purpose(&mut self.bundle, i, Purpose::Xref)?;
         }
         Ok(())
+    }
+
+    pub fn load_xref_bin(&mut self, prefix: &str, bundle_or_schema: &[u8]) -> io::Result<()> {
+        load_schema_or_bundle_bin_with_purpose(
+            &mut self.bundle, prefix, bundle_or_schema, Purpose::Xref)
     }
 
     fn build_type_cache(&self) -> Map<Ref, types::TDefinition> {
@@ -355,6 +385,31 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
                 ]]
             ]
         ])));
+        lines.push("".to_owned());
+        {
+            let mut b = Bundle { modules: Modules(Map::new()) };
+            for (modpath, (schema, purpose)) in config.bundle.iter() {
+                if *purpose == Purpose::Codegen {
+                    b.modules.0.insert(ModulePath(modpath.clone()), schema.clone());
+                }
+            }
+            let b_value = Language::default().unparse(&b);
+            let b_bin = preserves::value::PackedWriter::encode_iovalue(&b_value).unwrap();
+            let mut hex_encoded_bundle = String::new();
+            let mut count = 0;
+            for b in b_bin {
+                if count % 16 == 0 {
+                    hex_encoded_bundle.push_str("\\\n        ");
+                }
+                count += 1;
+                hex_encoded_bundle.push_str(&format!("\\x{:02x}", b));
+            }
+            lines.push(Formatter::to_string(item(seq![
+                "pub fn _bundle() -> &'static [u8] ", codeblock![
+                    seq!["b\"", hex_encoded_bundle, "\""]
+                ]
+            ])));
+        }
         lines.push("".to_owned());
 
         let contents = lines.join("\n");
