@@ -944,16 +944,11 @@ impl<
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub enum EmbeddedTypeName {
-    Ref(std::boxed::Box<Ref>),
-    False
+    False,
+    Ref(std::boxed::Box<Ref>)
 }
 
 impl preserves::value::Domain for EmbeddedTypeName {}
-
-fn read_embedded_type_name_ref<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<EmbeddedTypeName, _support::ParseError> {
-    let _tmp0 = Ref::deserialize(r)?;
-    Ok(EmbeddedTypeName::Ref(std::boxed::Box::new(_tmp0)))
-}
 
 fn read_embedded_type_name_false<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<EmbeddedTypeName, _support::ParseError> {
     match r.next_token(true)? {
@@ -967,22 +962,18 @@ fn read_embedded_type_name_false<'de, _Value: preserves::value::NestedValue, R: 
     Ok(EmbeddedTypeName::False)
 }
 
+fn read_embedded_type_name_ref<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<EmbeddedTypeName, _support::ParseError> {
+    let _tmp0 = Ref::deserialize(r)?;
+    Ok(EmbeddedTypeName::Ref(std::boxed::Box::new(_tmp0)))
+}
+
 impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for EmbeddedTypeName {
     fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
         let _mark = r.mark()?;
-        match read_embedded_type_name_ref(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
         match read_embedded_type_name_false(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
+        match read_embedded_type_name_ref(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
         Err(_support::ParseError::conformance_error("schema.EmbeddedTypeName"))
     }
-}
-
-fn parse_embedded_type_name_ref<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<EmbeddedTypeName, _support::ParseError> {
-    let _tmp0 = Ref::parse(_ctxt, value)?;
-    Ok(EmbeddedTypeName::Ref(std::boxed::Box::new(_tmp0)))
 }
 
 fn parse_embedded_type_name_false<
@@ -995,14 +986,23 @@ fn parse_embedded_type_name_false<
     Ok(EmbeddedTypeName::False)
 }
 
+fn parse_embedded_type_name_ref<
+    'a,
+    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
+    _Value: preserves::value::NestedValue + 'a
+>(_ctxt: _L, value: &_Value) -> std::result::Result<EmbeddedTypeName, _support::ParseError> {
+    let _tmp0 = Ref::parse(_ctxt, value)?;
+    Ok(EmbeddedTypeName::Ref(std::boxed::Box::new(_tmp0)))
+}
+
 impl<
     'a,
     _L: Copy + Into<&'a crate::gen::Language<_Value>>,
     _Value: preserves::value::NestedValue + 'a
 > _support::Parse<_L, _Value> for EmbeddedTypeName {
     fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
-        if let Ok(r) = parse_embedded_type_name_ref(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_embedded_type_name_false(_ctxt, value) { return Ok(r); }
+        if let Ok(r) = parse_embedded_type_name_ref(_ctxt, value) { return Ok(r); }
         Err(_support::ParseError::conformance_error("schema.EmbeddedTypeName"))
     }
 }
@@ -1014,8 +1014,8 @@ impl<
 > _support::Unparse<_L, _Value> for EmbeddedTypeName {
     fn unparse(&self, _ctxt: _L) -> _Value {
         match self {
-            EmbeddedTypeName::Ref(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
             EmbeddedTypeName::False => (&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_15_FALSE).clone(),
+            EmbeddedTypeName::Ref(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
         }
     }
 }
