@@ -377,7 +377,7 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
                 seq!["fn default() -> Self ", codeblock![
                     seq![b.language_struct_name(), " ", vertical(false, braces(b.literals.iter().map(|(value, name)| {
                         let bs = preserves::value::PackedWriter::encode_iovalue(&value).unwrap();
-                        item(format!("{}: /* {:?} */ _support::decode_lit(&vec!{:?}).unwrap()",
+                        item(format!("{}: /* {:?} */ _support::decode_lit(&{:?}).unwrap()",
                                      name,
                                      value,
                                      bs))
