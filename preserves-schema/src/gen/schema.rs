@@ -1,5 +1,6 @@
 #![allow(unused_parens)]
 #![allow(unused_imports)]
+#![cfg_attr(rustfmt, rustfmt_skip)]
 
 use std::convert::TryFrom;
 use crate::support as _support;

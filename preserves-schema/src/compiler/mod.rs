@@ -104,6 +104,7 @@ pub struct CompilerConfig {
     pub support_crate: String,
     pub external_modules: Map<ModulePath, ExternalModule>,
     pub plugins: Vec<Box<dyn Plugin>>,
+    pub rustfmt_skip: bool,
 }
 
 pub fn load_schema_or_bundle_with_purpose(
@@ -189,6 +190,7 @@ impl CompilerConfig {
                 Box::new(parsers::ParserPlugin),
                 Box::new(unparsers::UnparserPlugin),
             ],
+            rustfmt_skip: false,
         }
     }
 
@@ -319,7 +321,11 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
 
         lines.push(Formatter::to_string(vertical(false, seq![
             "#![allow(unused_parens)]",
-            "#![allow(unused_imports)]",
+            "#![allow(unused_imports)]"])));
+        if config.rustfmt_skip {
+            lines.push("#![cfg_attr(rustfmt, rustfmt_skip)]".to_owned());
+        }
+        lines.push(Formatter::to_string(vertical(false, seq![
             "",
             "use std::convert::TryFrom;",
             format!("use {}::support as _support;", &config.support_crate),
@@ -351,6 +357,11 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
         let mut mod_rs = config.output_dir.clone();
         mod_rs.extend(vec!["mod.rs"]);
         let mut lines = Vec::new();
+
+        if config.rustfmt_skip {
+            lines.push("#![cfg_attr(rustfmt, rustfmt_skip)]".to_owned());
+            lines.push("".to_owned());
+        }
 
         for (modpath, (_, module_purpose)) in config.bundle.iter() {
             if *module_purpose != Purpose::Codegen {

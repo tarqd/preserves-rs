@@ -22,6 +22,9 @@ struct CommandLine {
     #[structopt(long)]
     xref: Vec<String>,
 
+    #[structopt(long)]
+    rustfmt_skip: bool,
+
     input_glob: Vec<String>,
 }
 
@@ -43,6 +46,7 @@ fn main() -> Result<(), Error> {
     if let Some(c) = args.support_crate {
         config.support_crate = c;
     }
+    config.rustfmt_skip = args.rustfmt_skip;
     config.load_schemas_and_bundles(
         &expand_inputs(&args.input_glob)?,
         &expand_inputs(&args.xref)?)?;
