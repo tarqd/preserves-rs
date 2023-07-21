@@ -2,6 +2,7 @@ pub mod boundary;
 pub mod de;
 pub mod domain;
 pub mod magic;
+pub mod merge;
 pub mod packed;
 pub mod reader;
 pub mod repr;
@@ -10,14 +11,13 @@ pub mod signed_integer;
 pub mod suspendable;
 pub mod text;
 pub mod writer;
-pub mod merge;
 
-pub use de::Deserializer;
 pub use de::from_value;
+pub use de::Deserializer;
+pub use domain::DebugDomainEncode;
 pub use domain::DomainDecode;
 pub use domain::DomainEncode;
 pub use domain::DomainParse;
-pub use domain::DebugDomainEncode;
 pub use domain::FromStrDomainParse;
 pub use domain::IOValueDomainCodec;
 pub use domain::NoEmbeddedDomainCodec;
@@ -50,14 +50,16 @@ pub use repr::Set;
 pub use repr::UnwrappedIOValue;
 pub use repr::Value;
 pub use repr::ValueClass;
-pub use ser::Serializer;
 pub use ser::to_value;
+pub use ser::Serializer;
 pub use text::TextReader;
 pub use text::TextWriter;
 pub use writer::Writer;
 
 pub fn invert_map<A, B>(m: &Map<A, B>) -> Map<B, A>
-    where A: Clone, B: Clone + Ord
+where
+    A: Clone,
+    B: Clone + Ord,
 {
     m.iter().map(|(a, b)| (b.clone(), a.clone())).collect()
 }

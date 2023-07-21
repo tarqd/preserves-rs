@@ -40,17 +40,40 @@ impl Ord for SignedInteger {
         match self.repr() {
             SignedIntegerRepr::I128(i1) => match other.repr() {
                 SignedIntegerRepr::I128(i2) => i1.cmp(i2),
-                SignedIntegerRepr::U128(_) => if *i1 < 0 { Ordering::Less } else { Ordering::Greater },
-                SignedIntegerRepr::Big(n) => if n.is_negative() { Ordering::Less } else { Ordering::Greater },
+                SignedIntegerRepr::U128(_) => {
+                    if *i1 < 0 {
+                        Ordering::Less
+                    } else {
+                        Ordering::Greater
+                    }
+                }
+                SignedIntegerRepr::Big(n) => {
+                    if n.is_negative() {
+                        Ordering::Less
+                    } else {
+                        Ordering::Greater
+                    }
+                }
             },
             SignedIntegerRepr::U128(u1) => match other.repr() {
                 SignedIntegerRepr::I128(_) => Ordering::Greater,
                 SignedIntegerRepr::U128(u2) => u1.cmp(u2),
-                SignedIntegerRepr::Big(n) => if n.is_positive() { Ordering::Less } else { Ordering::Greater },
+                SignedIntegerRepr::Big(n) => {
+                    if n.is_positive() {
+                        Ordering::Less
+                    } else {
+                        Ordering::Greater
+                    }
+                }
             },
             SignedIntegerRepr::Big(n1) => match other.repr() {
-                SignedIntegerRepr::I128(_) |
-                SignedIntegerRepr::U128(_) => if n1.is_negative() { Ordering::Less } else { Ordering::Greater },
+                SignedIntegerRepr::I128(_) | SignedIntegerRepr::U128(_) => {
+                    if n1.is_negative() {
+                        Ordering::Less
+                    } else {
+                        Ordering::Greater
+                    }
+                }
                 SignedIntegerRepr::Big(n2) => n1.cmp(n2),
             },
         }
@@ -110,7 +133,7 @@ macro_rules! map_integral_type_to_signed_integer {
                 u128::try_from(v)?.try_into().map_err(|_| ())
             }
         }
-    }
+    };
 }
 
 map_integral_type_to_signed_integer!(i8, u8);

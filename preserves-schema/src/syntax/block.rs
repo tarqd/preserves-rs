@@ -113,7 +113,10 @@ impl Emittable for String {
     }
 }
 
-impl<'a, E: Emittable> Emittable for &'a Vec<E> where &'a E: Emittable {
+impl<'a, E: Emittable> Emittable for &'a Vec<E>
+where
+    &'a E: Emittable,
+{
     fn write_on(&self, f: &mut Formatter) {
         for e in self.iter() {
             f.write(e)
@@ -159,8 +162,14 @@ impl Vertical for Sequence {
             }
             first = false;
             e.write_on(f);
-            let delim = if i == 1 { self.terminator } else { self.separator };
-            delim.trim_end_matches(|c: char| c.is_whitespace() && c != '\n').write_on(f);
+            let delim = if i == 1 {
+                self.terminator
+            } else {
+                self.separator
+            };
+            delim
+                .trim_end_matches(|c: char| c.is_whitespace() && c != '\n')
+                .write_on(f);
             i = i - 1;
         }
     }
@@ -263,43 +272,74 @@ pub fn escape_bytes(bs: &[u8]) -> String {
 //---------------------------------------------------------------------------
 
 pub mod constructors {
-    use super::Sequence;
+    use super::Emittable;
     use super::Grouping;
     use super::Item;
-    use super::Emittable;
-    use super::VerticalMode;
+    use super::Sequence;
     use super::Vertical;
+    use super::VerticalMode;
 
     pub fn item<E: 'static + Emittable>(i: E) -> Item {
         std::rc::Rc::new(i)
     }
 
     pub fn name(pieces: Vec<Item>) -> Sequence {
-        Sequence { items: pieces, vertical_mode: VerticalMode::default(), separator: "::", terminator: "" }
+        Sequence {
+            items: pieces,
+            vertical_mode: VerticalMode::default(),
+            separator: "::",
+            terminator: "",
+        }
     }
 
     pub fn seq(items: Vec<Item>) -> Sequence {
-        Sequence { items: items, vertical_mode: VerticalMode::default(), separator: "", terminator: "" }
+        Sequence {
+            items: items,
+            vertical_mode: VerticalMode::default(),
+            separator: "",
+            terminator: "",
+        }
     }
 
     pub fn commas(items: Vec<Item>) -> Sequence {
-        Sequence { items: items, vertical_mode: VerticalMode::default(), separator: ", ", terminator: "" }
+        Sequence {
+            items: items,
+            vertical_mode: VerticalMode::default(),
+            separator: ", ",
+            terminator: "",
+        }
     }
 
     pub fn parens(items: Vec<Item>) -> Grouping {
-        Grouping { sequence: commas(items), open: "(", close: ")" }
+        Grouping {
+            sequence: commas(items),
+            open: "(",
+            close: ")",
+        }
     }
 
     pub fn brackets(items: Vec<Item>) -> Grouping {
-        Grouping { sequence: commas(items), open: "[", close: "]" }
+        Grouping {
+            sequence: commas(items),
+            open: "[",
+            close: "]",
+        }
     }
 
     pub fn anglebrackets(items: Vec<Item>) -> Grouping {
-        Grouping { sequence: commas(items), open: "<", close: ">" }
+        Grouping {
+            sequence: commas(items),
+            open: "<",
+            close: ">",
+        }
     }
 
     pub fn braces(items: Vec<Item>) -> Grouping {
-        Grouping { sequence: commas(items), open: "{", close: "}" }
+        Grouping {
+            sequence: commas(items),
+            open: "{",
+            close: "}",
+        }
     }
 
     pub fn block(items: Vec<Item>) -> Grouping {
@@ -333,12 +373,20 @@ pub mod constructors {
     }
 
     pub fn vertical<V: Vertical>(spaced: bool, mut v: V) -> V {
-        v.set_vertical_mode(if spaced { VerticalMode::ExtraNewline } else { VerticalMode::Normal });
+        v.set_vertical_mode(if spaced {
+            VerticalMode::ExtraNewline
+        } else {
+            VerticalMode::Normal
+        });
         v
     }
 
     pub fn indented(sequence: Sequence) -> Grouping {
-        Grouping { sequence, open: "", close: "" }
+        Grouping {
+            sequence,
+            open: "",
+            close: "",
+        }
     }
 }
 

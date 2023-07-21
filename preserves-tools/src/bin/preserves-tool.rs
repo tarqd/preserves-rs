@@ -2,7 +2,7 @@ use bytes::Buf;
 use bytes::BufMut;
 use bytes::BytesMut;
 
-use clap:: {ArgEnum, Command, IntoApp, Parser, value_parser};
+use clap::{value_parser, ArgEnum, Command, IntoApp, Parser};
 use clap_complete::{generate, Generator, Shell};
 
 use preserves::value::IOBinarySource;
@@ -21,9 +21,9 @@ use preserves::value::Writer;
 
 use preserves::value::text::writer::CommaStyle;
 
-use std::iter::FromIterator;
 use std::io;
 use std::io::Read;
+use std::iter::FromIterator;
 
 // #[derive(ArgEnum, Clone, Debug)]
 // enum Encoding {
@@ -90,7 +90,6 @@ struct Convert {
 
     // #[clap(long, arg_enum, default_value = "none")]
     // output_encoding: Encoding,
-
     #[clap(long, short, arg_enum, default_value = "auto-detect")]
     input_format: InputFormat,
 
@@ -109,10 +108,10 @@ struct Convert {
     #[clap(long, arg_enum, value_name = "on/off", default_value = "on")]
     indent: Boolish,
 
-    #[clap(long="select", default_value="*")]
+    #[clap(long = "select", default_value = "*")]
     select_expr: String,
 
-    #[clap(long, arg_enum, default_value="sequence")]
+    #[clap(long, arg_enum, default_value = "sequence")]
     select_output: SelectOutput,
 
     #[clap(long)]
@@ -126,7 +125,6 @@ struct Convert {
 
     #[clap(long, value_name = "filename")]
     bundle: Vec<std::path::PathBuf>,
-
     // #[clap(long)]
     // schema: Option<String>,
 }
@@ -177,7 +175,7 @@ enum Subcommand {
 }
 
 #[derive(Clone, Debug, Parser)]
-#[clap(name="preserves-tool")]
+#[clap(name = "preserves-tool")]
 #[clap(version)]
 struct CommandLine {
     #[clap(subcommand)]
@@ -194,7 +192,7 @@ fn main() -> io::Result<()> {
         Subcommand::Completions { shell } => {
             let mut cmd = CommandLine::into_app();
             print_completions(shell, &mut cmd);
-        },
+        }
         Subcommand::Convert(c) => convert(c)?,
         Subcommand::Quote(q) => quote(q)?,
     })
@@ -220,7 +218,7 @@ impl<R: io::Read> RollingBuffer<R> {
     fn read_more(&mut self) -> io::Result<usize> {
         let mut buf = [0; 8192];
         let n = self.r.read(&mut buf)?;
-        self.buf.put(&buf[.. n]);
+        self.buf.put(&buf[..n]);
         Ok(n)
     }
 
@@ -228,7 +226,7 @@ impl<R: io::Read> RollingBuffer<R> {
         if self.rhs() == self.pos {
             let _ = self.read_more()?;
         }
-        return Ok(&self.buf[self.pos - self.discarded ..]);
+        return Ok(&self.buf[self.pos - self.discarded..]);
     }
 
     fn rhs(&self) -> usize {
@@ -256,29 +254,41 @@ impl<R: io::Read> RollingBuffer<R> {
             }
             result.push(buf[0]);
         }
-        Ok(if result.is_empty() { None } else { Some(result) })
+        Ok(if result.is_empty() {
+            None
+        } else {
+            Some(result)
+        })
     }
 }
 
 impl<R: io::Read> io::Seek for RollingBuffer<R> {
     fn seek(&mut self, offset: io::SeekFrom) -> io::Result<u64> {
         let new_position = match offset {
-            io::SeekFrom::Current(delta) => if delta >= 0 {
-                self.pos + delta as usize
-            } else {
-                self.pos - (-delta) as usize
-            },
+            io::SeekFrom::Current(delta) => {
+                if delta >= 0 {
+                    self.pos + delta as usize
+                } else {
+                    self.pos - (-delta) as usize
+                }
+            }
             io::SeekFrom::End(_) => Err(io::Error::new(
-                io::ErrorKind::Unsupported, "Cannot seek wrt end on open-ended stream"))?,
+                io::ErrorKind::Unsupported,
+                "Cannot seek wrt end on open-ended stream",
+            ))?,
             io::SeekFrom::Start(new_position) => new_position as usize,
         };
         if new_position > self.rhs() {
             Err(io::Error::new(
-                io::ErrorKind::InvalidInput, "Attempt to seek beyond end of buffer"))?;
+                io::ErrorKind::InvalidInput,
+                "Attempt to seek beyond end of buffer",
+            ))?;
         }
         if new_position < self.discarded {
             Err(io::Error::new(
-                io::ErrorKind::InvalidInput, "Attempt to seek before start of buffer"))?;
+                io::ErrorKind::InvalidInput,
+                "Attempt to seek before start of buffer",
+            ))?;
         }
         self.pos = new_position;
         Ok(new_position as u64)
@@ -293,14 +303,14 @@ impl<R: io::Read> io::Read for RollingBuffer<R> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let i = self.pos - self.discarded;
         loop {
-            let n = std::cmp::min(self.buf.remaining() - i , buf.len());
+            let n = std::cmp::min(self.buf.remaining() - i, buf.len());
             if n == 0 {
                 if self.read_more()? == 0 {
                     return Ok(0);
                 }
                 continue;
             }
-            let _ = &buf[.. n].copy_from_slice(&self.buf[i .. i + n]);
+            let _ = &buf[..n].copy_from_slice(&self.buf[i..i + n]);
             self.pos += n;
             return Ok(n);
         }
@@ -337,19 +347,26 @@ impl<R: io::Read> ValueStream<R> {
         let maybe_value: Option<IOValue> = if is_text {
             match self.input_format {
                 InputFormat::AutoDetect | InputFormat::Text => (),
-                InputFormat::Binary => return Err(io::Error::new(
-                    io::ErrorKind::InvalidData, "Expected binary input, saw text input")),
+                InputFormat::Binary => {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "Expected binary input, saw text input",
+                    ))
+                }
             }
             TextReader::new(&mut self.source, ViaCodec::new(IOValueDomainCodec))
                 .next(self.read_annotations)?
         } else {
             match self.input_format {
                 InputFormat::AutoDetect | InputFormat::Binary => (),
-                InputFormat::Text => return Err(io::Error::new(
-                    io::ErrorKind::InvalidData, "Expected text input, saw binary input")),
+                InputFormat::Text => {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "Expected text input, saw binary input",
+                    ))
+                }
             }
-            PackedReader::new(&mut self.source, IOValueDomainCodec)
-                .next(self.read_annotations)?
+            PackedReader::new(&mut self.source, IOValueDomainCodec).next(self.read_annotations)?
         };
 
         match maybe_value {
@@ -383,10 +400,12 @@ fn convert(c: Convert) -> io::Result<()> {
     for f in c.bundle.iter() {
         env.load_bundle(f)?;
     }
-    let select = preserves_path::Node::from_str(&env, &c.select_expr)
-        .map_err(|e| io::Error::new(
+    let select = preserves_path::Node::from_str(&env, &c.select_expr).map_err(|e| {
+        io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("Invalid select expression: {}: {:?}", e, c.select_expr)))?;
+            format!("Invalid select expression: {}: {:?}", e, c.select_expr),
+        )
+    })?;
     let mut vs = ValueStream::new(c.input_format, c.read_annotations.into(), io::stdin());
     let write_ann: bool = c.write_annotations.into();
     let mut w: Box<dyn FnMut(&IOValue) -> io::Result<()>> = match c.output_format {
@@ -418,11 +437,10 @@ fn convert(c: Convert) -> io::Result<()> {
                 Ok(())
             })
         }
-        OutputFormat::Unquoted =>
-            Box::new(|v| {
-                print_unquoted(v);
-                Ok(())
-            }),
+        OutputFormat::Unquoted => Box::new(|v| {
+            print_unquoted(v);
+            Ok(())
+        }),
     };
     while let Some(value) = vs.next() {
         let value = value?;
@@ -434,8 +452,16 @@ fn convert(c: Convert) -> io::Result<()> {
             }
         } else {
             match c.select_output {
-                SelectOutput::Sequence => for v in matches { w(&v)?; },
-                SelectOutput::Set => for v in Set::from_iter(matches) { w(&v)?; },
+                SelectOutput::Sequence => {
+                    for v in matches {
+                        w(&v)?;
+                    }
+                }
+                SelectOutput::Set => {
+                    for v in Set::from_iter(matches) {
+                        w(&v)?;
+                    }
+                }
             }
         }
         if let Some(limit) = c.limit {
@@ -458,8 +484,7 @@ impl Quote {
 
 fn output_one(q: &Quote, v: &IOValue) -> io::Result<()> {
     match q.output_format {
-        OutputFormat::Binary =>
-            PackedWriter::new(io::stdout()).write(&mut IOValueDomainCodec, v),
+        OutputFormat::Binary => PackedWriter::new(io::stdout()).write(&mut IOValueDomainCodec, v),
         OutputFormat::Text => {
             TextWriter::new(io::stdout())
                 .set_escape_spaces(q.escape_spaces())
@@ -480,18 +505,16 @@ fn quote(q: Quote) -> io::Result<()> {
             let mut buf = Vec::new();
             io::stdin().read_to_end(&mut buf)?;
             output_one(&q, &IOValue::new(&buf[..]))
-        },
-        QuotationOutput::String(s) | QuotationOutput::Symbol(s) => {
-            match s.input_terminator {
-                StringInputTerminator::EOF => {
-                    let mut buf = String::new();
-                    io::stdin().read_to_string(&mut buf)?;
-                    quote_chunk(&q, buf)
-                }
-                StringInputTerminator::Newline => quote_terminated_strings(b'\n', &q, s),
-                StringInputTerminator::Nul => quote_terminated_strings(b'\0', &q, s),
-            }
         }
+        QuotationOutput::String(s) | QuotationOutput::Symbol(s) => match s.input_terminator {
+            StringInputTerminator::EOF => {
+                let mut buf = String::new();
+                io::stdin().read_to_string(&mut buf)?;
+                quote_chunk(&q, buf)
+            }
+            StringInputTerminator::Newline => quote_terminated_strings(b'\n', &q, s),
+            StringInputTerminator::Nul => quote_terminated_strings(b'\0', &q, s),
+        },
     }
 }
 
@@ -505,8 +528,11 @@ fn quote_chunk(q: &Quote, buf: String) -> io::Result<()> {
 fn quote_terminated_strings(delimiter: u8, q: &Quote, s: &StringQuotation) -> io::Result<()> {
     let mut r = RollingBuffer::new(io::stdin());
     while let Some(chunk) = r.read_upto(delimiter, s.include_terminator)? {
-        quote_chunk(q, String::from_utf8(chunk).map_err(
-            |_| io::Error::new(io::ErrorKind::InvalidData, "Invalid UTF-8"))?)?
+        quote_chunk(
+            q,
+            String::from_utf8(chunk)
+                .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "Invalid UTF-8"))?,
+        )?
     }
     Ok(())
 }

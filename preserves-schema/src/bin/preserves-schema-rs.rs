@@ -3,7 +3,7 @@ use std::io::ErrorKind;
 use std::path::PathBuf;
 use structopt::StructOpt;
 
-use preserves_schema::compiler::{ExternalModule, CompilerConfig, compile, expand_inputs};
+use preserves_schema::compiler::{compile, expand_inputs, CompilerConfig, ExternalModule};
 
 #[derive(Clone, StructOpt, Debug)]
 struct CommandLine {
@@ -35,8 +35,10 @@ fn main() -> Result<(), Error> {
         let (modulepath_str, target) = {
             let pieces: Vec<&str> = alias.split('=').collect();
             if pieces.len() != 2 {
-                return Err(Error::new(ErrorKind::InvalidData,
-                                      format!("Invalid module alias: {:?}", alias)));
+                return Err(Error::new(
+                    ErrorKind::InvalidData,
+                    format!("Invalid module alias: {:?}", alias),
+                ));
             }
             (pieces[0], pieces[1])
         };
@@ -49,6 +51,7 @@ fn main() -> Result<(), Error> {
     config.rustfmt_skip = args.rustfmt_skip;
     config.load_schemas_and_bundles(
         &expand_inputs(&args.input_glob)?,
-        &expand_inputs(&args.xref)?)?;
+        &expand_inputs(&args.xref)?,
+    )?;
     compile(&config)
 }

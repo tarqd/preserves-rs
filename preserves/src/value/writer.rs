@@ -1,9 +1,9 @@
+use super::boundary as B;
+use super::repr::{Double, Float, NestedValue, Value};
+use super::signed_integer::SignedIntegerRepr;
+use super::DomainEncode;
 use num::bigint::BigInt;
 use std::io;
-use super::DomainEncode;
-use super::boundary as B;
-use super::signed_integer::SignedIntegerRepr;
-use super::repr::{Value, NestedValue, Float, Double};
 
 pub trait CompoundWriter: Writer {
     fn boundary(&mut self, b: &B::Type) -> io::Result<()>;
@@ -101,7 +101,7 @@ pub trait Writer: Sized {
                 SignedIntegerRepr::I128(i) => self.write_i128(*i),
                 SignedIntegerRepr::U128(u) => self.write_u128(*u),
                 SignedIntegerRepr::Big(n) => self.write_int(n),
-            }
+            },
             Value::String(s) => self.write_string(s),
             Value::ByteString(bs) => self.write_bytes(bs),
             Value::Symbol(s) => self.write_symbol(s),

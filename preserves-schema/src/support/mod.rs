@@ -1,8 +1,8 @@
 pub use lazy_static::lazy_static;
 
 pub use preserves;
-pub use preserves::value::Reader;
 pub use preserves::value::boundary as B;
+pub use preserves::value::Reader;
 
 pub mod interpret;
 
@@ -61,7 +61,7 @@ impl<L, N: NestedValue> Codec<N> for L {
 
 pub trait Deserialize<N: NestedValue>
 where
-    Self: Sized
+    Self: Sized,
 {
     fn deserialize<'de, R: Reader<'de, N>>(r: &mut R) -> Result<Self, ParseError>;
 }
@@ -70,23 +70,19 @@ pub fn decode_lit<N: NestedValue>(bs: &[u8]) -> io::Result<N> {
     preserves::value::packed::from_bytes(bs, NoEmbeddedDomainCodec)
 }
 
-pub fn decode_embedded<D: Domain>(
-    v: &IOValue,
-) -> Result<ArcValue<Arc<D>>, ParseError>
+pub fn decode_embedded<D: Domain>(v: &IOValue) -> Result<ArcValue<Arc<D>>, ParseError>
 where
-    for<'a> D: TryFrom<&'a IOValue, Error = ParseError>
+    for<'a> D: TryFrom<&'a IOValue, Error = ParseError>,
 {
     v.copy_via(&mut |d| Ok(Value::Embedded(Arc::new(D::try_from(d)?))))
 }
 
-pub fn encode_embedded<D: Domain>(
-    v: &ArcValue<Arc<D>>,
-) -> IOValue
+pub fn encode_embedded<D: Domain>(v: &ArcValue<Arc<D>>) -> IOValue
 where
-    for<'a> IOValue: From<&'a D>
+    for<'a> IOValue: From<&'a D>,
 {
-    v.copy_via::<_, _, std::convert::Infallible>(
-        &mut |d| Ok(Value::Embedded(IOValue::from(d)))).unwrap()
+    v.copy_via::<_, _, std::convert::Infallible>(&mut |d| Ok(Value::Embedded(IOValue::from(d))))
+        .unwrap()
 }
 
 #[derive(Error, Debug)]
@@ -100,10 +96,10 @@ pub enum ParseError {
 impl From<preserves::error::Error> for ParseError {
     fn from(v: preserves::error::Error) -> Self {
         match v {
-            preserves::error::Error::Expected(_, _) =>
-                ParseError::ConformanceError("preserves::error::Error::Expected"),
-            _ =>
-                ParseError::Preserves(v),
+            preserves::error::Error::Expected(_, _) => {
+                ParseError::ConformanceError("preserves::error::Error::Expected")
+            }
+            _ => ParseError::Preserves(v),
         }
     }
 }
@@ -129,6 +125,10 @@ impl ParseError {
     }
 
     pub fn is_conformance_error(&self) -> bool {
-        return if let ParseError::ConformanceError(_) = self { true } else { false }
+        return if let ParseError::ConformanceError(_) = self {
+            true
+        } else {
+            false
+        };
     }
 }

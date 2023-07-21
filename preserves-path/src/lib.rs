@@ -14,8 +14,8 @@ pub use context::Env;
 
 pub use error::CompilationError;
 
-pub use parse::parse_selector;
 pub use parse::parse_predicate;
+pub use parse::parse_selector;
 
 pub use schemas::path::Predicate;
 pub use schemas::path::Selector;

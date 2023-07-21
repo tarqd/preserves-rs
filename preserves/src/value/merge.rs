@@ -24,19 +24,23 @@ pub fn merge2<N: NestedValue>(v: N, w: N) -> Option<N> {
         Some(N::wrap(v_anns, v_val))
     } else {
         let maybe_merged = match v_val {
-            Value::Record(rv) =>
-                Some(Value::Record(Record(merge_seqs(rv.0, w_val.into_record()?.0)?))),
-            Value::Sequence(vs) =>
-                Some(Value::Sequence(merge_seqs(vs, w_val.into_sequence()?)?)),
-            Value::Set(_vs) =>
-                None, // unsure how to merge sets
+            Value::Record(rv) => Some(Value::Record(Record(merge_seqs(
+                rv.0,
+                w_val.into_record()?.0,
+            )?))),
+            Value::Sequence(vs) => Some(Value::Sequence(merge_seqs(vs, w_val.into_sequence()?)?)),
+            Value::Set(_vs) => None, // unsure how to merge sets
             Value::Dictionary(vs) => {
                 let mut ws = w_val.into_dictionary()?;
                 let mut rs = Map::new();
                 for (k, vv) in vs.into_iter() {
                     match ws.remove(&k) {
-                        Some(wv) => { rs.insert(k, merge2(vv, wv)?); }
-                        None => { rs.insert(k, vv); }
+                        Some(wv) => {
+                            rs.insert(k, merge2(vv, wv)?);
+                        }
+                        None => {
+                            rs.insert(k, vv);
+                        }
                     }
                 }
                 rs.extend(ws.into_iter());

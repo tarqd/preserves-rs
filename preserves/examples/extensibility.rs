@@ -1,5 +1,8 @@
-use preserves::{de, value::{self, Reader, IOBinarySource, BinarySource}};
-use serde::{Serialize, Deserialize};
+use preserves::{
+    de,
+    value::{self, BinarySource, IOBinarySource, Reader},
+};
+use serde::{Deserialize, Serialize};
 use std::fs::File;
 use std::io;
 
@@ -10,7 +13,6 @@ enum Fruit {
     Banana(Weight, Colour, u8),
 
     // Peach,
-
     #[serde(other)]
     Unknown,
 }
@@ -33,7 +35,9 @@ enum Variety {
 }
 
 fn try_file(kind: &str, path: &str) -> io::Result<()> {
-    let fruits_value = IOBinarySource::new(&mut File::open(path)?).packed_iovalues().demand_next(true)?;
+    let fruits_value = IOBinarySource::new(&mut File::open(path)?)
+        .packed_iovalues()
+        .demand_next(true)?;
     println!("{:#?}", fruits_value);
 
     let fruits1: Vec<Fruit> = value::de::from_value(&fruits_value)?;

@@ -1,7 +1,7 @@
-use serde::Serialize;
-use super::value::IOValueDomainCodec;
 use super::value::boundary as B;
-use super::value::writer::{Writer, CompoundWriter};
+use super::value::writer::{CompoundWriter, Writer};
+use super::value::IOValueDomainCodec;
+use serde::Serialize;
 
 pub use super::error::Error;
 type Result<T> = std::result::Result<T, Error>;
@@ -116,7 +116,10 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
         Ok(self.write.end_record(c)?)
     }
 
-    fn serialize_some<T: ?Sized>(self, v: &T) -> Result<Self::Ok> where T: Serialize {
+    fn serialize_some<T: ?Sized>(self, v: &T) -> Result<Self::Ok>
+    where
+        T: Serialize,
+    {
         let mut c = self.write.start_record(Some(1))?;
         c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol("Some")?;
@@ -142,12 +145,12 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
         Ok(self.write.end_record(c)?)
     }
 
-    fn serialize_unit_variant(self,
-                              _name: &'static str,
-                              _variant: u32,
-                              variant_name: &'static str) ->
-        Result<Self::Ok>
-    {
+    fn serialize_unit_variant(
+        self,
+        _name: &'static str,
+        _variant: u32,
+        variant_name: &'static str,
+    ) -> Result<Self::Ok> {
         let mut c = self.write.start_record(Some(0))?;
         c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol(variant_name)?;
@@ -155,8 +158,9 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
         Ok(self.write.end_record(c)?)
     }
 
-    fn serialize_newtype_struct<T: ?Sized>(self, name: &'static str, value: &T) ->
-        Result<Self::Ok> where T: Serialize
+    fn serialize_newtype_struct<T: ?Sized>(self, name: &'static str, value: &T) -> Result<Self::Ok>
+    where
+        T: Serialize,
     {
         match super::value::magic::receive_output_value(name, value) {
             Some(v) => Ok(self.write.write(&mut IOValueDomainCodec, &v)?),
@@ -173,12 +177,15 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
         }
     }
 
-    fn serialize_newtype_variant<T: ?Sized>(self,
-                                            _name: &'static str,
-                                            _variant: u32,
-                                            variant_name: &'static str,
-                                            value: &T) ->
-        Result<Self::Ok> where T: Serialize
+    fn serialize_newtype_variant<T: ?Sized>(
+        self,
+        _name: &'static str,
+        _variant: u32,
+        variant_name: &'static str,
+        value: &T,
+    ) -> Result<Self::Ok>
+    where
+        T: Serialize,
     {
         let mut c = self.write.start_record(Some(1))?;
         c.boundary(&B::start(B::Item::RecordLabel))?;
@@ -201,22 +208,24 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
         Ok(SerializeCompound::rec(self, c))
     }
 
-    fn serialize_tuple_struct(self, name: &'static str, count: usize) ->
-        Result<Self::SerializeTupleStruct>
-    {
+    fn serialize_tuple_struct(
+        self,
+        name: &'static str,
+        count: usize,
+    ) -> Result<Self::SerializeTupleStruct> {
         let mut c = self.write.start_record(Some(count))?;
         c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol(name)?;
         Ok(SerializeCompound::rec(self, c))
     }
 
-    fn serialize_tuple_variant(self,
-                               _name: &'static str,
-                               _variant: u32,
-                               variant_name: &'static str,
-                               count: usize) ->
-        Result<Self::SerializeTupleVariant>
-    {
+    fn serialize_tuple_variant(
+        self,
+        _name: &'static str,
+        _variant: u32,
+        variant_name: &'static str,
+        count: usize,
+    ) -> Result<Self::SerializeTupleVariant> {
         let mut c = self.write.start_record(Some(count))?;
         c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol(variant_name)?;
@@ -225,7 +234,11 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
 
     fn serialize_map(self, count: Option<usize>) -> Result<Self::SerializeMap> {
         let d = self.write.start_dictionary(count)?;
-        Ok(SerializeDictionary { b: B::Type::default(), ser: self, d })
+        Ok(SerializeDictionary {
+            b: B::Type::default(),
+            ser: self,
+            d,
+        })
     }
 
     fn serialize_struct(self, name: &'static str, count: usize) -> Result<Self::SerializeStruct> {
@@ -235,13 +248,13 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
         Ok(SerializeCompound::rec(self, c))
     }
 
-    fn serialize_struct_variant(self,
-                                _name: &'static str,
-                                _variant: u32,
-                                variant_name: &'static str,
-                                count: usize) ->
-        Result<Self::SerializeStructVariant>
-    {
+    fn serialize_struct_variant(
+        self,
+        _name: &'static str,
+        _variant: u32,
+        variant_name: &'static str,
+        count: usize,
+    ) -> Result<Self::SerializeStructVariant> {
         let mut c = self.write.start_record(Some(count))?;
         c.boundary(&B::start(B::Item::RecordLabel))?;
         c.write_symbol(variant_name)?;
@@ -253,7 +266,10 @@ impl<'a, 'w, W: Writer> serde::ser::SerializeMap for SerializeDictionary<'a, 'w,
     type Ok = ();
     type Error = Error;
 
-    fn serialize_key<T: ?Sized>(&mut self, key: &T) -> Result<()> where T: Serialize {
+    fn serialize_key<T: ?Sized>(&mut self, key: &T) -> Result<()>
+    where
+        T: Serialize,
+    {
         self.b.opening = Some(B::Item::DictionaryKey);
         self.d.boundary(&self.b)?;
         to_writer(&mut self.d, key)?;
@@ -261,7 +277,10 @@ impl<'a, 'w, W: Writer> serde::ser::SerializeMap for SerializeDictionary<'a, 'w,
         Ok(())
     }
 
-    fn serialize_value<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
+    fn serialize_value<T: ?Sized>(&mut self, value: &T) -> Result<()>
+    where
+        T: Serialize,
+    {
         self.b.opening = Some(B::Item::DictionaryValue);
         self.d.boundary(&self.b)?;
         to_writer(&mut self.d, value)?;
@@ -295,12 +314,19 @@ impl<'a, 'w, W: Writer> SerializeCompound<'a, 'w, W> {
     }
 
     fn extend<T: ?Sized>(&mut self, value: &T) -> Result<()>
-    where T: Serialize
+    where
+        T: Serialize,
     {
         self.b.opening = Some(self.i.clone());
         match &mut self.c {
-            SequenceVariant::Sequence(w) => { w.boundary(&self.b)?; to_writer(w, value)?; }
-            SequenceVariant::Record(w) => { w.boundary(&self.b)?; to_writer(w, value)?; }
+            SequenceVariant::Sequence(w) => {
+                w.boundary(&self.b)?;
+                to_writer(w, value)?;
+            }
+            SequenceVariant::Record(w) => {
+                w.boundary(&self.b)?;
+                to_writer(w, value)?;
+            }
         }
         self.b.shift(None);
         Ok(())
@@ -325,7 +351,8 @@ impl<'a, 'w, W: Writer> serde::ser::SerializeStruct for SerializeCompound<'a, 'w
     type Error = Error;
 
     fn serialize_field<T: ?Sized>(&mut self, _name: &'static str, value: &T) -> Result<()>
-    where T: Serialize
+    where
+        T: Serialize,
     {
         self.extend(value)
     }
@@ -340,7 +367,8 @@ impl<'a, 'w, W: Writer> serde::ser::SerializeStructVariant for SerializeCompound
     type Error = Error;
 
     fn serialize_field<T: ?Sized>(&mut self, _name: &'static str, value: &T) -> Result<()>
-    where T: Serialize
+    where
+        T: Serialize,
     {
         self.extend(value)
     }
@@ -354,7 +382,10 @@ impl<'a, 'w, W: Writer> serde::ser::SerializeTuple for SerializeCompound<'a, 'w,
     type Ok = ();
     type Error = Error;
 
-    fn serialize_element<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
+    fn serialize_element<T: ?Sized>(&mut self, value: &T) -> Result<()>
+    where
+        T: Serialize,
+    {
         self.extend(value)
     }
 
@@ -367,7 +398,10 @@ impl<'a, 'w, W: Writer> serde::ser::SerializeTupleStruct for SerializeCompound<'
     type Ok = ();
     type Error = Error;
 
-    fn serialize_field<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
+    fn serialize_field<T: ?Sized>(&mut self, value: &T) -> Result<()>
+    where
+        T: Serialize,
+    {
         self.extend(value)
     }
 
@@ -380,7 +414,10 @@ impl<'a, 'w, W: Writer> serde::ser::SerializeTupleVariant for SerializeCompound<
     type Ok = ();
     type Error = Error;
 
-    fn serialize_field<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
+    fn serialize_field<T: ?Sized>(&mut self, value: &T) -> Result<()>
+    where
+        T: Serialize,
+    {
         self.extend(value)
     }
 
@@ -393,7 +430,10 @@ impl<'a, 'w, W: Writer> serde::ser::SerializeSeq for SerializeCompound<'a, 'w, W
     type Ok = ();
     type Error = Error;
 
-    fn serialize_element<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
+    fn serialize_element<T: ?Sized>(&mut self, value: &T) -> Result<()>
+    where
+        T: Serialize,
+    {
         self.extend(value)
     }
 

@@ -1,6 +1,6 @@
 use crate::value::{self, to_value, IOValue, UnwrappedIOValue};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::iter::IntoIterator;
-use serde::{Serialize, Serializer, Deserialize, Deserializer};
 
 pub fn serialize<S, T, Item>(s: T, serializer: S) -> Result<S::Ok, S::Error>
 where

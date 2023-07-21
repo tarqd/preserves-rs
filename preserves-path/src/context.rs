@@ -38,7 +38,11 @@ impl Env {
         load_schema_or_bundle(&mut self.0, filename)
     }
 
-    pub fn lookup_definition(&self, module: &Vec<String>, name: &str) -> Option<&Definition<IOValue>> {
+    pub fn lookup_definition(
+        &self,
+        module: &Vec<String>,
+        name: &str,
+    ) -> Option<&Definition<IOValue>> {
         self.0.get(module).and_then(|s| s.definitions.0.get(name))
     }
 

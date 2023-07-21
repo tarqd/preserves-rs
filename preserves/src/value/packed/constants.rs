@@ -1,4 +1,4 @@
-use std::convert::{TryFrom, From};
+use std::convert::{From, TryFrom};
 use std::io;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -27,7 +27,10 @@ pub struct InvalidTag(u8);
 
 impl From<InvalidTag> for io::Error {
     fn from(v: InvalidTag) -> Self {
-        io::Error::new(io::ErrorKind::InvalidData, format!("Invalid Preserves tag {}", v.0))
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("Invalid Preserves tag {}", v.0),
+        )
     }
 }
 
@@ -59,7 +62,7 @@ impl TryFrom<u8> for Tag {
             0xb5 => Ok(Self::Sequence),
             0xb6 => Ok(Self::Set),
             0xb7 => Ok(Self::Dictionary),
-            _ => Err(InvalidTag(v))
+            _ => Err(InvalidTag(v)),
         }
     }
 }
@@ -74,7 +77,13 @@ impl From<Tag> for u8 {
             Tag::End => 0x84,
             Tag::Annotation => 0x85,
             Tag::Embedded => 0x86,
-            Tag::SmallInteger(v) => if v < 0 { (v + 16) as u8 + 0x90 } else { v as u8 + 0x90 },
+            Tag::SmallInteger(v) => {
+                if v < 0 {
+                    (v + 16) as u8 + 0x90
+                } else {
+                    v as u8 + 0x90
+                }
+            }
             Tag::MediumInteger(count) => count - 1 + 0xa0,
             Tag::SignedInteger => 0xb0,
             Tag::String => 0xb1,

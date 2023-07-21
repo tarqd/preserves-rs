@@ -23,7 +23,7 @@ impl<T> WalkState<T> {
         F: Fn(&T, &Ref) -> Option<E>,
         R,
         Ks: FnOnce(&mut Self, Option<E>) -> R,
-        Kf: FnOnce() -> R
+        Kf: FnOnce() -> R,
     >(
         &mut self,
         r: &Ref,

@@ -1,9 +1,11 @@
-use crate::error::{self, ExpectedKind, Received, io_eof};
+use crate::error::{self, io_eof, ExpectedKind, Received};
 
 use std::borrow::Cow;
 use std::io;
 use std::marker::PhantomData;
 
+use super::boundary as B;
+use super::signed_integer::SignedInteger;
 use super::CompoundClass;
 use super::DomainDecode;
 use super::DomainParse;
@@ -13,8 +15,6 @@ use super::IOValue;
 use super::IOValueDomainCodec;
 use super::NestedValue;
 use super::ViaCodec;
-use super::boundary as B;
-use super::signed_integer::SignedInteger;
 
 pub type ReaderResult<T> = std::result::Result<T, error::Error>;
 
@@ -72,37 +72,72 @@ pub trait Reader<'de, N: NestedValue> {
     }
 
     fn next_signedinteger(&mut self) -> ReaderResult<SignedInteger> {
-        Ok(self.demand_next(false)?.value().to_signedinteger()?.to_owned())
+        Ok(self
+            .demand_next(false)?
+            .value()
+            .to_signedinteger()?
+            .to_owned())
     }
 
-    fn next_i8(&mut self) -> ReaderResult<i8> { self.demand_next(false)?.value().to_i8() }
-    fn next_u8(&mut self) -> ReaderResult<u8> { self.demand_next(false)?.value().to_u8() }
-    fn next_i16(&mut self) -> ReaderResult<i16> { self.demand_next(false)?.value().to_i16() }
-    fn next_u16(&mut self) -> ReaderResult<u16> { self.demand_next(false)?.value().to_u16() }
-    fn next_i32(&mut self) -> ReaderResult<i32> { self.demand_next(false)?.value().to_i32() }
-    fn next_u32(&mut self) -> ReaderResult<u32> { self.demand_next(false)?.value().to_u32() }
-    fn next_i64(&mut self) -> ReaderResult<i64> { self.demand_next(false)?.value().to_i64() }
-    fn next_u64(&mut self) -> ReaderResult<u64> { self.demand_next(false)?.value().to_u64() }
-    fn next_i128(&mut self) -> ReaderResult<i128> { self.demand_next(false)?.value().to_i128() }
-    fn next_u128(&mut self) -> ReaderResult<u128> { self.demand_next(false)?.value().to_u128() }
-    fn next_f32(&mut self) -> ReaderResult<f32> { self.demand_next(false)?.value().to_f32() }
-    fn next_f64(&mut self) -> ReaderResult<f64> { self.demand_next(false)?.value().to_f64() }
-    fn next_char(&mut self) -> ReaderResult<char> { self.demand_next(false)?.value().to_char() }
+    fn next_i8(&mut self) -> ReaderResult<i8> {
+        self.demand_next(false)?.value().to_i8()
+    }
+    fn next_u8(&mut self) -> ReaderResult<u8> {
+        self.demand_next(false)?.value().to_u8()
+    }
+    fn next_i16(&mut self) -> ReaderResult<i16> {
+        self.demand_next(false)?.value().to_i16()
+    }
+    fn next_u16(&mut self) -> ReaderResult<u16> {
+        self.demand_next(false)?.value().to_u16()
+    }
+    fn next_i32(&mut self) -> ReaderResult<i32> {
+        self.demand_next(false)?.value().to_i32()
+    }
+    fn next_u32(&mut self) -> ReaderResult<u32> {
+        self.demand_next(false)?.value().to_u32()
+    }
+    fn next_i64(&mut self) -> ReaderResult<i64> {
+        self.demand_next(false)?.value().to_i64()
+    }
+    fn next_u64(&mut self) -> ReaderResult<u64> {
+        self.demand_next(false)?.value().to_u64()
+    }
+    fn next_i128(&mut self) -> ReaderResult<i128> {
+        self.demand_next(false)?.value().to_i128()
+    }
+    fn next_u128(&mut self) -> ReaderResult<u128> {
+        self.demand_next(false)?.value().to_u128()
+    }
+    fn next_f32(&mut self) -> ReaderResult<f32> {
+        self.demand_next(false)?.value().to_f32()
+    }
+    fn next_f64(&mut self) -> ReaderResult<f64> {
+        self.demand_next(false)?.value().to_f64()
+    }
+    fn next_char(&mut self) -> ReaderResult<char> {
+        self.demand_next(false)?.value().to_char()
+    }
 
     fn next_str(&mut self) -> ReaderResult<Cow<'de, str>> {
-        Ok(Cow::Owned(self.demand_next(false)?.value().to_string()?.to_owned()))
+        Ok(Cow::Owned(
+            self.demand_next(false)?.value().to_string()?.to_owned(),
+        ))
     }
 
     fn next_bytestring(&mut self) -> ReaderResult<Cow<'de, [u8]>> {
-        Ok(Cow::Owned(self.demand_next(false)?.value().to_bytestring()?.to_owned()))
+        Ok(Cow::Owned(
+            self.demand_next(false)?.value().to_bytestring()?.to_owned(),
+        ))
     }
 
     fn next_symbol(&mut self) -> ReaderResult<Cow<'de, str>> {
-        Ok(Cow::Owned(self.demand_next(false)?.value().to_symbol()?.to_owned()))
+        Ok(Cow::Owned(
+            self.demand_next(false)?.value().to_symbol()?.to_owned(),
+        ))
     }
 
-    fn open_option(&mut self) -> ReaderResult<Option<B::Type>>
-    {
+    fn open_option(&mut self) -> ReaderResult<Option<B::Type>> {
         let b = self.open_record(None)?;
         let label: &str = &self.next_symbol()?;
         match label {
@@ -110,29 +145,30 @@ pub trait Reader<'de, N: NestedValue> {
                 self.ensure_complete(b, &B::Item::RecordField)?;
                 Ok(None)
             }
-            "Some" =>
-                Ok(Some(b)),
-            _ =>
-                Err(error::Error::Expected(ExpectedKind::Option,
-                                           Received::ReceivedRecordWithLabel(label.to_owned()))),
+            "Some" => Ok(Some(b)),
+            _ => Err(error::Error::Expected(
+                ExpectedKind::Option,
+                Received::ReceivedRecordWithLabel(label.to_owned()),
+            )),
         }
     }
 
-    fn open_simple_record(&mut self, name: &str, arity: Option<usize>) -> ReaderResult<B::Type>
-    {
+    fn open_simple_record(&mut self, name: &str, arity: Option<usize>) -> ReaderResult<B::Type> {
         let b = self.open_record(arity)?;
         let label: &str = &self.next_symbol()?;
         if label == name {
             Ok(b)
         } else {
-            Err(error::Error::Expected(ExpectedKind::SimpleRecord(name.to_owned(), arity),
-                                       Received::ReceivedRecordWithLabel(label.to_owned())))
+            Err(error::Error::Expected(
+                ExpectedKind::SimpleRecord(name.to_owned(), arity),
+                Received::ReceivedRecordWithLabel(label.to_owned()),
+            ))
         }
     }
 
     fn configured(self, read_annotations: bool) -> ConfiguredReader<'de, N, Self>
     where
-        Self: std::marker::Sized
+        Self: std::marker::Sized,
     {
         ConfiguredReader {
             reader: self,
@@ -218,7 +254,6 @@ impl<'r, 'de, N: NestedValue, R: Reader<'de, N>> Reader<'de, N> for &'r mut R {
     }
 }
 
-
 pub trait BinarySource<'de>: Sized {
     type Mark;
     fn mark(&mut self) -> io::Result<Self::Mark>;
@@ -236,9 +271,9 @@ pub trait BinarySource<'de>: Sized {
         super::PackedReader::new(self, decode_embedded)
     }
 
-    fn packed_iovalues(&mut self) ->
-        super::PackedReader<'de, '_, IOValue, IOValueDomainCodec, Self>
-    {
+    fn packed_iovalues(
+        &mut self,
+    ) -> super::PackedReader<'de, '_, IOValue, IOValueDomainCodec, Self> {
         self.packed(IOValueDomainCodec)
     }
 
@@ -249,9 +284,9 @@ pub trait BinarySource<'de>: Sized {
         super::TextReader::new(self, decode_embedded)
     }
 
-    fn text_iovalues(&mut self) ->
-        super::TextReader<'de, '_, IOValue, ViaCodec<IOValueDomainCodec>, Self>
-    {
+    fn text_iovalues(
+        &mut self,
+    ) -> super::TextReader<'de, '_, IOValue, ViaCodec<IOValueDomainCodec>, Self> {
         self.text::<IOValue, _>(ViaCodec::new(IOValueDomainCodec))
     }
 }
@@ -285,7 +320,9 @@ impl<'de, R: io::Read + io::Seek> BinarySource<'de> for IOBinarySource<R> {
 
     #[inline(always)]
     fn skip(&mut self) -> io::Result<()> {
-        if self.buf.is_none() { unreachable!(); }
+        if self.buf.is_none() {
+            unreachable!();
+        }
         self.buf = None;
         Ok(())
     }
@@ -310,7 +347,9 @@ impl<'de, R: io::Read + io::Seek> BinarySource<'de> for IOBinarySource<R> {
 
     #[inline(always)]
     fn readbytes(&mut self, count: usize) -> io::Result<Cow<'de, [u8]>> {
-        if self.buf.is_some() { unreachable!(); }
+        if self.buf.is_some() {
+            unreachable!();
+        }
         let mut bs = vec![0; count];
         self.read.read_exact(&mut bs)?;
         Ok(Cow::Owned(bs))
@@ -318,7 +357,9 @@ impl<'de, R: io::Read + io::Seek> BinarySource<'de> for IOBinarySource<R> {
 
     #[inline(always)]
     fn readbytes_into(&mut self, bs: &mut [u8]) -> io::Result<()> {
-        if self.buf.is_some() { unreachable!(); }
+        if self.buf.is_some() {
+            unreachable!();
+        }
         self.read.read_exact(bs)
     }
 }
@@ -351,7 +392,9 @@ impl<'de> BinarySource<'de> for BytesBinarySource<'de> {
 
     #[inline(always)]
     fn skip(&mut self) -> io::Result<()> {
-        if self.index >= self.bytes.len() { unreachable!(); }
+        if self.index >= self.bytes.len() {
+            unreachable!();
+        }
         self.index += 1;
         Ok(())
     }
@@ -370,7 +413,7 @@ impl<'de> BinarySource<'de> for BytesBinarySource<'de> {
         if self.index + count > self.bytes.len() {
             Err(io_eof())
         } else {
-            let bs = &self.bytes[self.index..self.index+count];
+            let bs = &self.bytes[self.index..self.index + count];
             self.index += count;
             Ok(Cow::Borrowed(bs))
         }
@@ -382,7 +425,7 @@ impl<'de> BinarySource<'de> for BytesBinarySource<'de> {
         if self.index + count > self.bytes.len() {
             Err(io_eof())
         } else {
-            bs.copy_from_slice(&self.bytes[self.index..self.index+count]);
+            bs.copy_from_slice(&self.bytes[self.index..self.index + count]);
             self.index += count;
             Ok(())
         }

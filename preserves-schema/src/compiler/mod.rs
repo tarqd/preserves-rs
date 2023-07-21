@@ -6,21 +6,21 @@ pub mod readers;
 pub mod types;
 pub mod unparsers;
 
-use crate::*;
 use crate::compiler::context::*;
 use crate::compiler::types::Purpose;
-use crate::gen::Language;
 use crate::gen::schema;
 use crate::gen::schema::*;
-use crate::syntax::block::{Formatter, Item};
+use crate::gen::Language;
 use crate::syntax::block::constructors::*;
+use crate::syntax::block::{Formatter, Item};
+use crate::*;
 
 use glob::glob;
 use preserves::value::BinarySource;
 use preserves::value::BytesBinarySource;
 use preserves::value::Map;
-use preserves::value::Set;
 use preserves::value::Reader;
+use preserves::value::Set;
 
 use std::fs::DirBuilder;
 use std::fs::File;
@@ -51,8 +51,14 @@ impl std::fmt::Debug for LanguageTypes {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> Result<(), std::fmt::Error> {
         f.debug_struct("LanguageTypes")
             .field("fallback", &self.fallback.as_ref().map(|f| f("_")))
-            .field("definitions", &self.definitions.iter().map(
-                |(k, f)| (k.clone(), f("_"))).collect::<Map<String, Set<String>>>())
+            .field(
+                "definitions",
+                &self
+                    .definitions
+                    .iter()
+                    .map(|(k, f)| (k.clone(), f("_")))
+                    .collect::<Map<String, Set<String>>>(),
+            )
             .finish()
     }
 }
@@ -89,8 +95,16 @@ impl ExternalModule {
         d: &str,
         f: F,
     ) -> Self {
-        if self.rust_language_types.definitions.insert(d.to_owned(), Box::new(f)).is_some() {
-            panic!("Duplicate language types definition installed: {:?} {:?}", &self.path, d);
+        if self
+            .rust_language_types
+            .definitions
+            .insert(d.to_owned(), Box::new(f))
+            .is_some()
+        {
+            panic!(
+                "Duplicate language types definition installed: {:?} {:?}",
+                &self.path, d
+            );
         }
         self
     }
@@ -114,7 +128,9 @@ pub fn load_schema_or_bundle_with_purpose(
 ) -> io::Result<()> {
     let mut inserted = Map::<ModulePath, Schema>::new();
     load_schema_or_bundle(&mut inserted, i)?;
-    for (k, v) in inserted.into_iter() { bundle.insert(k, (v, purpose)); }
+    for (k, v) in inserted.into_iter() {
+        bundle.insert(k, (v, purpose));
+    }
     Ok(())
 }
 
@@ -126,23 +142,30 @@ pub fn load_schema_or_bundle_bin_with_purpose(
 ) -> io::Result<()> {
     let mut inserted = Map::<ModulePath, Schema>::new();
     load_schema_or_bundle_bin(&mut inserted, prefix, input)?;
-    for (k, v) in inserted.into_iter() { bundle.insert(k, (v, purpose)); }
+    for (k, v) in inserted.into_iter() {
+        bundle.insert(k, (v, purpose));
+    }
     Ok(())
 }
 
 fn bundle_prefix(i: &PathBuf) -> io::Result<&str> {
-    i.file_stem().ok_or_else(
-        || io::Error::new(io::ErrorKind::InvalidData,
-                          format!("Bad schema file stem: {:?}", i)))?
-        .to_str().ok_or_else(
-            || io::Error::new(io::ErrorKind::InvalidData,
-                              format!("Invalid UTF-8 in schema file name: {:?}", i)))
+    i.file_stem()
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("Bad schema file stem: {:?}", i),
+            )
+        })?
+        .to_str()
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("Invalid UTF-8 in schema file name: {:?}", i),
+            )
+        })
 }
 
-pub fn load_schema_or_bundle(
-    bundle: &mut Map<ModulePath, Schema>,
-    i: &PathBuf,
-) -> io::Result<()> {
+pub fn load_schema_or_bundle(bundle: &mut Map<ModulePath, Schema>, i: &PathBuf) -> io::Result<()> {
     let mut f = File::open(&i)?;
     let mut bs = vec![];
     f.read_to_end(&mut bs)?;
@@ -166,18 +189,17 @@ pub fn load_schema_or_bundle_bin(
             bundle.insert(k, v);
         }
     } else {
-        return Err(io::Error::new(io::ErrorKind::InvalidData,
-                                  format!("Invalid schema binary blob {:?}", prefix)));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("Invalid schema binary blob {:?}", prefix),
+        ));
     }
 
     Ok(())
 }
 
 impl CompilerConfig {
-    pub fn new(
-        output_dir: PathBuf,
-        fully_qualified_module_prefix: String,
-    ) -> Self {
+    pub fn new(output_dir: PathBuf, fully_qualified_module_prefix: String) -> Self {
         CompilerConfig {
             bundle: Map::new(),
             output_dir,
@@ -201,7 +223,11 @@ impl CompilerConfig {
         }
     }
 
-    pub fn load_schemas_and_bundles(&mut self, inputs: &Vec<PathBuf>, xrefs: &Vec<PathBuf>) -> io::Result<()> {
+    pub fn load_schemas_and_bundles(
+        &mut self,
+        inputs: &Vec<PathBuf>,
+        xrefs: &Vec<PathBuf>,
+    ) -> io::Result<()> {
         for i in inputs {
             load_schema_or_bundle_with_purpose(&mut self.bundle, i, Purpose::Codegen)?;
         }
@@ -213,17 +239,24 @@ impl CompilerConfig {
 
     pub fn load_xref_bin(&mut self, prefix: &str, bundle_or_schema: &[u8]) -> io::Result<()> {
         load_schema_or_bundle_bin_with_purpose(
-            &mut self.bundle, prefix, bundle_or_schema, Purpose::Xref)
+            &mut self.bundle,
+            prefix,
+            bundle_or_schema,
+            Purpose::Xref,
+        )
     }
 
     fn build_type_cache(&self) -> Map<Ref, types::TDefinition> {
-        self.bundle.iter().flat_map(|(modpath, s)| {
-            let modpath = ModulePath(modpath.clone());
-            s.0.definitions.0.iter().map(move |(name, def)| {
-                let ty = types::definition_type(&modpath, s.1, name, def);
-                (ty.self_ref.clone(), ty)
+        self.bundle
+            .iter()
+            .flat_map(|(modpath, s)| {
+                let modpath = ModulePath(modpath.clone());
+                s.0.definitions.0.iter().map(move |(name, def)| {
+                    let ty = types::definition_type(&modpath, s.1, name, def);
+                    (ty.self_ref.clone(), ty)
+                })
             })
-        }).collect()
+            .collect()
     }
 
     fn generate_definition(
@@ -247,7 +280,9 @@ impl CompilerConfig {
 pub fn expand_inputs(globs: &Vec<String>) -> io::Result<Vec<PathBuf>> {
     let mut result = Vec::new();
     for g in globs.iter() {
-        for p in glob(g).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{}", e)))? {
+        for p in
+            glob(g).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{}", e)))?
+        {
             result.push(p.map_err(glob::GlobError::into_error)?)
         }
     }
@@ -271,7 +306,10 @@ fn write_if_changed(output_path: &PathBuf, contents: &[u8]) -> io::Result<()> {
 impl Ref {
     pub fn qualify(&self, default_module_path: &schema::ModulePath) -> Ref {
         if self.module.0.is_empty() {
-            Ref { module: default_module_path.clone(), name: self.name.clone() }
+            Ref {
+                module: default_module_path.clone(),
+                name: self.name.clone(),
+            }
         } else {
             self.clone()
         }
@@ -294,10 +332,17 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
 
         let mut output_path = config.output_dir.clone();
         output_path.extend(k);
-        let module_name = output_path.file_stem().unwrap().to_str().unwrap().to_owned();
+        let module_name = output_path
+            .file_stem()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_owned();
         let module_name = names::render_modname(&module_name);
         output_path.set_file_name(format!("{}.rs", module_name));
-        DirBuilder::new().recursive(true).create(output_path.parent().unwrap())?;
+        DirBuilder::new()
+            .recursive(true)
+            .create(output_path.parent().unwrap())?;
 
         //---------------------------------------------------------------------------
 
@@ -319,23 +364,28 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
 
         let mut lines: Vec<String> = Vec::new();
 
-        lines.push(Formatter::to_string(vertical(false, seq![
-            "#![allow(unused_parens)]",
-            "#![allow(unused_imports)]"])));
+        lines.push(Formatter::to_string(vertical(
+            false,
+            seq!["#![allow(unused_parens)]", "#![allow(unused_imports)]"],
+        )));
         if config.rustfmt_skip {
             lines.push("#![cfg_attr(rustfmt, rustfmt_skip)]".to_owned());
         }
-        lines.push(Formatter::to_string(vertical(false, seq![
-            "",
-            "use std::convert::TryFrom;",
-            format!("use {}::support as _support;", &config.support_crate),
-            "use _support::Deserialize;",
-            "use _support::Parse;",
-            "use _support::Unparse;",
-            "use _support::preserves;",
-            "use preserves::value::Domain;",
-            "use preserves::value::NestedValue;",
-            ""])));
+        lines.push(Formatter::to_string(vertical(
+            false,
+            seq![
+                "",
+                "use std::convert::TryFrom;",
+                format!("use {}::support as _support;", &config.support_crate),
+                "use _support::Deserialize;",
+                "use _support::Parse;",
+                "use _support::Unparse;",
+                "use _support::preserves;",
+                "use preserves::value::Domain;",
+                "use preserves::value::NestedValue;",
+                ""
+            ],
+        )));
 
         let mut emit_items = |items: Vec<Item>| {
             if !items.is_empty() {
@@ -344,7 +394,11 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
             }
         };
         emit_items(generated.remove(&ModuleContextMode::TargetModule).unwrap());
-        emit_items(generated.remove(&ModuleContextMode::TargetToplevel).unwrap());
+        emit_items(
+            generated
+                .remove(&ModuleContextMode::TargetToplevel)
+                .unwrap(),
+        );
         emit_items(generated.remove(&ModuleContextMode::TargetGeneric).unwrap());
 
         {
@@ -367,41 +421,77 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
             if *module_purpose != Purpose::Codegen {
                 continue;
             }
-            lines.push(format!("pub mod {};", names::render_modname(modpath.last().unwrap())));
+            lines.push(format!(
+                "pub mod {};",
+                names::render_modname(modpath.last().unwrap())
+            ));
         }
         lines.push("".to_owned());
 
-        lines.push(format!("use {}::support as _support;", &config.support_crate));
+        lines.push(format!(
+            "use {}::support as _support;",
+            &config.support_crate
+        ));
         lines.push("use _support::preserves;".to_owned());
         lines.push("".to_owned());
 
         lines.push("#[allow(non_snake_case)]".to_owned());
         lines.push(Formatter::to_string(item(seq![
-            "pub struct ", b.language_struct_name(), anglebrackets!["N: preserves::value::NestedValue"], " ",
-            vertical(false, braces(b.literals.iter().map(
-                |(value, name)| item(format!("pub {}: N /* {:?} */", name, value))).collect()))
+            "pub struct ",
+            b.language_struct_name(),
+            anglebrackets!["N: preserves::value::NestedValue"],
+            " ",
+            vertical(
+                false,
+                braces(
+                    b.literals
+                        .iter()
+                        .map(|(value, name)| item(format!("pub {}: N /* {:?} */", name, value)))
+                        .collect()
+                )
+            )
         ])));
         lines.push("".to_owned());
         lines.push(Formatter::to_string(item(seq![
-            "impl", anglebrackets!["N: preserves::value::NestedValue"],
-            " Default for ", b.language_struct_name(), "<N> ", codeblock![
-                seq!["fn default() -> Self ", codeblock![
-                    seq![b.language_struct_name(), " ", vertical(false, braces(b.literals.iter().map(|(value, name)| {
-                        let bs = preserves::value::PackedWriter::encode_iovalue(&value).unwrap();
-                        item(format!("{}: /* {:?} */ _support::decode_lit(&{:?}).unwrap()",
-                                     name,
-                                     value,
-                                     bs))
-                    }).collect()))]
+            "impl",
+            anglebrackets!["N: preserves::value::NestedValue"],
+            " Default for ",
+            b.language_struct_name(),
+            "<N> ",
+            codeblock![seq![
+                "fn default() -> Self ",
+                codeblock![seq![
+                    b.language_struct_name(),
+                    " ",
+                    vertical(
+                        false,
+                        braces(
+                            b.literals
+                                .iter()
+                                .map(|(value, name)| {
+                                    let bs = preserves::value::PackedWriter::encode_iovalue(&value)
+                                        .unwrap();
+                                    item(format!(
+                                        "{}: /* {:?} */ _support::decode_lit(&{:?}).unwrap()",
+                                        name, value, bs
+                                    ))
+                                })
+                                .collect()
+                        )
+                    )
                 ]]
-            ]
+            ]]
         ])));
         lines.push("".to_owned());
         {
-            let mut b = Bundle { modules: Modules(Map::new()) };
+            let mut b = Bundle {
+                modules: Modules(Map::new()),
+            };
             for (modpath, (schema, purpose)) in config.bundle.iter() {
                 if *purpose == Purpose::Codegen {
-                    b.modules.0.insert(ModulePath(modpath.clone()), schema.clone());
+                    b.modules
+                        .0
+                        .insert(ModulePath(modpath.clone()), schema.clone());
                 }
             }
             let b_value = Language::default().unparse(&b);
@@ -416,9 +506,8 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
                 hex_encoded_bundle.push_str(&format!("\\x{:02x}", b));
             }
             lines.push(Formatter::to_string(item(seq![
-                "pub fn _bundle() -> &'static [u8] ", codeblock![
-                    seq!["b\"", hex_encoded_bundle, "\""]
-                ]
+                "pub fn _bundle() -> &'static [u8] ",
+                codeblock![seq!["b\"", hex_encoded_bundle, "\""]]
             ])));
         }
         lines.push("".to_owned());

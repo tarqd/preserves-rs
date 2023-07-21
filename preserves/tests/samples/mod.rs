@@ -3,7 +3,7 @@ use preserves::value::{IOValue, Map};
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TestCases {
-    pub tests: Map<Symbol, TestCase>
+    pub tests: Map<Symbol, TestCase>,
 }
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

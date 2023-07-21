@@ -13,7 +13,9 @@ pub fn from_bytes<N: NestedValue, Dec: DomainDecode<N::Embedded>>(
     bs: &[u8],
     decode_embedded: Dec,
 ) -> io::Result<N> {
-    super::BytesBinarySource::new(bs).packed(decode_embedded).demand_next(false)
+    super::BytesBinarySource::new(bs)
+        .packed(decode_embedded)
+        .demand_next(false)
 }
 
 pub fn iovalue_from_bytes(bs: &[u8]) -> io::Result<IOValue> {
@@ -24,7 +26,9 @@ pub fn annotated_from_bytes<N: NestedValue, Dec: DomainDecode<N::Embedded>>(
     bs: &[u8],
     decode_embedded: Dec,
 ) -> io::Result<N> {
-    super::BytesBinarySource::new(bs).packed(decode_embedded).demand_next(true)
+    super::BytesBinarySource::new(bs)
+        .packed(decode_embedded)
+        .demand_next(true)
 }
 
 pub fn annotated_iovalue_from_bytes(bs: &[u8]) -> io::Result<IOValue> {

@@ -1,9 +1,9 @@
-use crate::CompilationError;
 use crate::context::Context;
 use crate::schemas::path;
 use crate::step::BoolCollector;
 use crate::step::Node;
 use crate::step::StepMaker;
+use crate::CompilationError;
 
 use preserves::value::IOValue;
 
@@ -22,14 +22,18 @@ pub enum CompiledPredicate {
 impl path::Predicate {
     pub fn compile(&self) -> Result<CompiledPredicate, CompilationError> {
         match self {
-            path::Predicate::Selector(b) =>
-                Ok(CompiledPredicate::Selector((&**b).connect(BoolCollector::new())?)),
-            path::Predicate::Not { pred } =>
-                Ok(CompiledPredicate::Not(Box::new((&**pred).compile()?))),
-            path::Predicate::Or { preds } =>
-                Ok(CompiledPredicate::Or(preds.iter().map(Self::compile).collect::<Result<_,_>>()?)),
-            path::Predicate::And { preds } =>
-                Ok(CompiledPredicate::And(preds.iter().map(Self::compile).collect::<Result<_,_>>()?)),
+            path::Predicate::Selector(b) => Ok(CompiledPredicate::Selector(
+                (&**b).connect(BoolCollector::new())?,
+            )),
+            path::Predicate::Not { pred } => {
+                Ok(CompiledPredicate::Not(Box::new((&**pred).compile()?)))
+            }
+            path::Predicate::Or { preds } => Ok(CompiledPredicate::Or(
+                preds.iter().map(Self::compile).collect::<Result<_, _>>()?,
+            )),
+            path::Predicate::And { preds } => Ok(CompiledPredicate::And(
+                preds.iter().map(Self::compile).collect::<Result<_, _>>()?,
+            )),
         }
     }
 
@@ -50,7 +54,7 @@ impl Predicate for CompiledPredicate {
                     }
                 }
                 return false;
-            },
+            }
             CompiledPredicate::And(ps) => {
                 for p in ps.iter_mut() {
                     if !p.test(ctxt, value) {
@@ -58,8 +62,7 @@ impl Predicate for CompiledPredicate {
                     }
                 }
                 return true;
-            },
+            }
         }
     }
 }
-

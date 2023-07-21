@@ -1,5 +1,6 @@
 use std::io;
 
+use super::packed;
 use super::BinarySource;
 use super::BytesBinarySource;
 use super::Embeddable;
@@ -7,13 +8,9 @@ use super::IOValue;
 use super::NestedValue;
 use super::Reader;
 use super::Writer;
-use super::packed;
 
 pub trait DomainParse<D: Embeddable> {
-    fn parse_embedded(
-        &mut self,
-        v: &IOValue,
-    ) -> io::Result<D>;
+    fn parse_embedded(&mut self, v: &IOValue) -> io::Result<D>;
 }
 
 pub trait DomainDecode<D: Embeddable> {
@@ -25,18 +22,11 @@ pub trait DomainDecode<D: Embeddable> {
 }
 
 pub trait DomainEncode<D: Embeddable> {
-    fn encode_embedded<W: Writer>(
-        &mut self,
-        w: &mut W,
-        d: &D,
-    ) -> io::Result<()>;
+    fn encode_embedded<W: Writer>(&mut self, w: &mut W, d: &D) -> io::Result<()>;
 }
 
 impl<'a, D: Embeddable, T: DomainParse<D>> DomainParse<D> for &'a mut T {
-    fn parse_embedded(
-        &mut self,
-        v: &IOValue,
-    ) -> io::Result<D> {
+    fn parse_embedded(&mut self, v: &IOValue) -> io::Result<D> {
         (**self).parse_embedded(v)
     }
 }
@@ -61,7 +51,9 @@ impl<D: Embeddable> DomainEncode<D> for DebugDomainEncode {
 
 pub struct FromStrDomainParse;
 
-impl<Err: Into<io::Error>, D: Embeddable + std::str::FromStr<Err = Err>> DomainParse<D> for FromStrDomainParse {
+impl<Err: Into<io::Error>, D: Embeddable + std::str::FromStr<Err = Err>> DomainParse<D>
+    for FromStrDomainParse
+{
     fn parse_embedded(&mut self, v: &IOValue) -> io::Result<D> {
         Ok(D::from_str(v.value().to_string()?).map_err(|e| e.into())?)
     }
@@ -80,11 +72,7 @@ impl DomainDecode<IOValue> for IOValueDomainCodec {
 }
 
 impl DomainEncode<IOValue> for IOValueDomainCodec {
-    fn encode_embedded<W: Writer>(
-        &mut self,
-        w: &mut W,
-        d: &IOValue,
-    ) -> io::Result<()> {
+    fn encode_embedded<W: Writer>(&mut self, w: &mut W, d: &IOValue) -> io::Result<()> {
         w.write(self, d)
     }
 }
@@ -97,17 +85,19 @@ impl<D: Embeddable> DomainDecode<D> for NoEmbeddedDomainCodec {
         _src: &'src mut S,
         _read_annotations: bool,
     ) -> io::Result<D> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "Embedded values not supported here"))
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "Embedded values not supported here",
+        ))
     }
 }
 
 impl<D: Embeddable> DomainEncode<D> for NoEmbeddedDomainCodec {
-    fn encode_embedded<W: Writer>(
-        &mut self,
-        _w: &mut W,
-        _d: &D,
-    ) -> io::Result<()> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "Embedded values not supported here"))
+    fn encode_embedded<W: Writer>(&mut self, _w: &mut W, _d: &D) -> io::Result<()> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "Embedded values not supported here",
+        ))
     }
 }
 
@@ -120,12 +110,10 @@ impl<C> ViaCodec<C> {
 }
 
 impl<D: Embeddable, C: DomainDecode<D>> DomainParse<D> for ViaCodec<C> {
-    fn parse_embedded(
-        &mut self,
-        v: &IOValue,
-    ) -> io::Result<D> {
+    fn parse_embedded(&mut self, v: &IOValue) -> io::Result<D> {
         let bs = packed::PackedWriter::encode_iovalue(v)?;
-        self.0.decode_embedded(&mut BytesBinarySource::new(&bs), true)
+        self.0
+            .decode_embedded(&mut BytesBinarySource::new(&bs), true)
     }
 }
 
@@ -135,7 +123,9 @@ impl<D: Embeddable, C: DomainParse<D>> DomainDecode<D> for ViaCodec<C> {
         src: &'src mut S,
         read_annotations: bool,
     ) -> io::Result<D> {
-        let v = src.packed(IOValueDomainCodec).demand_next(read_annotations)?;
+        let v = src
+            .packed(IOValueDomainCodec)
+            .demand_next(read_annotations)?;
         self.0.parse_embedded(&v)
     }
 }

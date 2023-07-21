@@ -1,11 +1,11 @@
 use crate::hex::HexFormatter;
+use crate::value::suspendable::Suspendable;
+use crate::value::writer::CompoundWriter;
 use crate::value::DomainEncode;
 use crate::value::IOValue;
 use crate::value::IOValueDomainCodec;
 use crate::value::NestedValue;
 use crate::value::Writer;
-use crate::value::suspendable::Suspendable;
-use crate::value::writer::CompoundWriter;
 
 use lazy_static::lazy_static;
 
@@ -44,10 +44,12 @@ impl TextWriter<&mut Vec<u8>> {
     ) -> io::Result<()> {
         let mut buf: Vec<u8> = Vec::new();
         let mut w = TextWriter::new(&mut buf);
-        if f.alternate() { w.indentation = 4 }
+        if f.alternate() {
+            w.indentation = 4
+        }
         w.write_value(enc, v)?;
-        f.write_str(std::str::from_utf8(&buf).expect("valid UTF-8 from TextWriter")).map_err(
-            |_| io::Error::new(io::ErrorKind::Other, "could not append to Formatter"))
+        f.write_str(std::str::from_utf8(&buf).expect("valid UTF-8 from TextWriter"))
+            .map_err(|_| io::Error::new(io::ErrorKind::Other, "could not append to Formatter"))
     }
 
     pub fn encode<N: NestedValue, Enc: DomainEncode<N::Embedded>>(
@@ -86,19 +88,20 @@ impl<W: io::Write> TextWriter<W> {
     }
 
     pub fn suspend(&mut self) -> Self {
-        TextWriter { w: self.w.suspend(), indent: self.indent.clone(), .. *self }
+        TextWriter {
+            w: self.w.suspend(),
+            indent: self.indent.clone(),
+            ..*self
+        }
     }
 
     pub fn resume(&mut self, other: Self) {
         self.w.resume(other.w)
     }
 
-    pub fn write_stringlike_char_fallback<F>(
-        &mut self,
-        c: char,
-        f: F,
-    ) -> io::Result<()> where
-        F: FnOnce(&mut W, char) -> io::Result<()>
+    pub fn write_stringlike_char_fallback<F>(&mut self, c: char, f: F) -> io::Result<()>
+    where
+        F: FnOnce(&mut W, char) -> io::Result<()>,
     {
         match c {
             '\\' => write!(self.w, "\\\\"),
@@ -116,7 +119,7 @@ impl<W: io::Write> TextWriter<W> {
     }
 
     pub fn add_indent(&mut self) {
-        for _ in 0 .. self.indentation {
+        for _ in 0..self.indentation {
             self.indent.push(' ')
         }
     }
@@ -152,28 +155,21 @@ impl<W: io::Write> CompoundWriter for TextWriter<W> {
     #[inline]
     fn boundary(&mut self, b: &B::Type) -> io::Result<()> {
         match (b.closing.as_ref(), b.opening.as_ref()) {
-            (None, Some(B::Item::RecordLabel)) |
-            (Some(B::Item::RecordLabel), None) |
-            (Some(B::Item::RecordField), None) =>
-                return Ok(()),
-            (_, Some(B::Item::RecordField)) =>
-                return write!(self.w, " "),
+            (None, Some(B::Item::RecordLabel))
+            | (Some(B::Item::RecordLabel), None)
+            | (Some(B::Item::RecordField), None) => return Ok(()),
+            (_, Some(B::Item::RecordField)) => return write!(self.w, " "),
 
             (Some(B::Item::DictionaryKey), Some(B::Item::DictionaryValue)) => {
                 return write!(self.w, ": ")
             }
 
-            (None, Some(B::Item::Annotation)) => {
-                return write!(self.w, "@")
-            }
-            (Some(_), Some(B::Item::Annotation)) => {
-                return write!(self.w, " @")
-            }
+            (None, Some(B::Item::Annotation)) => return write!(self.w, "@"),
+            (Some(_), Some(B::Item::Annotation)) => return write!(self.w, " @"),
             (Some(B::Item::Annotation), Some(B::Item::AnnotatedValue)) => {
                 return write!(self.w, " ")
             }
-            (Some(B::Item::AnnotatedValue), None) =>
-                return Ok(()),
+            (Some(B::Item::AnnotatedValue), None) => return Ok(()),
 
             _ => (),
         }
@@ -183,7 +179,7 @@ impl<W: io::Write> CompoundWriter for TextWriter<W> {
             (None, Some(_)) => {
                 self.add_indent();
                 self.indent()?
-            },
+            }
             (Some(_), Some(_)) => {
                 match self.comma_style {
                     CommaStyle::Separating | CommaStyle::Terminating => write!(self.w, ",")?,
@@ -206,10 +202,11 @@ impl<W: io::Write> CompoundWriter for TextWriter<W> {
 }
 
 macro_rules! simple_writer_method {
-    ($n:ident, $argty:ty) =>
-        (fn $n (&mut self, v: $argty) -> io::Result<()> {
+    ($n:ident, $argty:ty) => {
+        fn $n(&mut self, v: $argty) -> io::Result<()> {
             write!(self.w, "{}", v)
-        });
+        }
+    };
 }
 
 impl<W: io::Write> Writer for TextWriter<W> {
@@ -235,8 +232,11 @@ impl<W: io::Write> Writer for TextWriter<W> {
 
     fn write_f32(&mut self, v: f32) -> io::Result<()> {
         if v.is_nan() || v.is_infinite() {
-            write!(self.w, "#xf\"{}\"",
-                   HexFormatter::Packed.encode(&u32::to_be_bytes(f32::to_bits(v))))
+            write!(
+                self.w,
+                "#xf\"{}\"",
+                HexFormatter::Packed.encode(&u32::to_be_bytes(f32::to_bits(v)))
+            )
         } else {
             dtoa::write(&mut *self.w, v)?;
             write!(self.w, "f")
@@ -245,8 +245,11 @@ impl<W: io::Write> Writer for TextWriter<W> {
 
     fn write_f64(&mut self, v: f64) -> io::Result<()> {
         if v.is_nan() || v.is_infinite() {
-            write!(self.w, "#xd\"{}\"",
-                   HexFormatter::Packed.encode(&u64::to_be_bytes(f64::to_bits(v))))
+            write!(
+                self.w,
+                "#xd\"{}\"",
+                HexFormatter::Packed.encode(&u64::to_be_bytes(f64::to_bits(v)))
+            )
         } else {
             dtoa::write(&mut *self.w, v)?;
             Ok(())
@@ -278,7 +281,11 @@ impl<W: io::Write> Writer for TextWriter<W> {
     }
 
     fn write_bytes(&mut self, v: &[u8]) -> io::Result<()> {
-        write!(self.w, "#[{}]", base64::encode_config(v, base64::STANDARD_NO_PAD))
+        write!(
+            self.w,
+            "#[{}]",
+            base64::encode_config(v, base64::STANDARD_NO_PAD)
+        )
     }
 
     fn write_symbol(&mut self, v: &str) -> io::Result<()> {

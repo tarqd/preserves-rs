@@ -1,12 +1,16 @@
-use crate::error::Error;
-use crate::error::ExpectedKind;
-use crate::error::Received;
 use crate::error::io_syntax_error;
 use crate::error::is_eof_io_error;
 use crate::error::syntax_error;
+use crate::error::Error;
+use crate::error::ExpectedKind;
+use crate::error::Received;
 
 use crate::hex;
 
+use crate::value::boundary as B;
+use crate::value::reader::BinarySource;
+use crate::value::reader::ReaderResult;
+use crate::value::repr::Annotations;
 use crate::value::CompoundClass;
 use crate::value::DomainParse;
 use crate::value::DummyValue;
@@ -21,10 +25,6 @@ use crate::value::Set;
 use crate::value::Token;
 use crate::value::Value;
 use crate::value::ViaCodec;
-use crate::value::boundary as B;
-use crate::value::reader::BinarySource;
-use crate::value::reader::ReaderResult;
-use crate::value::repr::Annotations;
 
 use lazy_static::lazy_static;
 
@@ -49,7 +49,7 @@ fn append_codepoint(bs: &mut Vec<u8>, n: u32) -> io::Result<()> {
     let c = char::from_u32(n).ok_or_else(|| io_syntax_error("Bad code point"))?;
     let mut buf = [0; 4];
     let _ = c.encode_utf8(&mut buf);
-    bs.extend(&buf[0 .. c.len_utf8()]);
+    bs.extend(&buf[0..c.len_utf8()]);
     Ok(())
 }
 
@@ -95,7 +95,7 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
     fn expected<N: NestedValue<Embedded = D>>(&mut self, k: ExpectedKind) -> Error {
         match Reader::<N>::demand_next(self, true) {
             Ok(v) => Error::Expected(k, Received::ReceivedOtherValue(format!("{:?}", v))),
-            Err(e) => e.into()
+            Err(e) => e.into(),
         }
     }
 
@@ -104,8 +104,14 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
         loop {
             self.skip_whitespace();
             match self.peek()? {
-                b';' => { self.skip()?; vs.push(N::new(self.comment_line()?)) }
-                b'@' => { self.skip()?; vs.push(self.demand_next(true)?) }
+                b';' => {
+                    self.skip()?;
+                    vs.push(N::new(self.comment_line()?))
+                }
+                b'@' => {
+                    self.skip()?;
+                    vs.push(self.demand_next(true)?)
+                }
                 _ => return Ok(vs),
             }
         }
@@ -115,8 +121,14 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
         loop {
             self.skip_whitespace();
             match self.peek()? {
-                b';' => { self.skip()?; self.comment_line()?; },
-                b'@' => { self.skip()?; Reader::<DummyValue<D>>::skip_value(self)?; },
+                b';' => {
+                    self.skip()?;
+                    self.comment_line()?;
+                }
+                b'@' => {
+                    self.skip()?;
+                    Reader::<DummyValue<D>>::skip_value(self)?;
+                }
                 _ => return Ok(()),
             }
         }
@@ -142,16 +154,22 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
 
     fn read_hex_float<N: NestedValue>(&mut self, bytecount: usize) -> io::Result<N> {
         if self.next_byte()? != b'"' {
-            return Err(io_syntax_error("Missing open-double-quote in hex-encoded floating-point number"));
+            return Err(io_syntax_error(
+                "Missing open-double-quote in hex-encoded floating-point number",
+            ));
         }
         let bs = self.read_hex_binary()?;
         if bs.len() != bytecount {
-            return Err(io_syntax_error("Incorrect number of bytes in hex-encoded floating-point number"));
+            return Err(io_syntax_error(
+                "Incorrect number of bytes in hex-encoded floating-point number",
+            ));
         }
         match bytecount {
             4 => Ok(Value::from(f32::from_bits(u32::from_be_bytes(bs.try_into().unwrap()))).wrap()),
             8 => Ok(Value::from(f64::from_bits(u64::from_be_bytes(bs.try_into().unwrap()))).wrap()),
-            _ => Err(io_syntax_error("Unsupported byte count in hex-encoded floating-point number")),
+            _ => Err(io_syntax_error(
+                "Unsupported byte count in hex-encoded floating-point number",
+            )),
         }
     }
 
@@ -187,13 +205,11 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
 
     fn hexnum(&mut self, count: usize) -> io::Result<u32> {
         let mut v: u32 = 0;
-        for _ in 0 .. count {
+        for _ in 0..count {
             let c = self.next_byte()?;
             match (c as char).to_digit(16) {
-                Some(d) =>
-                    v = v << 4 | d,
-                None =>
-                    return Err(io_syntax_error("Bad hex escape")),
+                Some(d) => v = v << 4 | d,
+                None => return Err(io_syntax_error("Bad hex escape")),
             }
         }
         Ok(v)
@@ -207,7 +223,7 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
             b'u',
             |bs, r| {
                 let n1 = r.hexnum(4)?;
-                if (0xd800 ..= 0xdbff).contains(&n1) {
+                if (0xd800..=0xdbff).contains(&n1) {
                     let mut ok = true;
                     ok = ok && r.next_byte()? == b'\\';
                     ok = ok && r.next_byte()? == b'u';
@@ -215,7 +231,7 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
                         Err(io_syntax_error("Missing second half of surrogate pair"))
                     } else {
                         let n2 = r.hexnum(4)?;
-                        if (0xdc00 ..= 0xdfff).contains(&n2) {
+                        if (0xdc00..=0xdfff).contains(&n2) {
                             let n = ((n1 - 0xd800) << 10) + (n2 - 0xdc00) + 0x10000;
                             append_codepoint(bs, n)
                         } else {
@@ -225,16 +241,20 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
                 } else {
                     append_codepoint(bs, n1)
                 }
-            })?)
+            },
+        )?)
     }
 
     fn read_literal_binary<N: NestedValue>(&mut self) -> io::Result<N> {
-        Ok(N::new(&self.read_stringlike(
-            Vec::new(),
-            |bs, b| Ok(bs.push(b)),
-            b'"',
-            b'x',
-            |bs, r| Ok(bs.push(r.hexnum(2)? as u8)))?[..]))
+        Ok(N::new(
+            &self.read_stringlike(
+                Vec::new(),
+                |bs, b| Ok(bs.push(b)),
+                b'"',
+                b'x',
+                |bs, r| Ok(bs.push(r.hexnum(2)? as u8)),
+            )?[..],
+        ))
     }
 
     fn read_hex_binary(&mut self) -> io::Result<Vec<u8>> {
@@ -264,14 +284,24 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
                     .map_err(|_| io_syntax_error("Invalid base64 character"))?;
                 return Ok(N::new(&bs[..]));
             }
-            if c == b'-' { c = b'+'; }
-            if c == b'_' { c = b'/'; }
-            if c == b'=' { continue; }
+            if c == b'-' {
+                c = b'+';
+            }
+            if c == b'_' {
+                c = b'/';
+            }
+            if c == b'=' {
+                continue;
+            }
             bs.push(c);
         }
     }
 
-    fn upto<N: NestedValue<Embedded = D>>(&mut self, delimiter: u8, read_annotations: bool) -> io::Result<Vec<N>> {
+    fn upto<N: NestedValue<Embedded = D>>(
+        &mut self,
+        delimiter: u8,
+        read_annotations: bool,
+    ) -> io::Result<Vec<N>> {
         let mut vs = Vec::new();
         loop {
             self.skip_whitespace();
@@ -283,7 +313,10 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
         }
     }
 
-    fn read_dictionary<N: NestedValue<Embedded = D>>(&mut self, read_annotations: bool) -> io::Result<N> {
+    fn read_dictionary<N: NestedValue<Embedded = D>>(
+        &mut self,
+        read_annotations: bool,
+    ) -> io::Result<N> {
         let mut d = Map::new();
         loop {
             self.skip_whitespace();
@@ -303,44 +336,51 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
 
     fn read_raw_symbol_or_number<N: NestedValue>(&mut self, mut bs: Vec<u8>) -> io::Result<N> {
         lazy_static! {
-            static ref NUMBER_RE: regex::Regex = regex::Regex::new(
-                r"^([-+]?\d+)(((\.\d+([eE][-+]?\d+)?)|([eE][-+]?\d+))([fF]?))?$").unwrap();
+            static ref NUMBER_RE: regex::Regex =
+                regex::Regex::new(r"^([-+]?\d+)(((\.\d+([eE][-+]?\d+)?)|([eE][-+]?\d+))([fF]?))?$")
+                    .unwrap();
         }
         loop {
             let c = match self.peek() {
                 Err(e) if is_eof_io_error(&e) => b' ',
                 Err(e) => return Err(e)?,
                 Ok(c) if (c as char).is_whitespace() => b' ',
-                Ok(c) => c
+                Ok(c) => c,
             };
             match c {
-                b'(' | b')' | b'{' | b'}' | b'[' | b']' | b'<' | b'>' |
-                b'"' | b';' | b',' | b'@' | b'#' | b':' | b'|' | b' ' => {
+                b'(' | b')' | b'{' | b'}' | b'[' | b']' | b'<' | b'>' | b'"' | b';' | b','
+                | b'@' | b'#' | b':' | b'|' | b' ' => {
                     let s = decode_utf8(bs)?;
                     return match NUMBER_RE.captures(&s) {
                         None => Ok(N::symbol(&s)),
                         Some(m) => match m.get(2) {
-                            None => Ok(N::new(s.parse::<BigInt>().map_err(
-                                |_| io_syntax_error(&format!(
-                                    "Invalid signed-integer number: {:?}", s)))?)),
+                            None => Ok(N::new(s.parse::<BigInt>().map_err(|_| {
+                                io_syntax_error(&format!("Invalid signed-integer number: {:?}", s))
+                            })?)),
                             Some(_) => {
                                 if let Some(maybe_f) = m.get(7) {
                                     let s = m[1].to_owned() + &m[3];
                                     if maybe_f.range().is_empty() {
-                                        Ok(N::new(s.parse::<f64>().map_err(
-                                            |_| io_syntax_error(&format!(
-                                                "Invalid double-precision number: {:?}", s)))?))
+                                        Ok(N::new(s.parse::<f64>().map_err(|_| {
+                                            io_syntax_error(&format!(
+                                                "Invalid double-precision number: {:?}",
+                                                s
+                                            ))
+                                        })?))
                                     } else {
-                                        Ok(N::new(s.parse::<f32>().map_err(
-                                            |_| io_syntax_error(&format!(
-                                                "Invalid single-precision number: {:?}", s)))?))
+                                        Ok(N::new(s.parse::<f32>().map_err(|_| {
+                                            io_syntax_error(&format!(
+                                                "Invalid single-precision number: {:?}",
+                                                s
+                                            ))
+                                        })?))
                                     }
                                 } else {
                                     panic!("Internal error: cannot analyze number {:?}", s)
                                 }
                             }
-                        }
-                    }
+                        },
+                    };
                 }
                 c => {
                     self.skip()?;
@@ -351,8 +391,8 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
     }
 }
 
-impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'de>>
-    Reader<'de, N> for TextReader<'de, 'src, N::Embedded, Dec, S>
+impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'de>> Reader<'de, N>
+    for TextReader<'de, 'src, N::Embedded, Dec, S>
 {
     fn next(&mut self, read_annotations: bool) -> io::Result<Option<N>> {
         self.skip_whitespace();
@@ -383,14 +423,18 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
                 }
             }
             b':' => {
-                return Err(io_syntax_error("Unexpected key/value separator between items"));
+                return Err(io_syntax_error(
+                    "Unexpected key/value separator between items",
+                ));
             }
             b'#' => {
                 self.skip()?;
                 match self.next_byte()? {
                     b'f' => N::new(false),
                     b't' => N::new(true),
-                    b'{' => N::new(Set::from_iter(self.upto(b'}', read_annotations)?.into_iter())),
+                    b'{' => N::new(Set::from_iter(
+                        self.upto(b'}', read_annotations)?.into_iter(),
+                    )),
                     b'"' => self.read_literal_binary()?,
                     b'x' => match self.next_byte()? {
                         b'"' => N::new(&self.read_hex_binary()?[..]),
@@ -403,7 +447,9 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
                         let v = self.next_iovalue(read_annotations)?;
                         Value::Embedded(self.dec.parse_embedded(&v)?).wrap()
                     }
-                    other => return Err(io_syntax_error(&format!("Invalid # syntax: {:?}", other))),
+                    other => {
+                        return Err(io_syntax_error(&format!("Invalid # syntax: {:?}", other)))
+                    }
                 }
             }
             b'<' => {
@@ -434,7 +480,9 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
 
     fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<B::Type> {
         self.skip_annotations()?;
-        if self.peek()? != b'<' { return Err(self.expected::<N>(ExpectedKind::Record(arity))); }
+        if self.peek()? != b'<' {
+            return Err(self.expected::<N>(ExpectedKind::Record(arity)));
+        }
         self.skip()?;
         let mut b = B::Type::default();
         Reader::<N>::ensure_more_expected(self, &mut b, &B::Item::RecordLabel)?;
@@ -458,7 +506,9 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
 
     fn open_sequence(&mut self) -> ReaderResult<()> {
         self.skip_annotations()?;
-        if self.peek()? != b'[' { return Err(self.expected::<N>(ExpectedKind::Sequence)); }
+        if self.peek()? != b'[' {
+            return Err(self.expected::<N>(ExpectedKind::Sequence));
+        }
         self.skip()?;
         Ok(())
     }
@@ -479,7 +529,9 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
 
     fn open_dictionary(&mut self) -> ReaderResult<()> {
         self.skip_annotations()?;
-        if self.peek()? != b'{' { return Err(self.expected::<N>(ExpectedKind::Dictionary)); }
+        if self.peek()? != b'{' {
+            return Err(self.expected::<N>(ExpectedKind::Dictionary));
+        }
         self.skip()?;
         Ok(())
     }
@@ -495,7 +547,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
                 if self.next_byte()? != b':' {
                     return Err(syntax_error("Missing expected key/value separator"));
                 }
-            },
+            }
             _ => (),
         }
         Ok(())

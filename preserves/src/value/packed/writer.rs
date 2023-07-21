@@ -1,17 +1,17 @@
+use super::super::boundary as B;
+use super::super::suspendable::Suspendable;
+use super::super::DomainEncode;
+use super::super::IOValue;
+use super::super::IOValueDomainCodec;
+use super::super::NestedValue;
+use super::constants::Tag;
 use num::bigint::BigInt;
 use num::cast::ToPrimitive;
 use std::convert::TryInto;
 use std::io;
 use std::ops::DerefMut;
-use super::constants::Tag;
-use super::super::DomainEncode;
-use super::super::IOValue;
-use super::super::IOValueDomainCodec;
-use super::super::NestedValue;
-use super::super::boundary as B;
-use super::super::suspendable::Suspendable;
 
-use super::super::writer::{Writer, CompoundWriter, varint};
+use super::super::writer::{varint, CompoundWriter, Writer};
 
 pub struct PackedWriter<W: io::Write>(Suspendable<W>);
 
@@ -51,7 +51,9 @@ impl<W: io::Write> PackedWriter<W> {
     #[inline(always)]
     pub fn write_medium_integer(&mut self, bs: &[u8]) -> io::Result<()> {
         let count: u8 = bs.len().try_into().unwrap();
-        if !(1..=16).contains(&count) { panic!("Invalid medium_integer count: {}", count) }
+        if !(1..=16).contains(&count) {
+            panic!("Invalid medium_integer count: {}", count)
+        }
         self.write_byte(Tag::MediumInteger(count).into())?;
         self.w().write_all(bs)
     }
@@ -109,7 +111,9 @@ impl BinaryOrderWriter {
 
     #[inline(always)]
     fn finish<W: WriteWriter>(mut self, w: &mut W) -> io::Result<()> {
-        if !self.buffer().is_empty() { panic!("Missing final boundary()"); }
+        if !self.buffer().is_empty() {
+            panic!("Missing final boundary()");
+        }
         self.items_mut().pop();
         self.items_mut().sort();
         for bs in self.items() {
@@ -158,13 +162,11 @@ impl CompoundWriter for BinaryOrderWriter {
     #[inline(always)]
     fn boundary(&mut self, b: &B::Type) -> io::Result<()> {
         match b.closing {
-            Some(B::Item::DictionaryValue) |
-            Some(B::Item::RecordField) |
-            Some(B::Item::SequenceValue) |
-            Some(B::Item::SetValue) =>
-                self.items_mut().push(vec![]),
-            _ =>
-                ()
+            Some(B::Item::DictionaryValue)
+            | Some(B::Item::RecordField)
+            | Some(B::Item::SequenceValue)
+            | Some(B::Item::SetValue) => self.items_mut().push(vec![]),
+            _ => (),
         }
         Ok(())
     }
@@ -276,14 +278,13 @@ impl Writer for BinaryOrderWriter {
 }
 
 macro_rules! fits_in_bytes {
-    ($v:ident, $limit:literal) => ({
+    ($v:ident, $limit:literal) => {{
         let bits = $limit * 8 - 1;
         $v >= -(2 << bits) && $v < (2 << bits)
-    })
+    }};
 }
 
-impl<W: io::Write> Writer for PackedWriter<W>
-{
+impl<W: io::Write> Writer for PackedWriter<W> {
     type AnnWriter = Self;
     type RecWriter = Self;
     type SeqWriter = Self;
@@ -321,120 +322,166 @@ impl<W: io::Write> Writer for PackedWriter<W>
 
     #[inline(always)]
     fn write_i8(&mut self, v: i8) -> io::Result<()> {
-        if v >= -3 && v <= 12 { return self.write_tag(Tag::SmallInteger(v)) }
+        if v >= -3 && v <= 12 {
+            return self.write_tag(Tag::SmallInteger(v));
+        }
         self.write_medium_integer(&[v as u8])
     }
 
     #[inline(always)]
     fn write_u8(&mut self, v: u8) -> io::Result<()> {
-        if let Ok(w) = v.try_into() { return self.write_i8(w) }
+        if let Ok(w) = v.try_into() {
+            return self.write_i8(w);
+        }
         self.write_medium_integer(&[0, v])
     }
 
     #[inline(always)]
     fn write_i16(&mut self, v: i16) -> io::Result<()> {
-        if let Ok(w) = v.try_into() { return self.write_i8(w) }
+        if let Ok(w) = v.try_into() {
+            return self.write_i8(w);
+        }
         self.write_medium_integer(&[(v >> 8) as u8, (v & 255) as u8])
     }
 
     #[inline(always)]
     fn write_u16(&mut self, v: u16) -> io::Result<()> {
-        if let Ok(w) = v.try_into() { return self.write_i16(w) }
+        if let Ok(w) = v.try_into() {
+            return self.write_i16(w);
+        }
         self.write_medium_integer(&[0, (v >> 8) as u8, (v & 255) as u8])
     }
 
     #[inline(always)]
     fn write_i32(&mut self, v: i32) -> io::Result<()> {
-        if let Ok(w) = v.try_into() { return self.write_i16(w) }
-        if fits_in_bytes!(v, 3) {
-            return self.write_medium_integer(&[(v >> 16) as u8,
-                                               (v >> 8) as u8,
-                                               (v & 255) as u8]);
+        if let Ok(w) = v.try_into() {
+            return self.write_i16(w);
         }
-        self.write_medium_integer(&[(v >> 24) as u8,
-                                    (v >> 16) as u8,
-                                    (v >> 8) as u8,
-                                    (v & 255) as u8])
+        if fits_in_bytes!(v, 3) {
+            return self.write_medium_integer(&[(v >> 16) as u8, (v >> 8) as u8, (v & 255) as u8]);
+        }
+        self.write_medium_integer(&[
+            (v >> 24) as u8,
+            (v >> 16) as u8,
+            (v >> 8) as u8,
+            (v & 255) as u8,
+        ])
     }
 
     #[inline(always)]
     fn write_u32(&mut self, v: u32) -> io::Result<()> {
-        if let Ok(w) = v.try_into() { return self.write_i32(w) }
-        self.write_medium_integer(&[0,
-                                    (v >> 24) as u8,
-                                    (v >> 16) as u8,
-                                    (v >> 8) as u8,
-                                    (v & 255) as u8])
+        if let Ok(w) = v.try_into() {
+            return self.write_i32(w);
+        }
+        self.write_medium_integer(&[
+            0,
+            (v >> 24) as u8,
+            (v >> 16) as u8,
+            (v >> 8) as u8,
+            (v & 255) as u8,
+        ])
     }
 
     #[inline(always)]
     fn write_i64(&mut self, v: i64) -> io::Result<()> {
-        if let Ok(w) = v.try_into() { return self.write_i32(w) }
+        if let Ok(w) = v.try_into() {
+            return self.write_i32(w);
+        }
         if fits_in_bytes!(v, 5) {
-            return self.write_medium_integer(&[(v >> 32) as u8,
-                                               (v >> 24) as u8,
-                                               (v >> 16) as u8,
-                                               (v >> 8) as u8,
-                                               (v & 255) as u8]);
+            return self.write_medium_integer(&[
+                (v >> 32) as u8,
+                (v >> 24) as u8,
+                (v >> 16) as u8,
+                (v >> 8) as u8,
+                (v & 255) as u8,
+            ]);
         }
         if fits_in_bytes!(v, 6) {
-            return self.write_medium_integer(&[(v >> 40) as u8,
-                                               (v >> 32) as u8,
-                                               (v >> 24) as u8,
-                                               (v >> 16) as u8,
-                                               (v >> 8) as u8,
-                                               (v & 255) as u8]);
+            return self.write_medium_integer(&[
+                (v >> 40) as u8,
+                (v >> 32) as u8,
+                (v >> 24) as u8,
+                (v >> 16) as u8,
+                (v >> 8) as u8,
+                (v & 255) as u8,
+            ]);
         }
         if fits_in_bytes!(v, 7) {
-            return self.write_medium_integer(&[(v >> 48) as u8,
-                                               (v >> 40) as u8,
-                                               (v >> 32) as u8,
-                                               (v >> 24) as u8,
-                                               (v >> 16) as u8,
-                                               (v >> 8) as u8,
-                                               (v & 255) as u8]);
+            return self.write_medium_integer(&[
+                (v >> 48) as u8,
+                (v >> 40) as u8,
+                (v >> 32) as u8,
+                (v >> 24) as u8,
+                (v >> 16) as u8,
+                (v >> 8) as u8,
+                (v & 255) as u8,
+            ]);
         }
-        self.write_medium_integer(&[(v >> 56) as u8,
-                                    (v >> 48) as u8,
-                                    (v >> 40) as u8,
-                                    (v >> 32) as u8,
-                                    (v >> 24) as u8,
-                                    (v >> 16) as u8,
-                                    (v >> 8) as u8,
-                                    (v & 255) as u8])
+        self.write_medium_integer(&[
+            (v >> 56) as u8,
+            (v >> 48) as u8,
+            (v >> 40) as u8,
+            (v >> 32) as u8,
+            (v >> 24) as u8,
+            (v >> 16) as u8,
+            (v >> 8) as u8,
+            (v & 255) as u8,
+        ])
     }
 
     #[inline(always)]
     fn write_u64(&mut self, v: u64) -> io::Result<()> {
-        if let Ok(w) = v.try_into() { return self.write_i64(w) }
-        self.write_medium_integer(&[0,
-                                    (v >> 56) as u8,
-                                    (v >> 48) as u8,
-                                    (v >> 40) as u8,
-                                    (v >> 32) as u8,
-                                    (v >> 24) as u8,
-                                    (v >> 16) as u8,
-                                    (v >> 8) as u8,
-                                    (v & 255) as u8])
+        if let Ok(w) = v.try_into() {
+            return self.write_i64(w);
+        }
+        self.write_medium_integer(&[
+            0,
+            (v >> 56) as u8,
+            (v >> 48) as u8,
+            (v >> 40) as u8,
+            (v >> 32) as u8,
+            (v >> 24) as u8,
+            (v >> 16) as u8,
+            (v >> 8) as u8,
+            (v & 255) as u8,
+        ])
     }
 
     #[inline(always)]
     fn write_i128(&mut self, v: i128) -> io::Result<()> {
-        if let Ok(w) = v.try_into() { return self.write_i64(w) }
+        if let Ok(w) = v.try_into() {
+            return self.write_i64(w);
+        }
         let bs: [u8; 16] = v.to_be_bytes();
-        if fits_in_bytes!(v, 9)  { return self.write_medium_integer(&bs[7..]); }
-        if fits_in_bytes!(v, 10) { return self.write_medium_integer(&bs[6..]); }
-        if fits_in_bytes!(v, 11) { return self.write_medium_integer(&bs[5..]); }
-        if fits_in_bytes!(v, 12) { return self.write_medium_integer(&bs[4..]); }
-        if fits_in_bytes!(v, 13) { return self.write_medium_integer(&bs[3..]); }
-        if fits_in_bytes!(v, 14) { return self.write_medium_integer(&bs[2..]); }
-        if fits_in_bytes!(v, 15) { return self.write_medium_integer(&bs[1..]); }
+        if fits_in_bytes!(v, 9) {
+            return self.write_medium_integer(&bs[7..]);
+        }
+        if fits_in_bytes!(v, 10) {
+            return self.write_medium_integer(&bs[6..]);
+        }
+        if fits_in_bytes!(v, 11) {
+            return self.write_medium_integer(&bs[5..]);
+        }
+        if fits_in_bytes!(v, 12) {
+            return self.write_medium_integer(&bs[4..]);
+        }
+        if fits_in_bytes!(v, 13) {
+            return self.write_medium_integer(&bs[3..]);
+        }
+        if fits_in_bytes!(v, 14) {
+            return self.write_medium_integer(&bs[2..]);
+        }
+        if fits_in_bytes!(v, 15) {
+            return self.write_medium_integer(&bs[1..]);
+        }
         self.write_medium_integer(&bs)
     }
 
     #[inline(always)]
     fn write_u128(&mut self, v: u128) -> io::Result<()> {
-        if let Ok(w) = v.try_into() { return self.write_i128(w) }
+        if let Ok(w) = v.try_into() {
+            return self.write_i128(w);
+        }
         let bs: [u8; 16] = v.to_be_bytes();
         self.write_tag(Tag::SignedInteger)?;
         varint(&mut self.w(), 17)?;
@@ -446,12 +493,10 @@ impl<W: io::Write> Writer for PackedWriter<W>
     fn write_int(&mut self, v: &BigInt) -> io::Result<()> {
         match v.to_i8() {
             Some(n) => self.write_i8(n),
-            None => {
-                match v.to_i128() {
-                    Some(n) => self.write_i128(n),
-                    None => self.write_atom(Tag::SignedInteger, &v.to_signed_bytes_be()),
-                }
-            }
+            None => match v.to_i128() {
+                Some(n) => self.write_i128(n),
+                None => self.write_atom(Tag::SignedInteger, &v.to_signed_bytes_be()),
+            },
         }
     }
 

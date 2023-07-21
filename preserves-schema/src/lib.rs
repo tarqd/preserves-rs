@@ -1,7 +1,7 @@
-pub mod syntax;
 pub mod compiler;
-pub mod support;
 pub mod gen;
+pub mod support;
+pub mod syntax;
 
 pub use support::Codec;
 pub use support::Deserialize;
@@ -17,8 +17,8 @@ mod tests {
 
     #[test]
     fn simple_rendering() {
-        use crate::*;
         use crate::syntax::block::*;
+        use crate::*;
 
         let code = semiblock![
             seq!["f", parens!["a", "b", "c"]],
@@ -35,10 +35,10 @@ mod tests {
 
     #[test]
     fn metaschema_parsing() -> Result<(), std::io::Error> {
-        use preserves::value::{BinarySource, IOBinarySource, Reader};
+        use crate::gen::schema::*;
         use crate::support::Parse;
         use crate::support::Unparse;
-        use crate::gen::schema::*;
+        use preserves::value::{BinarySource, IOBinarySource, Reader};
 
         let mut f = std::fs::File::open("../../../schema/schema.bin")?;
         let mut src = IOBinarySource::new(&mut f);

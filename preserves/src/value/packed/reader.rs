@@ -1,4 +1,4 @@
-use crate::error::{self, ExpectedKind, Received, is_eof_io_error, io_syntax_error};
+use crate::error::{self, io_syntax_error, is_eof_io_error, ExpectedKind, Received};
 
 use num::bigint::BigInt;
 use num::traits::cast::{FromPrimitive, ToPrimitive};
@@ -9,36 +9,29 @@ use std::convert::TryInto;
 use std::io;
 use std::marker::PhantomData;
 
-use super::constants::Tag;
 use super::super::{
-    CompoundClass,
-    DomainDecode,
-    Map,
-    NestedValue,
-    Record,
-    Set,
-    Value,
-
     boundary as B,
-    reader::{
-        Token,
-        BinarySource,
-        Reader,
-        ReaderResult,
-    },
+    reader::{BinarySource, Reader, ReaderResult, Token},
     repr::Annotations,
     signed_integer::SignedInteger,
+    CompoundClass, DomainDecode, Map, NestedValue, Record, Set, Value,
 };
+use super::constants::Tag;
 
-pub struct PackedReader<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<'de>> {
+pub struct PackedReader<
+    'de,
+    'src,
+    N: NestedValue,
+    Dec: DomainDecode<N::Embedded>,
+    S: BinarySource<'de>,
+> {
     pub source: &'src mut S,
     pub decode_embedded: Dec,
     phantom: PhantomData<&'de N>,
 }
 
 impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<'de>>
-    BinarySource<'de>
-    for PackedReader<'de, 'src, N, Dec, S>
+    BinarySource<'de> for PackedReader<'de, 'src, N, Dec, S>
 {
     type Mark = S::Mark;
     #[inline(always)]
@@ -71,10 +64,16 @@ fn out_of_range<I: Into<BigInt>>(i: I) -> error::Error {
     error::Error::NumberOutOfRange(i.into())
 }
 
-impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<'de>> PackedReader<'de, 'src, N, Dec, S> {
+impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<'de>>
+    PackedReader<'de, 'src, N, Dec, S>
+{
     #[inline(always)]
     pub fn new(source: &'src mut S, decode_embedded: Dec) -> Self {
-        PackedReader { source, decode_embedded, phantom: PhantomData }
+        PackedReader {
+            source,
+            decode_embedded,
+            phantom: PhantomData,
+        }
     }
 
     #[inline(always)]
@@ -87,7 +86,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
     fn expected(&mut self, k: ExpectedKind) -> error::Error {
         match self.demand_next(true) {
             Ok(v) => error::Error::Expected(k, Received::ReceivedOtherValue(format!("{:?}", v))),
-            Err(e) => e.into()
+            Err(e) => e.into(),
         }
     }
 
@@ -99,7 +98,9 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
             let v = self.read()?;
             acc |= ((v & 0x7f) as usize) << shift;
             shift += 7;
-            if v & 0x80 == 0 { return Ok(acc) }
+            if v & 0x80 == 0 {
+                return Ok(acc);
+            }
         }
     }
 
@@ -120,7 +121,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
                 Tag::Annotation => {
                     self.skip()?;
                     self.skip_value()?;
-                },
+                }
                 other => return Ok(other),
             }
         }
@@ -137,8 +138,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
         }
     }
 
-    fn next_compound(&mut self, expected_tag: Tag, k: ExpectedKind) -> ReaderResult<()>
-    {
+    fn next_compound(&mut self, expected_tag: Tag, k: ExpectedKind) -> ReaderResult<()> {
         let actual_tag = self.peek_next_nonannotation_tag()?;
         if actual_tag == expected_tag {
             self.skip()?;
@@ -159,20 +159,33 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
             if (bs[0] & 0x80) == 0 {
                 // Positive or zero.
                 let mut i = 0;
-                while i < count && bs[i] == 0 { i += 1; }
+                while i < count && bs[i] == 0 {
+                    i += 1;
+                }
                 if count - i <= 16 {
-                    Ok(SignedInteger::from(u128::from_be_bytes(bs[bs.len() - 16..].try_into().unwrap())))
+                    Ok(SignedInteger::from(u128::from_be_bytes(
+                        bs[bs.len() - 16..].try_into().unwrap(),
+                    )))
                 } else {
-                    Ok(SignedInteger::from(Cow::Owned(BigInt::from_bytes_be(num::bigint::Sign::Plus, &bs[i..]))))
+                    Ok(SignedInteger::from(Cow::Owned(BigInt::from_bytes_be(
+                        num::bigint::Sign::Plus,
+                        &bs[i..],
+                    ))))
                 }
             } else {
                 // Negative.
                 let mut i = 0;
-                while i < count && bs[i] == 0xff { i += 1; }
+                while i < count && bs[i] == 0xff {
+                    i += 1;
+                }
                 if count - i <= 16 {
-                    Ok(SignedInteger::from(i128::from_be_bytes(bs[bs.len() - 16..].try_into().unwrap())))
+                    Ok(SignedInteger::from(i128::from_be_bytes(
+                        bs[bs.len() - 16..].try_into().unwrap(),
+                    )))
                 } else {
-                    Ok(SignedInteger::from(Cow::Owned(BigInt::from_signed_bytes_be(&bs))))
+                    Ok(SignedInteger::from(Cow::Owned(
+                        BigInt::from_signed_bytes_be(&bs),
+                    )))
                 }
             }
         } else {
@@ -188,7 +201,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
     #[inline(always)]
     fn next_unsigned<T: FromPrimitive, F>(&mut self, f: F) -> ReaderResult<T>
     where
-        F: FnOnce(u128) -> Option<T>
+        F: FnOnce(u128) -> Option<T>,
     {
         let tag = self.peek_next_nonannotation_tag()?;
         match tag {
@@ -213,14 +226,14 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
                 let i = n.try_into().map_err(|_| out_of_range(n))?;
                 f(i).ok_or_else(|| out_of_range(i))
             }
-            _ => Err(self.expected(ExpectedKind::SignedInteger))
+            _ => Err(self.expected(ExpectedKind::SignedInteger)),
         }
     }
 
     #[inline(always)]
     fn next_signed<T: FromPrimitive, F>(&mut self, f: F) -> ReaderResult<T>
     where
-        F: FnOnce(i128) -> Option<T>
+        F: FnOnce(i128) -> Option<T>,
     {
         let tag = self.peek_next_nonannotation_tag()?;
         match tag {
@@ -241,7 +254,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
                 let i = n.try_into().map_err(|_| out_of_range(n))?;
                 f(i).ok_or_else(|| out_of_range(i))
             }
-            _ => Err(self.expected(ExpectedKind::SignedInteger))
+            _ => Err(self.expected(ExpectedKind::SignedInteger)),
         }
     }
 
@@ -271,8 +284,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
     }
 }
 
-impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<'de>>
-    Reader<'de, N>
+impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<'de>> Reader<'de, N>
     for PackedReader<'de, 'src, N, Dec, S>
 {
     fn next(&mut self, read_annotations: bool) -> io::Result<Option<N>> {
@@ -305,9 +317,11 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
                     self.demand_next(read_annotations)?
                 }
             }
-            Tag::Embedded => {
-                Value::Embedded(self.decode_embedded.decode_embedded(self.source, read_annotations)?).wrap()
-            }
+            Tag::Embedded => Value::Embedded(
+                self.decode_embedded
+                    .decode_embedded(self.source, read_annotations)?,
+            )
+            .wrap(),
             Tag::SmallInteger(v) => {
                 // TODO: prebuild these in value.rs
                 Value::from(v).wrap()
@@ -335,27 +349,35 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
             }
             Tag::Record => {
                 let mut vs = Vec::new();
-                while let Some(v) = self.next_upto_end(read_annotations)? { vs.push(v); }
+                while let Some(v) = self.next_upto_end(read_annotations)? {
+                    vs.push(v);
+                }
                 if vs.is_empty() {
-                    return Err(io_syntax_error("Too few elements in encoded record"))
+                    return Err(io_syntax_error("Too few elements in encoded record"));
                 }
                 Value::Record(Record(vs)).wrap()
             }
             Tag::Sequence => {
                 let mut vs = Vec::new();
-                while let Some(v) = self.next_upto_end(read_annotations)? { vs.push(v); }
+                while let Some(v) = self.next_upto_end(read_annotations)? {
+                    vs.push(v);
+                }
                 Value::Sequence(vs).wrap()
             }
             Tag::Set => {
                 let mut s = Set::new();
-                while let Some(v) = self.next_upto_end(read_annotations)? { s.insert(v); }
+                while let Some(v) = self.next_upto_end(read_annotations)? {
+                    s.insert(v);
+                }
                 Value::Set(s).wrap()
             }
             Tag::Dictionary => {
                 let mut d = Map::new();
                 while let Some(k) = self.next_upto_end(read_annotations)? {
                     match self.next_upto_end(read_annotations)? {
-                        Some(v) => { d.insert(k, v); }
+                        Some(v) => {
+                            d.insert(k, v);
+                        }
                         None => return Err(io_syntax_error("Missing dictionary value")),
                     }
                 }
@@ -386,8 +408,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
                 self.skip()?;
                 Ok(B::Item::SetValue)
             }
-            _ =>
-                Err(self.expected(ExpectedKind::SequenceOrSet)),
+            _ => Err(self.expected(ExpectedKind::SequenceOrSet)),
         }
     }
 
@@ -443,35 +464,50 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
             return Ok(match Tag::try_from(self.peek()?)? {
                 Tag::Embedded => {
                     self.skip()?;
-                    Token::Embedded(self.decode_embedded.decode_embedded(
-                        self.source,
-                        read_embedded_annotations)?)
+                    Token::Embedded(
+                        self.decode_embedded
+                            .decode_embedded(self.source, read_embedded_annotations)?,
+                    )
                 }
-                Tag::False |
-                Tag::True |
-                Tag::Float |
-                Tag::Double |
-                Tag::SmallInteger(_) |
-                Tag::MediumInteger(_) |
-                Tag::SignedInteger |
-                Tag::String |
-                Tag::ByteString |
-                Tag::Symbol =>
-                    Token::Atom(self.demand_next(false)?),
+                Tag::False
+                | Tag::True
+                | Tag::Float
+                | Tag::Double
+                | Tag::SmallInteger(_)
+                | Tag::MediumInteger(_)
+                | Tag::SignedInteger
+                | Tag::String
+                | Tag::ByteString
+                | Tag::Symbol => Token::Atom(self.demand_next(false)?),
 
-                Tag::Record => { self.skip()?; Token::Compound(CompoundClass::Record) }
-                Tag::Sequence => { self.skip()?; Token::Compound(CompoundClass::Sequence) }
-                Tag::Set => { self.skip()?; Token::Compound(CompoundClass::Set) }
-                Tag::Dictionary => { self.skip()?; Token::Compound(CompoundClass::Dictionary) }
+                Tag::Record => {
+                    self.skip()?;
+                    Token::Compound(CompoundClass::Record)
+                }
+                Tag::Sequence => {
+                    self.skip()?;
+                    Token::Compound(CompoundClass::Sequence)
+                }
+                Tag::Set => {
+                    self.skip()?;
+                    Token::Compound(CompoundClass::Set)
+                }
+                Tag::Dictionary => {
+                    self.skip()?;
+                    Token::Compound(CompoundClass::Dictionary)
+                }
 
-                Tag::End => { self.skip()?; Token::End }
+                Tag::End => {
+                    self.skip()?;
+                    Token::End
+                }
 
                 Tag::Annotation => {
                     self.skip()?;
                     self.skip_annotations()?;
-                    continue
+                    continue;
                 }
-            })
+            });
         }
     }
 
@@ -489,8 +525,14 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
     #[inline(always)]
     fn next_boolean(&mut self) -> ReaderResult<bool> {
         match self.peek_next_nonannotation_tag()? {
-            Tag::False => { self.skip()?; Ok(false) }
-            Tag::True => { self.skip()?; Ok(true) }
+            Tag::False => {
+                self.skip()?;
+                Ok(false)
+            }
+            Tag::True => {
+                self.skip()?;
+                Ok(true)
+            }
             _ => Err(self.expected(ExpectedKind::Boolean)),
         }
     }
@@ -511,21 +553,41 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
                 let count = self.varint()?;
                 Ok(self.read_signed_integer(count)?)
             }
-            _ => Err(self.expected(ExpectedKind::SignedInteger))
+            _ => Err(self.expected(ExpectedKind::SignedInteger)),
         }
     }
 
-    fn next_i8(&mut self)  -> ReaderResult<i8>    { self.next_signed(|n| n.to_i8()) }
-    fn next_i16(&mut self) -> ReaderResult<i16>   { self.next_signed(|n| n.to_i16()) }
-    fn next_i32(&mut self) -> ReaderResult<i32>   { self.next_signed(|n| n.to_i32()) }
-    fn next_i64(&mut self) -> ReaderResult<i64>   { self.next_signed(|n| n.to_i64()) }
-    fn next_i128(&mut self) -> ReaderResult<i128> { self.next_signed(|n| n.to_i128()) }
+    fn next_i8(&mut self) -> ReaderResult<i8> {
+        self.next_signed(|n| n.to_i8())
+    }
+    fn next_i16(&mut self) -> ReaderResult<i16> {
+        self.next_signed(|n| n.to_i16())
+    }
+    fn next_i32(&mut self) -> ReaderResult<i32> {
+        self.next_signed(|n| n.to_i32())
+    }
+    fn next_i64(&mut self) -> ReaderResult<i64> {
+        self.next_signed(|n| n.to_i64())
+    }
+    fn next_i128(&mut self) -> ReaderResult<i128> {
+        self.next_signed(|n| n.to_i128())
+    }
 
-    fn next_u8(&mut self)  -> ReaderResult<u8>    { self.next_unsigned(|n| n.to_u8()) }
-    fn next_u16(&mut self) -> ReaderResult<u16>   { self.next_unsigned(|n| n.to_u16()) }
-    fn next_u32(&mut self) -> ReaderResult<u32>   { self.next_unsigned(|n| n.to_u32()) }
-    fn next_u64(&mut self) -> ReaderResult<u64>   { self.next_unsigned(|n| n.to_u64()) }
-    fn next_u128(&mut self) -> ReaderResult<u128> { self.next_unsigned(|n| n.to_u128()) }
+    fn next_u8(&mut self) -> ReaderResult<u8> {
+        self.next_unsigned(|n| n.to_u8())
+    }
+    fn next_u16(&mut self) -> ReaderResult<u16> {
+        self.next_unsigned(|n| n.to_u16())
+    }
+    fn next_u32(&mut self) -> ReaderResult<u32> {
+        self.next_unsigned(|n| n.to_u32())
+    }
+    fn next_u64(&mut self) -> ReaderResult<u64> {
+        self.next_unsigned(|n| n.to_u64())
+    }
+    fn next_u128(&mut self) -> ReaderResult<u128> {
+        self.next_unsigned(|n| n.to_u128())
+    }
 
     fn next_f32(&mut self) -> ReaderResult<f32> {
         match self.peek_next_nonannotation_tag()? {
@@ -534,13 +596,13 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
                 let mut bs = [0; 4];
                 self.readbytes_into(&mut bs)?;
                 Ok(f32::from_bits(u32::from_be_bytes(bs)))
-            },
+            }
             Tag::Double => {
                 self.skip()?;
                 let mut bs = [0; 8];
                 self.readbytes_into(&mut bs)?;
                 Ok(f64::from_bits(u64::from_be_bytes(bs)) as f32)
-            },
+            }
             _ => Err(self.expected(ExpectedKind::Float)),
         }
     }
@@ -552,19 +614,21 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
                 let mut bs = [0; 4];
                 self.readbytes_into(&mut bs)?;
                 Ok(f32::from_bits(u32::from_be_bytes(bs)) as f64)
-            },
+            }
             Tag::Double => {
                 self.skip()?;
                 let mut bs = [0; 8];
                 self.readbytes_into(&mut bs)?;
                 Ok(f64::from_bits(u64::from_be_bytes(bs)))
-            },
+            }
             _ => Err(self.expected(ExpectedKind::Double)),
         }
     }
 
     fn next_str(&mut self) -> ReaderResult<Cow<'de, str>> {
-        Ok(decodestr(self.next_atomic(Tag::String, ExpectedKind::Symbol)?)?)
+        Ok(decodestr(
+            self.next_atomic(Tag::String, ExpectedKind::Symbol)?,
+        )?)
     }
 
     fn next_bytestring(&mut self) -> ReaderResult<Cow<'de, [u8]>> {
@@ -572,16 +636,20 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
     }
 
     fn next_symbol(&mut self) -> ReaderResult<Cow<'de, str>> {
-        Ok(decodestr(self.next_atomic(Tag::Symbol, ExpectedKind::Symbol)?)?)
+        Ok(decodestr(
+            self.next_atomic(Tag::Symbol, ExpectedKind::Symbol)?,
+        )?)
     }
 }
 
 #[inline(always)]
 fn decodestr(cow: Cow<'_, [u8]>) -> io::Result<Cow<'_, str>> {
     match cow {
-        Cow::Borrowed(bs) =>
-            Ok(Cow::Borrowed(std::str::from_utf8(bs).map_err(|_| io_syntax_error("Invalid UTF-8"))?)),
-        Cow::Owned(bs) =>
-            Ok(Cow::Owned(String::from_utf8(bs).map_err(|_| io_syntax_error("Invalid UTF-8"))?)),
+        Cow::Borrowed(bs) => Ok(Cow::Borrowed(
+            std::str::from_utf8(bs).map_err(|_| io_syntax_error("Invalid UTF-8"))?,
+        )),
+        Cow::Owned(bs) => Ok(Cow::Owned(
+            String::from_utf8(bs).map_err(|_| io_syntax_error("Invalid UTF-8"))?,
+        )),
     }
 }

@@ -1,8 +1,8 @@
-use crate::*;
-use crate::syntax::block::Item;
-use crate::syntax::block::escape_string;
-use crate::syntax::block::constructors::*;
 use crate::gen::schema::*;
+use crate::syntax::block::constructors::*;
+use crate::syntax::block::escape_string;
+use crate::syntax::block::Item;
+use crate::*;
 
 use convert_case::{Case, Casing};
 
@@ -13,10 +13,10 @@ use preserves::value::Map;
 use preserves::value::NestedValue;
 use preserves::value::Value;
 
-use super::CompilerConfig;
 use super::names;
 use super::types;
 use super::types::Purpose;
+use super::CompilerConfig;
 
 pub struct BundleContext<'b> {
     pub config: &'b CompilerConfig,
@@ -69,9 +69,7 @@ lazy_static! {
 }
 
 impl<'b> BundleContext<'b> {
-    pub fn new(
-        config: &'b CompilerConfig,
-    ) -> Self {
+    pub fn new(config: &'b CompilerConfig) -> Self {
         BundleContext {
             config,
             types: config.build_type_cache(),
@@ -84,13 +82,18 @@ impl<'b> BundleContext<'b> {
     }
 
     pub fn lookup_definition(&self, r: &Ref) -> Option<(&Definition, Purpose)> {
-        self.config.bundle.get(&r.module.0).and_then(
-            |s| s.0.definitions.0.get(&r.name).map(|d| (d, s.1)))
+        self.config
+            .bundle
+            .get(&r.module.0)
+            .and_then(|s| s.0.definitions.0.get(&r.name).map(|d| (d, s.1)))
     }
 
     pub fn type_for_name(&self, r: &Ref) -> Option<&types::TDefinition> {
         if r.module.0.is_empty() {
-            panic!("BundleContext::type_for_name with module-relative ref {:?}", r);
+            panic!(
+                "BundleContext::type_for_name with module-relative ref {:?}",
+                r
+            );
         }
         let result = self.types.get(r);
         if result.is_none() && !self.config.external_modules.contains_key(&r.module.0) {
@@ -103,15 +106,29 @@ impl<'b> BundleContext<'b> {
         let prefix = format!("LIT_{}", self.literals.len());
         let next_id = match v.value() {
             Value::Boolean(b) => prefix + "_" + &b.to_string(),
-            Value::Symbol(s) => if ID_RE.is_match(&s) { prefix + "_" + s } else { prefix },
-            Value::String(s) => if ID_RE.is_match(&s) { prefix + "_" + s } else { prefix },
+            Value::Symbol(s) => {
+                if ID_RE.is_match(&s) {
+                    prefix + "_" + s
+                } else {
+                    prefix
+                }
+            }
+            Value::String(s) => {
+                if ID_RE.is_match(&s) {
+                    prefix + "_" + s
+                } else {
+                    prefix
+                }
+            }
             Value::SignedInteger(n) => prefix + "_" + &n.to_string(),
-            _ => prefix
+            _ => prefix,
         };
         let next_id = next_id.to_case(Case::UpperSnake);
-        format!("&<_L as Into<&'a {}>>::into(_ctxt).{}",
-                self.language_type(),
-                self.literals.entry(v.clone()).or_insert(next_id))
+        format!(
+            "&<_L as Into<&'a {}>>::into(_ctxt).{}",
+            self.language_type(),
+            self.literals.entry(v.clone()).or_insert(next_id)
+        )
     }
 
     pub fn generate_module<F: FnOnce(&mut ModuleContext)>(
@@ -132,9 +149,11 @@ impl<'b> BundleContext<'b> {
     }
 
     pub fn language_type_base(&self) -> String {
-        format!("{}::{}",
-                self.config.fully_qualified_module_prefix.clone(),
-                self.language_struct_name())
+        format!(
+            "{}::{}",
+            self.config.fully_qualified_module_prefix.clone(),
+            self.language_struct_name()
+        )
     }
 
     pub fn language_type(&self) -> String {
@@ -175,38 +194,56 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
         self.typedefs.push(i)
     }
 
-    pub fn define_function<F: FnOnce(FunctionContext) -> Item>(&mut self, error_context: &str, f: F) {
+    pub fn define_function<F: FnOnce(FunctionContext) -> Item>(
+        &mut self,
+        error_context: &str,
+        f: F,
+    ) {
         let i = f(FunctionContext::new(self, error_context));
         self.functiondefs.push(i)
     }
 
     pub fn render_ref(&self, r: &Ref, style: RefRenderStyle) -> Item {
         let base = match self.bundle.config.external_modules.get(&r.module.0) {
-            None =>
+            None => {
                 if r.module.0.is_empty() {
                     item(names::render_constructor(&r.name))
                 } else {
                     let mut items = Vec::new();
-                    items.push(item(self.bundle.config.fully_qualified_module_prefix.to_owned()));
-                    for p in &r.module.0 { items.push(item(names::render_modname(p))) }
+                    items.push(item(
+                        self.bundle.config.fully_qualified_module_prefix.to_owned(),
+                    ));
+                    for p in &r.module.0 {
+                        items.push(item(names::render_modname(p)))
+                    }
                     items.push(item(names::render_constructor(&r.name)));
                     item(name(items))
                 }
-            Some(xm) =>
-                item(name![xm.rust_namespace.clone(), names::render_constructor(&r.name)])
+            }
+            Some(xm) => item(name![
+                xm.rust_namespace.clone(),
+                names::render_constructor(&r.name)
+            ]),
         };
         let q = self.ref_has_embedded(r);
         match style {
-            RefRenderStyle::Bare =>
-                base,
-            RefRenderStyle::Qualified =>
-                if q { item(seq![base, anglebrackets![self.any_type()]]) } else { base },
+            RefRenderStyle::Bare => base,
+            RefRenderStyle::Qualified => {
+                if q {
+                    item(seq![base, anglebrackets![self.any_type()]])
+                } else {
+                    base
+                }
+            }
         }
     }
 
     pub fn ref_has_embedded(&self, r: &Ref) -> bool {
         let r = r.qualify(&self.module_path);
-        self.bundle.type_for_name(&r).map(|ty| ty.has_embedded(self.bundle)).unwrap_or(false)
+        self.bundle
+            .type_for_name(&r)
+            .map(|ty| ty.has_embedded(self.bundle))
+            .unwrap_or(false)
         // ^ TODO: should the "false" be configurable?
     }
 
@@ -215,9 +252,15 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
         lts.insert(self.bundle.language_type());
         item(anglebrackets![
             "'a",
-            seq!["_L: Copy",
-                 seq(lts.into_iter().map(|t| item(seq![" + Into<&'a ", t, ">"])).collect())],
-            seq![self.any_type(), ": preserves::value::NestedValue + 'a"]])
+            seq![
+                "_L: Copy",
+                seq(lts
+                    .into_iter()
+                    .map(|t| item(seq![" + Into<&'a ", t, ">"]))
+                    .collect())
+            ],
+            seq![self.any_type(), ": preserves::value::NestedValue + 'a"]
+        ])
     }
 
     pub fn extract(&mut self) -> Vec<Item> {
@@ -243,11 +286,13 @@ impl<'a, 'm, 'b> FunctionContext<'a, 'm, 'b> {
             field_name,
             ty,
             source_expr: match self.capture_mode {
-                CaptureMode::Definite =>
+                CaptureMode::Definite => source_expr,
+                CaptureMode::Indefinite(_) => format!(
+                    "{}.ok_or_else(|| {:?})?",
                     source_expr,
-                CaptureMode::Indefinite(_) =>
-                    format!("{}.ok_or_else(|| {:?})?", source_expr, self.conformance_err_code()),
-            }
+                    self.conformance_err_code()
+                ),
+            },
         })
     }
 
@@ -267,7 +312,13 @@ impl<'a, 'm, 'b> FunctionContext<'a, 'm, 'b> {
     }
 
     pub fn declare_compound(&self, body: &mut Vec<Item>, name: &str, init_expr: Item) {
-        body.push(item(seq!["let mut ", name.to_owned(), " = ", init_expr, ";"]));
+        body.push(item(seq![
+            "let mut ",
+            name.to_owned(),
+            " = ",
+            init_expr,
+            ";"
+        ]));
     }
 
     pub fn define_atom(&mut self, body: &mut Vec<Item>, name: &str, val_expr: Item) {
@@ -291,7 +342,8 @@ impl<'a, 'm, 'b> FunctionContext<'a, 'm, 'b> {
     }
 
     pub fn with_indefinite_mode<F: FnOnce(&mut Self) -> ()>(&mut self, f: F) -> Vec<Item> {
-        let saved_mode = std::mem::replace(&mut self.capture_mode, CaptureMode::Indefinite(Vec::new()));
+        let saved_mode =
+            std::mem::replace(&mut self.capture_mode, CaptureMode::Indefinite(Vec::new()));
         f(self);
         match std::mem::replace(&mut self.capture_mode, saved_mode) {
             CaptureMode::Definite => panic!("corrupt capture_mode"),
@@ -317,7 +369,9 @@ impl<'a, 'm, 'b> FunctionContext<'a, 'm, 'b> {
     }
 
     pub fn conformance_err_code(&self) -> Item {
-        return item(seq!["_support::ParseError::conformance_error", parens![
-            escape_string(&self.fully_qualified_error_context())]]);
+        return item(seq![
+            "_support::ParseError::conformance_error",
+            parens![escape_string(&self.fully_qualified_error_context())]
+        ]);
     }
 }

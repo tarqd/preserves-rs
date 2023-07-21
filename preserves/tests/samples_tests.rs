@@ -1,23 +1,27 @@
 use preserves::error::{is_eof_io_error, is_syntax_io_error};
 use preserves::symbol::Symbol;
+use preserves::value::de::from_value as deserialize_from_value;
 use preserves::value::BinarySource;
 use preserves::value::BytesBinarySource;
 use preserves::value::IOBinarySource;
 use preserves::value::IOValue;
 use preserves::value::PackedWriter;
 use preserves::value::Reader;
-use preserves::value::de::from_value as deserialize_from_value;
-use std::iter::Iterator;
 use std::io;
+use std::iter::Iterator;
 
 mod samples;
 use samples::*;
 
 fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
-    BytesBinarySource::new(bytes).packed_iovalues().configured(true).collect()
+    BytesBinarySource::new(bytes)
+        .packed_iovalues()
+        .configured(true)
+        .collect()
 }
 
-#[test] fn compare_text_with_packed() -> io::Result<()> {
+#[test]
+fn compare_text_with_packed() -> io::Result<()> {
     use io::prelude::*;
     let from_text = {
         let mut fh = std::fs::File::open("../../../tests/samples.pr").unwrap();
@@ -25,18 +29,22 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
         fh.read_to_string(&mut contents)?;
         preserves::value::TextReader::new(
             &mut BytesBinarySource::new(contents.as_bytes()),
-            preserves::value::ViaCodec::new(preserves::value::IOValueDomainCodec))
-            .next_iovalue(true)?
+            preserves::value::ViaCodec::new(preserves::value::IOValueDomainCodec),
+        )
+        .next_iovalue(true)?
     };
     let from_packed = {
         let mut fh = std::fs::File::open("../../../tests/samples.bin").unwrap();
-        IOBinarySource::new(&mut fh).packed_iovalues().demand_next(true)?
+        IOBinarySource::new(&mut fh)
+            .packed_iovalues()
+            .demand_next(true)?
     };
     assert_eq!(from_text, from_packed);
     Ok(())
 }
 
-#[test] fn compare_deserialize_text_with_packed() -> io::Result<()> {
+#[test]
+fn compare_deserialize_text_with_packed() -> io::Result<()> {
     use io::prelude::*;
     let from_text = {
         let mut fh = std::fs::File::open("../../../tests/samples.pr").unwrap();
@@ -54,7 +62,8 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
     Ok(())
 }
 
-#[test] fn read_write_read_text() -> io::Result<()> {
+#[test]
+fn read_write_read_text() -> io::Result<()> {
     use io::prelude::*;
     let from_text = {
         let mut fh = std::fs::File::open("../../../tests/samples.pr").unwrap();
@@ -82,7 +91,8 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
     Ok(())
 }
 
-#[test] fn deserialize_serialize_deserialize_text() -> io::Result<()> {
+#[test]
+fn deserialize_serialize_deserialize_text() -> io::Result<()> {
     use io::prelude::*;
     let from_text = {
         let mut fh = std::fs::File::open("../../../tests/samples.pr").unwrap();
@@ -102,7 +112,8 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
     Ok(())
 }
 
-#[test] fn run() -> io::Result<()> {
+#[test]
+fn run() -> io::Result<()> {
     let mut fh = std::fs::File::open("../../../tests/samples.bin").unwrap();
     let mut src = IOBinarySource::new(&mut fh);
     let mut d = src.packed_iovalues().configured(true);
@@ -112,7 +123,10 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
         println!("{:?} ==> {:?}", name, case);
         match case {
             TestCase::Test(ref bin, ref val) => {
-                assert_eq!(&decode_all(&PackedWriter::encode_iovalue(val)?[..])?, &[val.clone()]);
+                assert_eq!(
+                    &decode_all(&PackedWriter::encode_iovalue(val)?[..])?,
+                    &[val.clone()]
+                );
                 assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
                 assert_eq!(&PackedWriter::encode_iovalue(val)?, bin);
             }
@@ -122,11 +136,17 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
                 // order of keys in encoded dictionaries follows
                 // Preserves canonical order.
                 assert_eq!(&PackedWriter::encode_iovalue(val)?, bin);
-                assert_eq!(&decode_all(&PackedWriter::encode_iovalue(val)?[..])?, &[val.clone()]);
+                assert_eq!(
+                    &decode_all(&PackedWriter::encode_iovalue(val)?[..])?,
+                    &[val.clone()]
+                );
                 assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
             }
             TestCase::DecodeTest(ref bin, ref val) => {
-                assert_eq!(&decode_all(&PackedWriter::encode_iovalue(val)?[..])?, &[val.clone()]);
+                assert_eq!(
+                    &decode_all(&PackedWriter::encode_iovalue(val)?[..])?,
+                    &[val.clone()]
+                );
                 assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
             }
             TestCase::ParseError(_) => (),
@@ -135,22 +155,33 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
             TestCase::DecodeError(ref bin) => {
                 match decode_all(&bin[..]) {
                     Ok(_) => panic!("Unexpected success"),
-                    Err(e) => if is_syntax_io_error(&e) {
-                        // all is OK
-                    } else {
-                        panic!("Unexpected error {:?}", e)
+                    Err(e) => {
+                        if is_syntax_io_error(&e) {
+                            // all is OK
+                        } else {
+                            panic!("Unexpected error {:?}", e)
+                        }
                     }
                 }
             }
             TestCase::DecodeShort(ref bin) => {
-                assert!(if let Err(e) = BytesBinarySource::new(bin).packed_iovalues().configured(true).next().unwrap() {
+                assert!(if let Err(e) = BytesBinarySource::new(bin)
+                    .packed_iovalues()
+                    .configured(true)
+                    .next()
+                    .unwrap()
+                {
                     is_eof_io_error(&e)
                 } else {
                     false
                 })
             }
             TestCase::DecodeEOF(ref bin) => {
-                assert!(BytesBinarySource::new(bin).packed_iovalues().configured(true).next().is_none());
+                assert!(BytesBinarySource::new(bin)
+                    .packed_iovalues()
+                    .configured(true)
+                    .next()
+                    .is_none());
             }
         }
     }

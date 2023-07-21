@@ -1,10 +1,13 @@
-use crate::value::{Value, repr::Record, Map, IOValue};
+use crate::value::{repr::Record, IOValue, Map, Value};
 use serde::Serialize;
 
 #[derive(Debug)]
 pub enum Error {}
 impl serde::ser::Error for Error {
-    fn custom<T>(_: T) -> Self where T: std::fmt::Display {
+    fn custom<T>(_: T) -> Self
+    where
+        T: std::fmt::Display,
+    {
         unreachable!()
     }
 }
@@ -103,7 +106,10 @@ impl serde::Serializer for Serializer {
         Ok(Value::simple_record0("None").wrap())
     }
 
-    fn serialize_some<T: ?Sized>(self, v: &T) -> Result<Self::Ok> where T: Serialize {
+    fn serialize_some<T: ?Sized>(self, v: &T) -> Result<Self::Ok>
+    where
+        T: Serialize,
+    {
         Ok(Value::simple_record1("Some", to_value(v)).wrap())
     }
 
@@ -115,17 +121,18 @@ impl serde::Serializer for Serializer {
         Ok(Value::simple_record0(name).wrap())
     }
 
-    fn serialize_unit_variant(self,
-                              _name: &'static str,
-                              _variant: u32,
-                              variant_name: &'static str) ->
-        Result<Self::Ok>
-    {
+    fn serialize_unit_variant(
+        self,
+        _name: &'static str,
+        _variant: u32,
+        variant_name: &'static str,
+    ) -> Result<Self::Ok> {
         Ok(Value::simple_record0(variant_name).wrap())
     }
 
-    fn serialize_newtype_struct<T: ?Sized>(self, name: &'static str, value: &T) ->
-        Result<Self::Ok> where T: Serialize
+    fn serialize_newtype_struct<T: ?Sized>(self, name: &'static str, value: &T) -> Result<Self::Ok>
+    where
+        T: Serialize,
     {
         match super::magic::receive_output_value(name, value) {
             Some(v) => Ok(v),
@@ -136,57 +143,78 @@ impl serde::Serializer for Serializer {
         }
     }
 
-    fn serialize_newtype_variant<T: ?Sized>(self,
-                                            _name: &'static str,
-                                            _variant: u32,
-                                            variant_name: &'static str,
-                                            value: &T) ->
-        Result<Self::Ok> where T: Serialize
+    fn serialize_newtype_variant<T: ?Sized>(
+        self,
+        _name: &'static str,
+        _variant: u32,
+        variant_name: &'static str,
+        value: &T,
+    ) -> Result<Self::Ok>
+    where
+        T: Serialize,
     {
         Ok(Value::simple_record1(variant_name, to_value(value)).wrap())
     }
 
     fn serialize_seq(self, count: Option<usize>) -> Result<Self::SerializeSeq> {
-        let vec = match count { Some(n) => Vec::with_capacity(n), None => Vec::new() };
+        let vec = match count {
+            Some(n) => Vec::with_capacity(n),
+            None => Vec::new(),
+        };
         Ok(SerializeSequence { vec })
     }
 
     fn serialize_tuple(self, count: usize) -> Result<Self::SerializeTuple> {
-        Ok(SerializeRecord { r: Value::simple_record("tuple", count) })
+        Ok(SerializeRecord {
+            r: Value::simple_record("tuple", count),
+        })
     }
 
-    fn serialize_tuple_struct(self, name: &'static str, count: usize) ->
-        Result<Self::SerializeTupleStruct>
-    {
-        Ok(SerializeRecord { r: Value::simple_record(name, count) })
+    fn serialize_tuple_struct(
+        self,
+        name: &'static str,
+        count: usize,
+    ) -> Result<Self::SerializeTupleStruct> {
+        Ok(SerializeRecord {
+            r: Value::simple_record(name, count),
+        })
     }
 
-    fn serialize_tuple_variant(self,
-                               _name: &'static str,
-                               _variant: u32,
-                               variant_name: &'static str,
-                               count: usize) ->
-        Result<Self::SerializeTupleVariant>
-    {
-        Ok(SerializeRecord { r: Value::simple_record(variant_name, count) })
+    fn serialize_tuple_variant(
+        self,
+        _name: &'static str,
+        _variant: u32,
+        variant_name: &'static str,
+        count: usize,
+    ) -> Result<Self::SerializeTupleVariant> {
+        Ok(SerializeRecord {
+            r: Value::simple_record(variant_name, count),
+        })
     }
 
     fn serialize_map(self, _count: Option<usize>) -> Result<Self::SerializeMap> {
-        Ok(SerializeDictionary { next_key: None, items: Map::new() })
+        Ok(SerializeDictionary {
+            next_key: None,
+            items: Map::new(),
+        })
     }
 
     fn serialize_struct(self, name: &'static str, count: usize) -> Result<Self::SerializeStruct> {
-        Ok(SerializeRecord { r: Value::simple_record(name, count) })
+        Ok(SerializeRecord {
+            r: Value::simple_record(name, count),
+        })
     }
 
-    fn serialize_struct_variant(self,
-                                _name: &'static str,
-                                _variant: u32,
-                                variant_name: &'static str,
-                                count: usize) ->
-        Result<Self::SerializeStructVariant>
-    {
-        Ok(SerializeRecord { r: Value::simple_record(variant_name, count) })
+    fn serialize_struct_variant(
+        self,
+        _name: &'static str,
+        _variant: u32,
+        variant_name: &'static str,
+        count: usize,
+    ) -> Result<Self::SerializeStructVariant> {
+        Ok(SerializeRecord {
+            r: Value::simple_record(variant_name, count),
+        })
     }
 }
 
@@ -194,12 +222,18 @@ impl serde::ser::SerializeMap for SerializeDictionary {
     type Ok = IOValue;
     type Error = Error;
 
-    fn serialize_key<T: ?Sized>(&mut self, key: &T) -> Result<()> where T: Serialize {
+    fn serialize_key<T: ?Sized>(&mut self, key: &T) -> Result<()>
+    where
+        T: Serialize,
+    {
         self.next_key = Some(to_value(key));
         Ok(())
     }
 
-    fn serialize_value<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
+    fn serialize_value<T: ?Sized>(&mut self, value: &T) -> Result<()>
+    where
+        T: Serialize,
+    {
         let key = self.next_key.take().unwrap();
         self.items.insert(key, to_value(value));
         Ok(())
@@ -212,7 +246,8 @@ impl serde::ser::SerializeMap for SerializeDictionary {
 
 impl SerializeRecord {
     fn push<T: ?Sized>(&mut self, value: &T)
-    where T: Serialize
+    where
+        T: Serialize,
     {
         self.r.fields_vec_mut().push(to_value(value))
     }
@@ -227,7 +262,8 @@ impl serde::ser::SerializeStruct for SerializeRecord {
     type Error = Error;
 
     fn serialize_field<T: ?Sized>(&mut self, _name: &'static str, value: &T) -> Result<()>
-    where T: Serialize
+    where
+        T: Serialize,
     {
         self.push(value);
         Ok(())
@@ -243,7 +279,8 @@ impl serde::ser::SerializeStructVariant for SerializeRecord {
     type Error = Error;
 
     fn serialize_field<T: ?Sized>(&mut self, _name: &'static str, value: &T) -> Result<()>
-    where T: Serialize
+    where
+        T: Serialize,
     {
         self.push(value);
         Ok(())
@@ -258,7 +295,10 @@ impl serde::ser::SerializeTuple for SerializeRecord {
     type Ok = IOValue;
     type Error = Error;
 
-    fn serialize_element<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
+    fn serialize_element<T: ?Sized>(&mut self, value: &T) -> Result<()>
+    where
+        T: Serialize,
+    {
         self.push(value);
         Ok(())
     }
@@ -272,7 +312,10 @@ impl serde::ser::SerializeTupleStruct for SerializeRecord {
     type Ok = IOValue;
     type Error = Error;
 
-    fn serialize_field<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
+    fn serialize_field<T: ?Sized>(&mut self, value: &T) -> Result<()>
+    where
+        T: Serialize,
+    {
         self.push(value);
         Ok(())
     }
@@ -286,7 +329,10 @@ impl serde::ser::SerializeTupleVariant for SerializeRecord {
     type Ok = IOValue;
     type Error = Error;
 
-    fn serialize_field<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
+    fn serialize_field<T: ?Sized>(&mut self, value: &T) -> Result<()>
+    where
+        T: Serialize,
+    {
         self.push(value);
         Ok(())
     }
@@ -300,7 +346,10 @@ impl serde::ser::SerializeSeq for SerializeSequence {
     type Ok = IOValue;
     type Error = Error;
 
-    fn serialize_element<T: ?Sized>(&mut self, value: &T) -> Result<()> where T: Serialize {
+    fn serialize_element<T: ?Sized>(&mut self, value: &T) -> Result<()>
+    where
+        T: Serialize,
+    {
         self.vec.push(to_value(value));
         Ok(())
     }
@@ -310,6 +359,9 @@ impl serde::ser::SerializeSeq for SerializeSequence {
     }
 }
 
-pub fn to_value<T>(value: T) -> IOValue where T: Serialize {
+pub fn to_value<T>(value: T) -> IOValue
+where
+    T: Serialize,
+{
     value.serialize(Serializer).unwrap()
 }
