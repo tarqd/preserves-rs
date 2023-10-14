@@ -40,14 +40,12 @@ pub trait Reader<'de, N: NestedValue> {
     fn open_embedded(&mut self) -> ReaderResult<()>;
     fn close_embedded(&mut self) -> ReaderResult<()>;
 
-    fn open_annotations(&mut self, annotations: Option<&mut Vec<N>>) -> ReaderResult<()>;
-    fn close_annotations(&mut self, annotations: Option<&mut Vec<N>>) -> ReaderResult<()>;
-
     type Mark;
     fn mark(&mut self) -> io::Result<Self::Mark>;
     fn restore(&mut self, mark: &Self::Mark) -> io::Result<()>;
 
     fn next_token(&mut self, read_embedded_annotations: bool) -> io::Result<Token<N>>;
+    fn next_annotations_and_token(&mut self) -> io::Result<(Vec<N>, Token<N>)>;
 
     //---------------------------------------------------------------------------
 
@@ -249,6 +247,10 @@ impl<'r, 'de, N: NestedValue, R: Reader<'de, N>> Reader<'de, N> for &'r mut R {
 
     fn next_token(&mut self, read_embedded_annotations: bool) -> io::Result<Token<N>> {
         (*self).next_token(read_embedded_annotations)
+    }
+
+    fn next_annotations_and_token(&mut self) -> io::Result<(Vec<N>, Token<N>)> {
+        (*self).next_annotations_and_token()
     }
 }
 

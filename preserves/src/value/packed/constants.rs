@@ -6,6 +6,7 @@ pub enum Tag {
     False,
     True,
     End,
+    Annotation,
     Embedded,
     Ieee754,
     SignedInteger,
@@ -16,7 +17,6 @@ pub enum Tag {
     Sequence,
     Set,
     Dictionary,
-    Annotated,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -44,6 +44,7 @@ impl TryFrom<u8> for Tag {
             0x80 => Ok(Self::False),
             0x81 => Ok(Self::True),
             0x84 => Ok(Self::End),
+            0x85 => Ok(Self::Annotation),
             0x86 => Ok(Self::Embedded),
             0x87 => Ok(Self::Ieee754),
             0xb0 => Ok(Self::SignedInteger),
@@ -54,7 +55,6 @@ impl TryFrom<u8> for Tag {
             0xb5 => Ok(Self::Sequence),
             0xb6 => Ok(Self::Set),
             0xb7 => Ok(Self::Dictionary),
-            0xbf => Ok(Self::Annotated),
             _ => Err(InvalidTag(v)),
         }
     }
@@ -66,6 +66,7 @@ impl From<Tag> for u8 {
             Tag::False => 0x80,
             Tag::True => 0x81,
             Tag::End => 0x84,
+            Tag::Annotation => 0x85,
             Tag::Embedded => 0x86,
             Tag::Ieee754 => 0x87,
             Tag::SignedInteger => 0xb0,
@@ -76,7 +77,6 @@ impl From<Tag> for u8 {
             Tag::Sequence => 0xb5,
             Tag::Set => 0xb6,
             Tag::Dictionary => 0xb7,
-            Tag::Annotated => 0xbf,
         }
     }
 }

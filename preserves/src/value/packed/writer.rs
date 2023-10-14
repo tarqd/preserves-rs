@@ -146,6 +146,9 @@ impl WriteWriter for BinaryOrderWriter {
 impl<W: io::Write> CompoundWriter for PackedWriter<W> {
     #[inline(always)]
     fn boundary(&mut self, b: &B::Type) -> io::Result<()> {
+        if let Some(B::Item::Annotation) = b.opening {
+            self.write_tag(Tag::Annotation)?;
+        }
         Ok(())
     }
 }
@@ -316,6 +319,9 @@ impl<W: io::Write> Writer for PackedWriter<W> {
 
     #[inline(always)]
     fn write_i8(&mut self, v: i8) -> io::Result<()> {
+        if v == 0 {
+            return self.write_integer(&[]);
+        }
         self.write_integer(&[v as u8])
     }
 

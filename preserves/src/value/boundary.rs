@@ -6,6 +6,8 @@ pub struct Type {
 
 #[derive(Clone, Debug)]
 pub enum Item {
+    Annotation,
+    AnnotatedValue,
     DictionaryKey,
     DictionaryValue,
     RecordField,
