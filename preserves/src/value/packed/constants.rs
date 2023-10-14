@@ -5,13 +5,9 @@ use std::io;
 pub enum Tag {
     False,
     True,
-    Float,
-    Double,
     End,
-    Annotation,
     Embedded,
-    SmallInteger(i8),
-    MediumInteger(u8),
+    Ieee754,
     SignedInteger,
     String,
     ByteString,
@@ -20,6 +16,7 @@ pub enum Tag {
     Sequence,
     Set,
     Dictionary,
+    Annotated,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -46,14 +43,9 @@ impl TryFrom<u8> for Tag {
         match v {
             0x80 => Ok(Self::False),
             0x81 => Ok(Self::True),
-            0x82 => Ok(Self::Float),
-            0x83 => Ok(Self::Double),
             0x84 => Ok(Self::End),
-            0x85 => Ok(Self::Annotation),
             0x86 => Ok(Self::Embedded),
-            0x90..=0x9c => Ok(Self::SmallInteger((v - 0x90) as i8)),
-            0x9d..=0x9f => Ok(Self::SmallInteger((v - 0x90) as i8 - 16)),
-            0xa0..=0xaf => Ok(Self::MediumInteger(v - 0xa0 + 1)),
+            0x87 => Ok(Self::Ieee754),
             0xb0 => Ok(Self::SignedInteger),
             0xb1 => Ok(Self::String),
             0xb2 => Ok(Self::ByteString),
@@ -62,6 +54,7 @@ impl TryFrom<u8> for Tag {
             0xb5 => Ok(Self::Sequence),
             0xb6 => Ok(Self::Set),
             0xb7 => Ok(Self::Dictionary),
+            0xbf => Ok(Self::Annotated),
             _ => Err(InvalidTag(v)),
         }
     }
@@ -72,19 +65,9 @@ impl From<Tag> for u8 {
         match v {
             Tag::False => 0x80,
             Tag::True => 0x81,
-            Tag::Float => 0x82,
-            Tag::Double => 0x83,
             Tag::End => 0x84,
-            Tag::Annotation => 0x85,
             Tag::Embedded => 0x86,
-            Tag::SmallInteger(v) => {
-                if v < 0 {
-                    (v + 16) as u8 + 0x90
-                } else {
-                    v as u8 + 0x90
-                }
-            }
-            Tag::MediumInteger(count) => count - 1 + 0xa0,
+            Tag::Ieee754 => 0x87,
             Tag::SignedInteger => 0xb0,
             Tag::String => 0xb1,
             Tag::ByteString => 0xb2,
@@ -93,6 +76,7 @@ impl From<Tag> for u8 {
             Tag::Sequence => 0xb5,
             Tag::Set => 0xb6,
             Tag::Dictionary => 0xb7,
+            Tag::Annotated => 0xbf,
         }
     }
 }

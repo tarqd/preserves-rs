@@ -115,37 +115,56 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
     }
 
     #[inline(always)]
-    fn peek_next_nonannotation_tag(&mut self) -> ReaderResult<Tag> {
-        loop {
-            match Tag::try_from(self.peek()?)? {
-                Tag::Annotation => {
-                    self.skip()?;
-                    self.skip_value()?;
+    fn try_next_nonannotation<T, F>(&mut self, f: F) -> ReaderResult<T>
+    where
+        F: FnOnce(&mut Self, Tag) -> ReaderResult<T>,
+    {
+        let m = self.source.mark()?;
+        match Tag::try_from(self.peek()?)? {
+            Tag::Annotated => {
+                self.skip()?;
+                match f(self, Tag::try_from(self.peek()?)?) {
+                    Ok(v) => {
+                        self.skip_annotations()?;
+                        Ok(v)
+                    }
+                    Err(e) => {
+                        self.source.restore(&m)?;
+                        Err(e)
+                    }
                 }
-                other => return Ok(other),
+            }
+            other => match f(self, other) {
+                Ok(v) => Ok(v),
+                Err(e) => {
+                    self.source.restore(&m)?;
+                    Err(e)
+                }
             }
         }
     }
 
     fn next_atomic(&mut self, expected_tag: Tag, k: ExpectedKind) -> ReaderResult<Cow<'de, [u8]>> {
-        let actual_tag = self.peek_next_nonannotation_tag()?;
-        if actual_tag == expected_tag {
-            self.skip()?;
-            let count = self.varint()?;
-            Ok(self.readbytes(count)?)
-        } else {
-            Err(self.expected(k))
-        }
+        self.try_next_nonannotation(|_, actual_tag| {
+            if actual_tag == expected_tag {
+                self.skip()?;
+                let count = self.varint()?;
+                Ok(self.readbytes(count)?)
+            } else {
+                Err(self.expected(k))
+            }
+        })
     }
 
     fn next_compound(&mut self, expected_tag: Tag, k: ExpectedKind) -> ReaderResult<()> {
-        let actual_tag = self.peek_next_nonannotation_tag()?;
-        if actual_tag == expected_tag {
-            self.skip()?;
-            Ok(())
-        } else {
-            Err(self.expected(k))
-        }
+        self.try_next_nonannotation(|_, actual_tag| {
+            if actual_tag == expected_tag {
+                self.skip()?;
+                Ok(())
+            } else {
+                Err(self.expected(k))
+            }
+        })
     }
 
     #[inline(always)]
@@ -203,31 +222,18 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
     where
         F: FnOnce(u128) -> Option<T>,
     {
-        let tag = self.peek_next_nonannotation_tag()?;
-        match tag {
-            Tag::SmallInteger(v) => {
-                self.skip()?;
-                if v < 0 {
-                    Err(out_of_range(v))
-                } else {
-                    f(v as u128).ok_or_else(|| out_of_range(v))
+        self.try_next_nonannotation(|_, tag| {
+            match tag {
+                Tag::SignedInteger => {
+                    self.skip()?;
+                    let count = self.varint()?;
+                    let n = &self.read_signed_integer(count)?;
+                    let i = n.try_into().map_err(|_| out_of_range(n))?;
+                    f(i).ok_or_else(|| out_of_range(i))
                 }
+                _ => Err(self.expected(ExpectedKind::SignedInteger)),
             }
-            Tag::MediumInteger(count) => {
-                self.skip()?;
-                let n = &self.read_signed_integer(count.into())?;
-                let i = n.try_into().map_err(|_| out_of_range(n))?;
-                f(i).ok_or_else(|| out_of_range(i))
-            }
-            Tag::SignedInteger => {
-                self.skip()?;
-                let count = self.varint()?;
-                let n = &self.read_signed_integer(count)?;
-                let i = n.try_into().map_err(|_| out_of_range(n))?;
-                f(i).ok_or_else(|| out_of_range(i))
-            }
-            _ => Err(self.expected(ExpectedKind::SignedInteger)),
-        }
+        })
     }
 
     #[inline(always)]
@@ -235,43 +241,23 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
     where
         F: FnOnce(i128) -> Option<T>,
     {
-        let tag = self.peek_next_nonannotation_tag()?;
-        match tag {
-            Tag::SmallInteger(v) => {
-                self.skip()?;
-                f(v.into()).ok_or_else(|| out_of_range(v))
+        self.try_next_nonannotation(|_, tag| {
+            match tag {
+                Tag::SignedInteger => {
+                    self.skip()?;
+                    let count = self.varint()?;
+                    let n = &self.read_signed_integer(count)?;
+                    let i = n.try_into().map_err(|_| out_of_range(n))?;
+                    f(i).ok_or_else(|| out_of_range(i))
+                }
+                _ => Err(self.expected(ExpectedKind::SignedInteger)),
             }
-            Tag::MediumInteger(count) => {
-                self.skip()?;
-                let n = &self.read_signed_integer(count.into())?;
-                let i = n.try_into().map_err(|_| out_of_range(n))?;
-                f(i).ok_or_else(|| out_of_range(i))
-            }
-            Tag::SignedInteger => {
-                self.skip()?;
-                let count = self.varint()?;
-                let n = &self.read_signed_integer(count)?;
-                let i = n.try_into().map_err(|_| out_of_range(n))?;
-                f(i).ok_or_else(|| out_of_range(i))
-            }
-            _ => Err(self.expected(ExpectedKind::SignedInteger)),
-        }
-    }
-
-    fn gather_annotations(&mut self) -> io::Result<Vec<N>> {
-        let mut annotations = vec![self.demand_next(true)?];
-        while Tag::try_from(self.peek()?)? == Tag::Annotation {
-            self.skip()?;
-            annotations.push(self.demand_next(true)?);
-        }
-        Ok(annotations)
+        })
     }
 
     fn skip_annotations(&mut self) -> io::Result<()> {
-        self.skip_value()?;
-        while Tag::try_from(self.peek()?)? == Tag::Annotation {
-            self.skip()?;
-            self.skip_value()?;
+        while !self.peekend()? {
+            self.skip_value()?
         }
         Ok(())
     }
@@ -296,39 +282,22 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
         Ok(Some(match Tag::try_from(self.read()?)? {
             Tag::False => N::new(false),
             Tag::True => N::new(true),
-            Tag::Float => {
-                let mut bs = [0; 4];
-                self.readbytes_into(&mut bs)?;
-                Value::from(f32::from_bits(u32::from_be_bytes(bs))).wrap()
-            }
-            Tag::Double => {
-                let mut bs = [0; 8];
-                self.readbytes_into(&mut bs)?;
-                Value::from(f64::from_bits(u64::from_be_bytes(bs))).wrap()
-            }
-            Tag::Annotation => {
-                if read_annotations {
-                    let mut annotations = self.gather_annotations()?;
-                    let (existing_annotations, v) = self.demand_next(read_annotations)?.pieces();
-                    annotations.extend_from_slice(existing_annotations.slice());
-                    N::wrap(Annotations::new(Some(annotations)), v)
-                } else {
-                    self.skip_annotations()?;
-                    self.demand_next(read_annotations)?
-                }
-            }
             Tag::Embedded => Value::Embedded(
                 self.decode_embedded
                     .decode_embedded(self.source, read_annotations)?,
-            )
-            .wrap(),
-            Tag::SmallInteger(v) => {
-                // TODO: prebuild these in value.rs
-                Value::from(v).wrap()
-            }
-            Tag::MediumInteger(count) => {
-                let n = self.read_signed_integer(count.into())?;
-                Value::SignedInteger(n).wrap()
+            ).wrap(),
+            Tag::Ieee754 => match self.varint()? {
+                4 => {
+                    let mut bs = [0; 4];
+                    self.readbytes_into(&mut bs)?;
+                    Value::from(f32::from_bits(u32::from_be_bytes(bs))).wrap()
+                }
+                8 => {
+                    let mut bs = [0; 8];
+                    self.readbytes_into(&mut bs)?;
+                    Value::from(f64::from_bits(u64::from_be_bytes(bs))).wrap()
+                }
+                _ => return Err(io_syntax_error("Invalid IEEE754 size")),
             }
             Tag::SignedInteger => {
                 let count = self.varint()?;
@@ -383,6 +352,28 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
                 }
                 Value::Dictionary(d).wrap()
             }
+            Tag::Annotated => {
+                match self.next_upto_end(read_annotations)? {
+                    None => return Err(io_syntax_error("Missing underlying annotated value")),
+                    Some(underlying) => {
+                        if read_annotations {
+                            let mut annotations = Vec::new();
+                            while let Some(v) = self.next_upto_end(read_annotations)? {
+                                annotations.push(v);
+                            }
+                            if annotations.is_empty() {
+                                return Err(io_syntax_error("Too few annotations in annotated value"));
+                            }
+                            let (existing_annotations, v) = underlying.pieces();
+                            annotations.extend_from_slice(existing_annotations.slice());
+                            N::wrap(Annotations::new(Some(annotations)), v)
+                        } else {
+                            self.skip_annotations()?;
+                            underlying
+                        }
+                    }
+                }
+            }
             tag @ Tag::End => {
                 return Err(io_syntax_error(&format!("Invalid tag: {:?}", tag)));
             }
@@ -399,17 +390,19 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
 
     #[inline(always)]
     fn open_sequence_or_set(&mut self) -> ReaderResult<B::Item> {
-        match self.peek_next_nonannotation_tag()? {
-            Tag::Sequence => {
-                self.skip()?;
-                Ok(B::Item::SequenceValue)
+        self.try_next_nonannotation(|_, tag| {
+            match tag {
+                Tag::Sequence => {
+                    self.skip()?;
+                    Ok(B::Item::SequenceValue)
+                }
+                Tag::Set => {
+                    self.skip()?;
+                    Ok(B::Item::SetValue)
+                }
+                _ => Err(self.expected(ExpectedKind::SequenceOrSet)),
             }
-            Tag::Set => {
-                self.skip()?;
-                Ok(B::Item::SetValue)
-            }
-            _ => Err(self.expected(ExpectedKind::SequenceOrSet)),
-        }
+        })
     }
 
     #[inline(always)]
@@ -425,6 +418,14 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
     #[inline(always)]
     fn open_dictionary(&mut self) -> ReaderResult<()> {
         self.next_compound(Tag::Dictionary, ExpectedKind::Dictionary)
+    }
+
+    #[inline(always)]
+    fn open_annotations(&mut self, annotations: Option<&mut Vec<N>>) -> ReaderResult<()> {
+    }
+
+    #[inline(always)]
+    fn close_annotations(&mut self, annotations: Option<&mut Vec<N>>) -> ReaderResult<()> {
     }
 
     #[inline(always)]
@@ -460,101 +461,76 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
     }
 
     fn next_token(&mut self, read_embedded_annotations: bool) -> io::Result<Token<N>> {
-        loop {
-            return Ok(match Tag::try_from(self.peek()?)? {
-                Tag::Embedded => {
-                    self.skip()?;
-                    Token::Embedded(
-                        self.decode_embedded
-                            .decode_embedded(self.source, read_embedded_annotations)?,
-                    )
-                }
-                Tag::False
+        Ok(match Tag::try_from(self.peek()?)? {
+            Tag::Embedded => {
+                self.skip()?;
+                Token::Embedded(
+                    self.decode_embedded
+                        .decode_embedded(self.source, read_embedded_annotations)?,
+                )
+            }
+            Tag::False
                 | Tag::True
-                | Tag::Float
-                | Tag::Double
-                | Tag::SmallInteger(_)
-                | Tag::MediumInteger(_)
+                | Tag::Ieee754
                 | Tag::SignedInteger
                 | Tag::String
                 | Tag::ByteString
                 | Tag::Symbol => Token::Atom(self.demand_next(false)?),
 
-                Tag::Record => {
-                    self.skip()?;
-                    Token::Compound(CompoundClass::Record)
-                }
-                Tag::Sequence => {
-                    self.skip()?;
-                    Token::Compound(CompoundClass::Sequence)
-                }
-                Tag::Set => {
-                    self.skip()?;
-                    Token::Compound(CompoundClass::Set)
-                }
-                Tag::Dictionary => {
-                    self.skip()?;
-                    Token::Compound(CompoundClass::Dictionary)
-                }
-
-                Tag::End => {
-                    self.skip()?;
-                    Token::End
-                }
-
-                Tag::Annotation => {
-                    self.skip()?;
-                    self.skip_annotations()?;
-                    continue;
-                }
-            });
-        }
-    }
-
-    fn next_annotations_and_token(&mut self) -> io::Result<(Vec<N>, Token<N>)> {
-        match Tag::try_from(self.peek()?)? {
-            Tag::Annotation => {
+            Tag::Record => {
                 self.skip()?;
-                let annotations = self.gather_annotations()?;
-                Ok((annotations, self.next_token(true)?))
+                Token::Compound(CompoundClass::Record)
             }
-            _ => Ok((Vec::new(), self.next_token(true)?)),
-        }
+            Tag::Sequence => {
+                self.skip()?;
+                Token::Compound(CompoundClass::Sequence)
+            }
+            Tag::Set => {
+                self.skip()?;
+                Token::Compound(CompoundClass::Set)
+            }
+            Tag::Dictionary => {
+                self.skip()?;
+                Token::Compound(CompoundClass::Dictionary)
+            }
+
+            Tag::End => {
+                self.skip()?;
+                Token::End
+            }
+
+            Tag::Annotated => Token::AnnotationStart,
+        })
     }
 
     #[inline(always)]
     fn next_boolean(&mut self) -> ReaderResult<bool> {
-        match self.peek_next_nonannotation_tag()? {
-            Tag::False => {
-                self.skip()?;
-                Ok(false)
+        self.try_next_nonannotation(|_, tag| {
+            match tag {
+                Tag::False => {
+                    self.skip()?;
+                    Ok(false)
+                }
+                Tag::True => {
+                    self.skip()?;
+                    Ok(true)
+                }
+                _ => Err(self.expected(ExpectedKind::Boolean)),
             }
-            Tag::True => {
-                self.skip()?;
-                Ok(true)
-            }
-            _ => Err(self.expected(ExpectedKind::Boolean)),
-        }
+        })
     }
 
     fn next_signedinteger(&mut self) -> ReaderResult<SignedInteger> {
-        let tag = self.peek_next_nonannotation_tag()?;
-        match tag {
-            Tag::SmallInteger(v) => {
-                self.skip()?;
-                Ok(SignedInteger::from(v as i32))
+        self.try_next_nonannotation(|_, tag| {
+            match tag {
+                Tag::SignedInteger => {
+                    self.skip()?;
+                    let count = self.varint()?;
+                    Ok(self.read_signed_integer(count)?)
+                }
+                _ => Err(self.expected(ExpectedKind::SignedInteger)),
             }
-            Tag::MediumInteger(count) => {
-                self.skip()?;
-                Ok(self.read_signed_integer(count.into())?)
-            }
-            Tag::SignedInteger => {
-                self.skip()?;
-                let count = self.varint()?;
-                Ok(self.read_signed_integer(count)?)
-            }
-            _ => Err(self.expected(ExpectedKind::SignedInteger)),
-        }
+        })
     }
 
     fn next_i8(&mut self) -> ReaderResult<i8> {
@@ -590,39 +566,50 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
     }
 
     fn next_f32(&mut self) -> ReaderResult<f32> {
-        match self.peek_next_nonannotation_tag()? {
-            Tag::Float => {
-                self.skip()?;
-                let mut bs = [0; 4];
-                self.readbytes_into(&mut bs)?;
-                Ok(f32::from_bits(u32::from_be_bytes(bs)))
+        self.try_next_nonannotation(|_, tag| {
+            if tag == Tag::Ieee754 {
+                match self.varint()? {
+                    4 => {
+                        let mut bs = [0; 4];
+                        self.readbytes_into(&mut bs)?;
+                        Ok(f32::from_bits(u32::from_be_bytes(bs)))
+                    }
+                    8 => {
+                        self.skip()?;
+                        let mut bs = [0; 8];
+                        self.readbytes_into(&mut bs)?;
+                        Ok(f64::from_bits(u64::from_be_bytes(bs)) as f32)
+                    }
+                    _ => Err(io_syntax_error("Invalid IEEE754 size"))?,
+                }
+            } else {
+                Err(self.expected(ExpectedKind::Float))
             }
-            Tag::Double => {
-                self.skip()?;
-                let mut bs = [0; 8];
-                self.readbytes_into(&mut bs)?;
-                Ok(f64::from_bits(u64::from_be_bytes(bs)) as f32)
-            }
-            _ => Err(self.expected(ExpectedKind::Float)),
-        }
+        })
     }
 
     fn next_f64(&mut self) -> ReaderResult<f64> {
-        match self.peek_next_nonannotation_tag()? {
-            Tag::Float => {
-                self.skip()?;
-                let mut bs = [0; 4];
-                self.readbytes_into(&mut bs)?;
-                Ok(f32::from_bits(u32::from_be_bytes(bs)) as f64)
+        self.try_next_nonannotation(|_, tag| {
+            if tag == Tag::Ieee754 {
+                match self.varint()? {
+                    4 => {
+                        self.skip()?;
+                        let mut bs = [0; 4];
+                        self.readbytes_into(&mut bs)?;
+                        Ok(f32::from_bits(u32::from_be_bytes(bs)) as f64)
+                    }
+                    8 => {
+                        self.skip()?;
+                        let mut bs = [0; 8];
+                        self.readbytes_into(&mut bs)?;
+                        Ok(f64::from_bits(u64::from_be_bytes(bs)))
+                    }
+                    _ => Err(io_syntax_error("Invalid IEEE754 size"))?,
+                }
+            } else {
+                Err(self.expected(ExpectedKind::Double))
             }
-            Tag::Double => {
-                self.skip()?;
-                let mut bs = [0; 8];
-                self.readbytes_into(&mut bs)?;
-                Ok(f64::from_bits(u64::from_be_bytes(bs)))
-            }
-            _ => Err(self.expected(ExpectedKind::Double)),
-        }
+        })
     }
 
     fn next_str(&mut self) -> ReaderResult<Cow<'de, str>> {
