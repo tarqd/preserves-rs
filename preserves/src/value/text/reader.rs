@@ -99,31 +99,52 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
         }
     }
 
-    fn gather_annotations<N: NestedValue<Embedded = D>>(&mut self) -> ReaderResult<Vec<N>> {
-        let mut vs = Vec::new();
+    fn gather_annotations<N: NestedValue<Embedded = D>>(&mut self, vs: &mut Vec<N>) -> ReaderResult<()> {
         loop {
             self.skip_whitespace();
             match self.peek()? {
-                b';' => {
+                b'#' => {
+                    let m = self.source.mark()?;
                     self.skip()?;
-                    vs.push(N::new(self.comment_line()?))
+                    match self.next_byte()? {
+                        b' ' | b'\t' => vs.push(N::new(self.comment_line()?)),
+                        b'\n' | b'\r' => vs.push(N::new("")),
+                        _ => {
+                            self.source.restore(&m)?;
+                            return Ok(());
+                        }
+                    }
                 }
                 b'@' => {
                     self.skip()?;
                     vs.push(self.demand_next(true)?)
                 }
-                _ => return Ok(vs),
+                _ => return Ok(()),
             }
         }
+    }
+
+    fn prepend_annotations_to_next<N: NestedValue<Embedded = D>>(&mut self, mut annotations: Vec<N>) -> ReaderResult<N> {
+        let (existing_annotations, v) = Reader::<N>::demand_next(self, true)?.pieces();
+        annotations.extend_from_slice(existing_annotations.slice());
+        Ok(N::wrap(Annotations::new(Some(annotations)), v))
     }
 
     fn skip_annotations(&mut self) -> ReaderResult<()> {
         loop {
             self.skip_whitespace();
             match self.peek()? {
-                b';' => {
+                b'#' => {
+                    let m = self.source.mark()?;
                     self.skip()?;
-                    self.comment_line()?;
+                    match self.next_byte()? {
+                        b' ' | b'\t' => { self.comment_line()?; () }
+                        b'\n' | b'\r' => (),
+                        _ => {
+                            self.source.restore(&m)?;
+                            return Ok(());
+                        }
+                    }
                 }
                 b'@' => {
                     self.skip()?;
@@ -395,87 +416,102 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
     for TextReader<'de, 'src, N::Embedded, Dec, S>
 {
     fn next(&mut self, read_annotations: bool) -> io::Result<Option<N>> {
-        self.skip_whitespace();
-        let c = match self.peek() {
-            Ok(c) => c,
-            Err(e) if is_eof_io_error(&e) => return Ok(None),
-            Err(e) => return Err(e.into()),
-        };
-        Ok(Some(match c {
-            b'"' => {
-                self.skip()?;
-                N::new(self.read_string(b'"')?)
-            }
-            b'|' => {
-                self.skip()?;
-                N::symbol(&self.read_string(b'|')?)
-            }
-            b';' | b'@' => {
-                if read_annotations {
-                    let mut annotations = self.gather_annotations()?;
-                    let (existing_annotations, v) =
-                        Reader::<N>::demand_next(self, read_annotations)?.pieces();
-                    annotations.extend_from_slice(existing_annotations.slice());
-                    N::wrap(Annotations::new(Some(annotations)), v)
-                } else {
-                    self.skip_annotations()?;
-                    self.demand_next(read_annotations)?
+        'restart: loop {
+            self.skip_whitespace();
+            let c = match self.peek() {
+                Ok(c) => c,
+                Err(e) if is_eof_io_error(&e) => return Ok(None),
+                Err(e) => return Err(e.into()),
+            };
+            return Ok(Some(match c {
+                b'"' => {
+                    self.skip()?;
+                    N::new(self.read_string(b'"')?)
                 }
-            }
-            b':' => {
-                return Err(io_syntax_error(
-                    "Unexpected key/value separator between items",
-                ));
-            }
-            b'#' => {
-                self.skip()?;
-                match self.next_byte()? {
-                    b'f' => N::new(false),
-                    b't' => N::new(true),
-                    b'{' => N::new(Set::from_iter(
-                        self.upto(b'}', read_annotations)?.into_iter(),
-                    )),
-                    b'"' => self.read_literal_binary()?,
-                    b'x' => match self.next_byte()? {
-                        b'"' => N::new(&self.read_hex_binary()?[..]),
-                        b'f' => self.read_hex_float(4)?,
-                        b'd' => self.read_hex_float(8)?,
-                        _ => return Err(io_syntax_error("Invalid #x syntax")),
-                    },
-                    b'[' => self.read_base64_binary()?,
-                    b'!' => {
-                        let v = self.next_iovalue(read_annotations)?;
-                        Value::Embedded(self.dec.parse_embedded(&v)?).wrap()
-                    }
-                    other => {
-                        return Err(io_syntax_error(&format!("Invalid # syntax: {:?}", other)))
+                b'|' => {
+                    self.skip()?;
+                    N::symbol(&self.read_string(b'|')?)
+                }
+                b';' => {
+                    return Err(io_syntax_error(
+                        "Semicolon is reserved syntax"
+                    ));
+                }
+                b'@' => {
+                    if read_annotations {
+                        let mut annotations = Vec::new();
+                        self.gather_annotations(&mut annotations)?;
+                        self.prepend_annotations_to_next(annotations)?
+                    } else {
+                        self.skip_annotations()?;
+                        self.demand_next(read_annotations)?
                     }
                 }
-            }
-            b'<' => {
-                self.skip()?;
-                let vs = self.upto(b'>', read_annotations)?;
-                if vs.is_empty() {
-                    return Err(io_syntax_error("Missing record label"));
+                b':' => {
+                    return Err(io_syntax_error(
+                        "Unexpected key/value separator between items",
+                    ));
                 }
-                Value::Record(Record(vs)).wrap()
-            }
-            b'[' => {
-                self.skip()?;
-                N::new(self.upto(b']', read_annotations)?)
-            }
-            b'{' => {
-                self.skip()?;
-                self.read_dictionary(read_annotations)?
-            }
-            b'>' => return Err(io_syntax_error("Unexpected >")),
-            b']' => return Err(io_syntax_error("Unexpected ]")),
-            b'}' => return Err(io_syntax_error("Unexpected }")),
-            other => {
-                self.skip()?;
-                self.read_raw_symbol_or_number(vec![other])?
-            }
-        }))
+                b'#' => {
+                    self.skip()?;
+                    match self.next_byte()? {
+                        b' ' | b'\t' => {
+                            if read_annotations {
+                                let mut annotations = vec![N::new(self.comment_line()?)];
+                                self.gather_annotations(&mut annotations)?;
+                                self.prepend_annotations_to_next(annotations)?
+                            } else {
+                                self.comment_line()?;
+                                continue 'restart;
+                            }
+                        }
+                        b'f' => N::new(false),
+                        b't' => N::new(true),
+                        b'{' => N::new(Set::from_iter(
+                            self.upto(b'}', read_annotations)?.into_iter(),
+                        )),
+                        b'"' => self.read_literal_binary()?,
+                        b'x' => match self.next_byte()? {
+                            b'"' => N::new(&self.read_hex_binary()?[..]),
+                            b'f' => self.read_hex_float(4)?,
+                            b'd' => self.read_hex_float(8)?,
+                            _ => return Err(io_syntax_error("Invalid #x syntax")),
+                        },
+                        b'[' => self.read_base64_binary()?,
+                        b'!' => {
+                            let v = self.next_iovalue(read_annotations)?;
+                            Value::Embedded(self.dec.parse_embedded(&v)?).wrap()
+                        }
+                        other => {
+                            return Err(io_syntax_error(&format!("Invalid # syntax: {:?}", other)))
+                        }
+                    }
+                }
+                b'<' => {
+                    self.skip()?;
+                    let vs = self.upto(b'>', read_annotations)?;
+                    if vs.is_empty() {
+                        return Err(io_syntax_error("Missing record label"));
+                    }
+                    Value::Record(Record(vs)).wrap()
+                }
+                b'[' => {
+                    self.skip()?;
+                    N::new(self.upto(b']', read_annotations)?)
+                }
+                b'{' => {
+                    self.skip()?;
+                    self.read_dictionary(read_annotations)?
+                }
+                b'>' => return Err(io_syntax_error("Unexpected >")),
+                b']' => return Err(io_syntax_error("Unexpected ]")),
+                b'}' => return Err(io_syntax_error("Unexpected }")),
+                other => {
+                    self.skip()?;
+                    self.read_raw_symbol_or_number(vec![other])?
+                }
+            }))
+        }
     }
 
     fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<B::Type> {
@@ -625,7 +661,8 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
     }
 
     fn next_annotations_and_token(&mut self) -> io::Result<(Vec<N>, Token<N>)> {
-        let annotations = self.gather_annotations()?;
+        let mut annotations = Vec::new();
+        self.gather_annotations(&mut annotations)?;
         Ok((annotations, self.next_token(true)?))
     }
 }
