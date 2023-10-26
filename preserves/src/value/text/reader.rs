@@ -1,3 +1,5 @@
+//! Implementation of [Reader][crate::value::reader::Reader] for the text syntax.
+
 use crate::error::io_syntax_error;
 use crate::error::is_eof_io_error;
 use crate::error::syntax_error;
@@ -35,8 +37,11 @@ use std::io;
 use std::iter::FromIterator;
 use std::marker::PhantomData;
 
+/// The text syntax Preserves reader.
 pub struct TextReader<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>> {
+    /// Underlying source of (utf8) bytes.
     pub source: &'src mut S,
+    /// Decoder for producing Rust values embedded in the text.
     pub dec: Dec,
     phantom: PhantomData<&'de D>,
 }
@@ -56,6 +61,7 @@ fn append_codepoint(bs: &mut Vec<u8>, n: u32) -> io::Result<()> {
 impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
     TextReader<'de, 'src, D, Dec, S>
 {
+    /// Construct a new reader from a byte (utf8) source and embedded-value decoder.
     pub fn new(source: &'src mut S, dec: Dec) -> Self {
         TextReader {
             source,
@@ -134,6 +140,7 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
         }
     }
 
+    /// Retrieve the next [IOValue] in the input stream.
     pub fn next_iovalue(&mut self, read_annotations: bool) -> io::Result<IOValue> {
         let mut r = TextReader::new(self.source, ViaCodec::new(IOValueDomainCodec));
         let v = r.demand_next(read_annotations)?;

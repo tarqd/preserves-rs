@@ -1,3 +1,5 @@
+//! Implementation of [Writer][crate::value::writer::Writer] for the text syntax.
+
 use crate::hex::HexFormatter;
 use crate::value::suspendable::Suspendable;
 use crate::value::writer::CompoundWriter;
@@ -15,17 +17,26 @@ use std::io;
 
 use super::super::boundary as B;
 
+/// Specifies a comma style for printing using [TextWriter].
 #[derive(Clone, Copy, Debug)]
 pub enum CommaStyle {
+    /// No commas will be printed. (Preserves text syntax treats commas as whitespace (!).)
     None,
+    /// Commas will be used to separate subterms.
     Separating,
+    /// Commas will be used to terminate subterms.
     Terminating,
 }
 
+/// The (optionally pretty-printing) text syntax Preserves writer.
 pub struct TextWriter<W: io::Write> {
     w: Suspendable<W>,
+    /// Selects a comma style to use when printing.
     pub comma_style: CommaStyle,
+    /// Specifies indentation to use when pretty-printing; 0 disables pretty-printing.
     pub indentation: usize,
+    /// An aid to use of printed terms in shell scripts: set `true` to escape spaces embedded
+    /// in strings and symbols.
     pub escape_spaces: bool,
     indent: String,
 }
@@ -37,6 +48,8 @@ impl std::default::Default for CommaStyle {
 }
 
 impl TextWriter<&mut Vec<u8>> {
+    /// Writes `v` to `f` using text syntax. Selects indentation mode based on
+    /// [`f.alternate()`][std::fmt::Formatter::alternate].
     pub fn fmt_value<N: NestedValue, Enc: DomainEncode<N::Embedded>>(
         f: &mut std::fmt::Formatter<'_>,
         enc: &mut Enc,
@@ -52,6 +65,7 @@ impl TextWriter<&mut Vec<u8>> {
             .map_err(|_| io::Error::new(io::ErrorKind::Other, "could not append to Formatter"))
     }
 
+    /// Encode `v` to a [String].
     pub fn encode<N: NestedValue, Enc: DomainEncode<N::Embedded>>(
         enc: &mut Enc,
         v: &N,
@@ -61,12 +75,14 @@ impl TextWriter<&mut Vec<u8>> {
         Ok(String::from_utf8(buf).expect("valid UTF-8 from TextWriter"))
     }
 
+    /// Encode `v` to a [String].
     pub fn encode_iovalue(v: &IOValue) -> io::Result<String> {
         Self::encode(&mut IOValueDomainCodec, v)
     }
 }
 
 impl<W: io::Write> TextWriter<W> {
+    /// Construct a writer from the given byte sink `w`.
     pub fn new(w: W) -> Self {
         TextWriter {
             w: Suspendable::new(w),
@@ -77,16 +93,19 @@ impl<W: io::Write> TextWriter<W> {
         }
     }
 
+    /// Update selected comma-printing style.
     pub fn set_comma_style(mut self, v: CommaStyle) -> Self {
         self.comma_style = v;
         self
     }
 
+    /// Update selected space-escaping style.
     pub fn set_escape_spaces(mut self, v: bool) -> Self {
         self.escape_spaces = v;
         self
     }
 
+    #[doc(hidden)]
     pub fn suspend(&mut self) -> Self {
         TextWriter {
             w: self.w.suspend(),
@@ -95,10 +114,12 @@ impl<W: io::Write> TextWriter<W> {
         }
     }
 
+    #[doc(hidden)]
     pub fn resume(&mut self, other: Self) {
         self.w.resume(other.w)
     }
 
+    #[doc(hidden)]
     pub fn write_stringlike_char_fallback<F>(&mut self, c: char, f: F) -> io::Result<()>
     where
         F: FnOnce(&mut W, char) -> io::Result<()>,
@@ -114,22 +135,26 @@ impl<W: io::Write> TextWriter<W> {
         }
     }
 
+    #[doc(hidden)]
     pub fn write_stringlike_char(&mut self, c: char) -> io::Result<()> {
         self.write_stringlike_char_fallback(c, |w, c| write!(w, "{}", c))
     }
 
+    #[doc(hidden)]
     pub fn add_indent(&mut self) {
         for _ in 0..self.indentation {
             self.indent.push(' ')
         }
     }
 
+    #[doc(hidden)]
     pub fn del_indent(&mut self) {
         if self.indentation > 0 {
             self.indent.truncate(self.indent.len() - self.indentation)
         }
     }
 
+    #[doc(hidden)]
     pub fn indent(&mut self) -> io::Result<()> {
         if self.indentation > 0 {
             write!(self.w, "{}", &self.indent)
@@ -138,6 +163,7 @@ impl<W: io::Write> TextWriter<W> {
         }
     }
 
+    #[doc(hidden)]
     pub fn indent_sp(&mut self) -> io::Result<()> {
         if self.indentation > 0 {
             write!(self.w, "{}", &self.indent)
@@ -146,6 +172,7 @@ impl<W: io::Write> TextWriter<W> {
         }
     }
 
+    /// Borrow the underlying byte sink.
     pub fn borrow_write(&mut self) -> &mut W {
         &mut self.w
     }

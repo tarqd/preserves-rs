@@ -1,3 +1,11 @@
+//! Implementation of Preserves itself, separate from Serde.
+//!
+//! Preserves terms are [represented][repr] in memory as instances of [NestedValue].
+//!
+//!  - in-memory storage, representation, and APIs in module [repr]
+//!  - machine-oriented binary syntax codec in module [packed]
+//!  - human-oriented text syntax codec in module [text]
+
 pub mod boundary;
 pub mod de;
 pub mod domain;
@@ -56,6 +64,7 @@ pub use text::TextReader;
 pub use text::TextWriter;
 pub use writer::Writer;
 
+#[doc(hidden)]
 pub fn invert_map<A, B>(m: &Map<A, B>) -> Map<B, A>
 where
     A: Clone,

@@ -1,3 +1,5 @@
+#![doc(hidden)]
+
 #[derive(Default, Clone, Debug)]
 pub struct Type {
     pub closing: Option<Item>,

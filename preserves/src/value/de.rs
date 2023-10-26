@@ -1,3 +1,5 @@
+//! Support Serde deserialization of Rust data types from Preserves *values* (not syntax).
+
 use crate::error::{Error, ExpectedKind, Received};
 use crate::value::repr::{Double, Float};
 use crate::value::{IOValue, Map, NestedValue, UnwrappedIOValue, Value};
@@ -7,10 +9,14 @@ use std::iter::Iterator;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// Serde deserializer for constructing Rust data from an in-memory Preserves value. Use
+/// [Deserializer::from_value] to construct instances, or [from_value] to deserialize single
+/// values directly.
 pub struct Deserializer<'de> {
     input: &'de IOValue,
 }
 
+/// Deserialize a `T` from `v`, a Preserves [IOValue].
 pub fn from_value<'a, T>(v: &'a IOValue) -> Result<T>
 where
     T: Deserialize<'a>,
@@ -21,6 +27,7 @@ where
 }
 
 impl<'de> Deserializer<'de> {
+    /// Construct a Deserializer from `v`, an [IOValue].
     pub fn from_value(v: &'de IOValue) -> Self {
         Deserializer { input: v }
     }
@@ -331,6 +338,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer<'de> {
     }
 }
 
+#[doc(hidden)]
 pub struct VecSeq<'a, 'de: 'a, I: Iterator<Item = &'de IOValue>> {
     iter: I,
     de: &'a mut Deserializer<'de>,
@@ -359,6 +367,7 @@ impl<'de, 'a, I: Iterator<Item = &'de IOValue>> SeqAccess<'de> for VecSeq<'a, 'd
     }
 }
 
+#[doc(hidden)]
 pub struct DictMap<'a, 'de: 'a> {
     pending: Option<&'de IOValue>,
     iter: Box<dyn Iterator<Item = (&'de IOValue, &'de IOValue)> + 'a>,

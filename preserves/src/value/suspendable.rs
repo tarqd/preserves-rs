@@ -1,3 +1,5 @@
+#![doc(hidden)]
+
 use std::ops::{Deref, DerefMut};
 
 pub enum Suspendable<T> {
