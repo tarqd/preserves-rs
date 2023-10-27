@@ -9,6 +9,7 @@
 //! you want to (en|de)code as Preserves `Symbol`s with `#[serde(with = "preserves::symbol")]`:
 //!
 //! ```rust
+//! #[derive(serde::Serialize, serde::Deserialize)]
 //! struct Example {
 //!   sym1: preserves::symbol::Symbol,
 //!   #[serde(with = "preserves::symbol")]

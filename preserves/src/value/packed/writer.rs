@@ -1,4 +1,4 @@
-//! Implementation of [Writer][crate::value::writer::Writer] for the binary encoding.
+//! Implementation of [Writer] for the binary encoding.
 
 use super::super::boundary as B;
 use super::super::suspendable::Suspendable;

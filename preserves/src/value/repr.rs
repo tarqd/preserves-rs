@@ -1572,12 +1572,15 @@ impl<'de> serde::Deserialize<'de> for UnwrappedIOValue {
 
 //---------------------------------------------------------------------------
 
-/// Representation of a collection of annotations to be attached to a [Value].
-///
-/// The complex-seeming `Option<Box<Vec<N>>>` is used to save memory, since a `Box` is smaller
-/// than a `Vec`.
+/// Representation of a collection of annotations to be attached to a [Value] by way of an
+/// implementation of trait [NestedValue].
+
 #[derive(Clone)]
-pub struct Annotations<N: NestedValue>(Option<Box<Vec<N>>>);
+pub struct Annotations<N: NestedValue>(
+    /// The complex-seeming `Option<Box<Vec<N>>>` is used to save memory, since a `Box` is
+    /// smaller than a `Vec`.
+    Option<Box<Vec<N>>>,
+);
 
 impl<N: NestedValue> Annotations<N> {
     /// Yield the empty [Annotations] sequence.

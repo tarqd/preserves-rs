@@ -1,4 +1,4 @@
-//! Implementation of [Reader][crate::value::reader::Reader] for the text syntax.
+//! Implementation of [Reader] for the text syntax.
 
 use crate::error::io_syntax_error;
 use crate::error::is_eof_io_error;

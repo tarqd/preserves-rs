@@ -1,4 +1,4 @@
-//! Implementation of [Writer][crate::value::writer::Writer] for the text syntax.
+//! Implementation of [Writer] for the text syntax.
 
 use crate::hex::HexFormatter;
 use crate::value::suspendable::Suspendable;

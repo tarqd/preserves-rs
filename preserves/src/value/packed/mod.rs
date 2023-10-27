@@ -1,6 +1,12 @@
 //! Implements the Preserves [machine-oriented binary
 //! syntax](https://preserves.dev/preserves-binary.html).
 //!
+//! The main entry points for reading are functions [iovalue_from_bytes],
+//! [annotated_iovalue_from_bytes], [from_bytes], and [annotated_from_bytes].
+//!
+//! The main entry points for writing are [PackedWriter::encode_iovalue] and
+//! [PackedWriter::encode].
+//!
 //! # Summary of Binary Syntax
 #![doc = include_str!("../../../doc/cheatsheet-binary-plaintext.md")]
 

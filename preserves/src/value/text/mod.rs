@@ -1,6 +1,12 @@
 //! Implements the Preserves [human-oriented text
 //! syntax](https://preserves.dev/preserves-text.html).
 //!
+//! The main entry points for reading are functions [iovalue_from_str],
+//! [annotated_iovalue_from_str], [from_str], and [annotated_from_str].
+//!
+//! The main entry points for writing are [TextWriter::encode_iovalue] and
+//! [TextWriter::encode].
+//!
 //! # Summary of Text Syntax
 #![doc = include_str!("../../../doc/cheatsheet-text-plaintext.md")]
 

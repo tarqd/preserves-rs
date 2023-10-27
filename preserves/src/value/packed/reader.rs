@@ -1,4 +1,4 @@
-//! Implementation of [Reader][crate::value::reader::Reader] for the binary encoding.
+//! Implementation of [Reader] for the binary encoding.
 
 use crate::error::{self, io_syntax_error, is_eof_io_error, ExpectedKind, Received};
 

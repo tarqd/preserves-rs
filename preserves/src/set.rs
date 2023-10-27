@@ -9,6 +9,7 @@
 //! `#[serde(with = "preserves::set")]`:
 //!
 //! ```rust
+//! #[derive(serde::Serialize, serde::Deserialize)]
 //! struct Example {
 //!   #[serde(with = "preserves::set")]
 //!   items: preserves::value::Set<String>,
