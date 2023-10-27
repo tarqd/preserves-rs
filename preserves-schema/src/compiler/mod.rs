@@ -19,7 +19,7 @@
 //!     let mut c = CompilerConfig::new(gen_dir, "crate::schemas".to_owned());
 //!
 //!     let inputs = expand_inputs(&vec![PATH_TO_PRB_FILE.to_owned()])?;
-//!     c.load_schemas_and_bundles(&inputs)?;
+//!     c.load_schemas_and_bundles(&inputs, &vec![])?;
 //!     compile(&c)
 //! }
 //! ```
