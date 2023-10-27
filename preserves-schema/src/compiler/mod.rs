@@ -1,3 +1,5 @@
+//! Implementation of the Schema-to-Rust compiler.
+
 pub mod context;
 pub mod cycles;
 pub mod names;

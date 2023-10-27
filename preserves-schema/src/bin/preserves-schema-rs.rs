@@ -1,3 +1,6 @@
+//! Command-line Rust code generator for Preserves Schema. See the documentation at
+//! <https://preserves.dev/doc/preserves-schema-rs.html>.
+
 use std::io::Error;
 use std::io::ErrorKind;
 use std::path::PathBuf;

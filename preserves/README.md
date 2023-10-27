@@ -1,5 +1,5 @@
 ```shell
-cargo install preserves
+cargo add preserves
 ```
 
 This crate ([`preserves` on crates.io](https://crates.io/crates/preserves)) implements
