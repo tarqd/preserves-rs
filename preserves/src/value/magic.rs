@@ -1,3 +1,12 @@
+#![doc(hidden)]
+
+//! A horrifying hack to Serde-serialize [IOValue] instances to Preserves *as themselves*.
+//!
+//! Frankly I think this portion of the codebase might not survive for long. I can't think of a
+//! better way of achieving this, but the drawbacks of having this functionality are *severe*.
+//!
+//! See <https://gitlab.com/preserves/preserves/-/issues/42>.
+
 use super::repr::IOValue;
 
 pub static MAGIC: &str = "$____Preserves_Serde_Magic";

@@ -1,4 +1,12 @@
+#![doc = concat!(
+    include_str!("../README.md"),
+    "# What is Preserves Schema?\n\n",
+    include_str!("../doc/what-is-preserves-schema.md"),
+    include_str!("../doc/example.md"),
+)]
+
 pub mod compiler;
+/// Auto-generated Preserves Schema Metaschema types, parsers, and unparsers.
 pub mod gen;
 pub mod support;
 pub mod syntax;

@@ -1,6 +1,10 @@
+//! Support for Serde serialization of Rust data types into Preserves *values* (not syntax).
+
 use crate::value::{repr::Record, IOValue, Map, Value};
 use serde::Serialize;
 
+/// Empty/placeholder type for representing serialization errors: serialization to values
+/// cannot fail.
 #[derive(Debug)]
 pub enum Error {}
 impl serde::ser::Error for Error {
@@ -20,17 +24,22 @@ impl std::fmt::Display for Error {
 
 type Result<T> = std::result::Result<T, Error>;
 
+/// Serde serializer for converting Rust data to in-memory Preserves values, which can then be
+/// serialized using text or binary syntax, analyzed further, etc.
 pub struct Serializer;
 
+#[doc(hidden)]
 pub struct SerializeDictionary {
     next_key: Option<IOValue>,
     items: Map<IOValue, IOValue>,
 }
 
+#[doc(hidden)]
 pub struct SerializeRecord {
     r: Record<IOValue>,
 }
 
+#[doc(hidden)]
 pub struct SerializeSequence {
     vec: Vec<IOValue>,
 }
@@ -359,6 +368,7 @@ impl serde::ser::SerializeSeq for SerializeSequence {
     }
 }
 
+/// Convenience function for directly converting a Serde-serializable `T` to an [IOValue].
 pub fn to_value<T>(value: T) -> IOValue
 where
     T: Serialize,

@@ -1,3 +1,9 @@
+#![doc = concat!(
+    include_str!("../README.md"),
+    "# What is Preserves?\n\n",
+    include_str!("../doc/what-is-preserves.md"),
+)]
+
 pub mod de;
 pub mod error;
 pub mod hex;

@@ -1,3 +1,5 @@
+//! Support for Serde deserialization of Preserves terms described by Rust data types.
+
 use serde::de::{DeserializeSeed, EnumAccess, MapAccess, SeqAccess, VariantAccess, Visitor};
 use serde::Deserialize;
 
@@ -11,13 +13,21 @@ use super::value::{IOValue, IOValueDomainCodec, PackedReader, TextReader, ViaCod
 
 pub use super::error::Error;
 
+/// A [std::result::Result] type including [Error], the Preserves Serde deserialization error
+/// type, as its error.
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// Serde deserializer for Preserves-encoded Rust data. Use [Deserializer::from_reader] to
+/// construct instances, or [from_bytes]/[from_text]/[from_read]/[from_reader] etc to
+/// deserialize single terms directly.
 pub struct Deserializer<'de, 'r, R: Reader<'de, IOValue>> {
+    /// The underlying Preserves [reader][crate::value::reader::Reader].
     pub read: &'r mut R,
     phantom: PhantomData<&'de ()>,
 }
 
+/// Deserialize a `T` from `bytes`, which must contain a Preserves [machine-oriented binary
+/// syntax][crate::value::packed] term corresponding to the Serde serialization of a `T`.
 pub fn from_bytes<'de, T>(bytes: &'de [u8]) -> Result<T>
 where
     T: Deserialize<'de>,
@@ -28,6 +38,8 @@ where
     ))
 }
 
+/// Deserialize a `T` from `text`, which must contain a Preserves [text
+/// syntax][crate::value::text] term corresponding to the Serde serialization of a `T`.
 pub fn from_text<'de, T>(text: &'de str) -> Result<T>
 where
     T: Deserialize<'de>,
@@ -38,6 +50,8 @@ where
     ))
 }
 
+/// Deserialize a `T` from `read`, which must yield a Preserves [machine-oriented binary
+/// syntax][crate::value::packed] term corresponding to the Serde serialization of a `T`.
 pub fn from_read<'de, 'r, IOR: io::Read + io::Seek, T>(read: &'r mut IOR) -> Result<T>
 where
     T: Deserialize<'de>,
@@ -48,6 +62,8 @@ where
     ))
 }
 
+/// Deserialize a `T` from `read`, which must yield a Preserves term corresponding to the Serde
+/// serialization of a `T`.
 pub fn from_reader<'r, 'de, R: Reader<'de, IOValue>, T>(read: &'r mut R) -> Result<T>
 where
     T: Deserialize<'de>,
@@ -58,6 +74,7 @@ where
 }
 
 impl<'r, 'de, R: Reader<'de, IOValue>> Deserializer<'de, 'r, R> {
+    /// Construct a Deserializer from `read`, a Preserves [reader][crate::value::Reader].
     pub fn from_reader(read: &'r mut R) -> Self {
         Deserializer {
             read,
@@ -344,6 +361,7 @@ impl<'r, 'de, 'a, R: Reader<'de, IOValue>> serde::de::Deserializer<'de>
     }
 }
 
+#[doc(hidden)]
 pub struct Seq<'de, 'r, 'a, R: Reader<'de, IOValue>> {
     b: B::Type,
     i: B::Item,

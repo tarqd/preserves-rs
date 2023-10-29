@@ -1,3 +1,6 @@
+//! Generic [Writer] trait for unparsing Preserves [Value]s, implemented by code that provides
+//! each specific transfer syntax.
+
 use super::boundary as B;
 use super::repr::{Double, Float, NestedValue, Value};
 use super::signed_integer::SignedIntegerRepr;
@@ -5,61 +8,103 @@ use super::DomainEncode;
 use num::bigint::BigInt;
 use std::io;
 
+#[doc(hidden)]
+/// Utility trait for tracking unparser state during production of compound `Value`s.
 pub trait CompoundWriter: Writer {
     fn boundary(&mut self, b: &B::Type) -> io::Result<()>;
 }
 
+/// Generic unparser for Preserves.
 pub trait Writer: Sized {
+    // Hiding these from the documentation for the moment because I don't want to have to
+    // document the whole Boundary thing.
+    #[doc(hidden)]
     type AnnWriter: CompoundWriter;
+    #[doc(hidden)]
     type RecWriter: CompoundWriter;
+    #[doc(hidden)]
     type SeqWriter: CompoundWriter;
+    #[doc(hidden)]
     type SetWriter: CompoundWriter;
+    #[doc(hidden)]
     type DictWriter: CompoundWriter;
+    #[doc(hidden)]
     type EmbeddedWriter: Writer;
 
+    #[doc(hidden)]
     fn start_annotations(&mut self) -> io::Result<Self::AnnWriter>;
+    #[doc(hidden)]
     fn end_annotations(&mut self, ann: Self::AnnWriter) -> io::Result<()>;
 
+    #[doc(hidden)]
     fn write_bool(&mut self, v: bool) -> io::Result<()>;
 
+    #[doc(hidden)]
     fn write_f32(&mut self, v: f32) -> io::Result<()>;
+    #[doc(hidden)]
     fn write_f64(&mut self, v: f64) -> io::Result<()>;
 
+    #[doc(hidden)]
     fn write_i8(&mut self, v: i8) -> io::Result<()>;
+    #[doc(hidden)]
     fn write_u8(&mut self, v: u8) -> io::Result<()>;
+    #[doc(hidden)]
     fn write_i16(&mut self, v: i16) -> io::Result<()>;
+    #[doc(hidden)]
     fn write_u16(&mut self, v: u16) -> io::Result<()>;
+    #[doc(hidden)]
     fn write_i32(&mut self, v: i32) -> io::Result<()>;
+    #[doc(hidden)]
     fn write_u32(&mut self, v: u32) -> io::Result<()>;
+    #[doc(hidden)]
     fn write_i64(&mut self, v: i64) -> io::Result<()>;
+    #[doc(hidden)]
     fn write_u64(&mut self, v: u64) -> io::Result<()>;
+    #[doc(hidden)]
     fn write_i128(&mut self, v: i128) -> io::Result<()>;
+    #[doc(hidden)]
     fn write_u128(&mut self, v: u128) -> io::Result<()>;
+    #[doc(hidden)]
     fn write_int(&mut self, v: &BigInt) -> io::Result<()>;
 
+    #[doc(hidden)]
     fn write_string(&mut self, v: &str) -> io::Result<()>;
+    #[doc(hidden)]
     fn write_bytes(&mut self, v: &[u8]) -> io::Result<()>;
+    #[doc(hidden)]
     fn write_symbol(&mut self, v: &str) -> io::Result<()>;
 
+    #[doc(hidden)]
     fn start_record(&mut self, field_count: Option<usize>) -> io::Result<Self::RecWriter>;
+    #[doc(hidden)]
     fn end_record(&mut self, rec: Self::RecWriter) -> io::Result<()>;
 
+    #[doc(hidden)]
     fn start_sequence(&mut self, item_count: Option<usize>) -> io::Result<Self::SeqWriter>;
+    #[doc(hidden)]
     fn end_sequence(&mut self, seq: Self::SeqWriter) -> io::Result<()>;
 
+    #[doc(hidden)]
     fn start_set(&mut self, item_count: Option<usize>) -> io::Result<Self::SetWriter>;
+    #[doc(hidden)]
     fn end_set(&mut self, set: Self::SetWriter) -> io::Result<()>;
 
+    #[doc(hidden)]
     fn start_dictionary(&mut self, entry_count: Option<usize>) -> io::Result<Self::DictWriter>;
+    #[doc(hidden)]
     fn end_dictionary(&mut self, dict: Self::DictWriter) -> io::Result<()>;
 
+    #[doc(hidden)]
     fn start_embedded(&mut self) -> io::Result<Self::EmbeddedWriter>;
+    #[doc(hidden)]
     fn end_embedded(&mut self, ptr: Self::EmbeddedWriter) -> io::Result<()>;
 
+    /// Flushes any buffered output.
     fn flush(&mut self) -> io::Result<()>;
 
     //---------------------------------------------------------------------------
 
+    /// Writes [NestedValue] `v` to the output of this [Writer].
     fn write<N: NestedValue, Enc: DomainEncode<N::Embedded>>(
         &mut self,
         enc: &mut Enc,
@@ -88,6 +133,7 @@ pub trait Writer: Sized {
         Ok(())
     }
 
+    /// Writes [Value] `v` to the output of this [Writer].
     fn write_value<N: NestedValue, Enc: DomainEncode<N::Embedded>>(
         &mut self,
         enc: &mut Enc,
@@ -167,6 +213,13 @@ pub trait Writer: Sized {
     }
 }
 
+/// Writes a [varint](https://protobuf.dev/programming-guides/encoding/#varints) to `w`.
+/// Returns the number of bytes written.
+///
+/// ```text
+/// varint(n) = [n]                                  if n < 128
+///             [(n & 127) | 128] ++ varint(n >> 7)  if n ≥ 128
+/// ```
 pub fn varint<W: io::Write>(w: &mut W, mut v: u64) -> io::Result<usize> {
     let mut byte_count = 0;
     loop {

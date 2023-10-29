@@ -5,6 +5,9 @@
 all:
 	cargo build --all-targets
 
+doc:
+	cargo doc --workspace
+
 x86_64-binary: x86_64-binary-release
 
 x86_64-binary-release:

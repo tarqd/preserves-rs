@@ -1,8 +1,13 @@
+//! Implements the Preserves
+//! [merge](https://preserves.dev/preserves.html#appendix-merging-values) of values.
+
 use super::Map;
 use super::NestedValue;
 use super::Record;
 use super::Value;
 
+/// Merge two sequences of values according to [the
+/// specification](https://preserves.dev/preserves.html#appendix-merging-values).
 pub fn merge_seqs<N: NestedValue>(mut a: Vec<N>, mut b: Vec<N>) -> Option<Vec<N>> {
     if a.len() > b.len() {
         std::mem::swap(&mut a, &mut b);
@@ -16,6 +21,8 @@ pub fn merge_seqs<N: NestedValue>(mut a: Vec<N>, mut b: Vec<N>) -> Option<Vec<N>
     Some(r)
 }
 
+/// Merge two values according to [the
+/// specification](https://preserves.dev/preserves.html#appendix-merging-values).
 pub fn merge2<N: NestedValue>(v: N, w: N) -> Option<N> {
     let (mut v_anns, v_val) = v.pieces();
     let (w_anns, w_val) = w.pieces();
@@ -52,6 +59,8 @@ pub fn merge2<N: NestedValue>(v: N, w: N) -> Option<N> {
     }
 }
 
+/// Merge several values into a single value according to [the
+/// specification](https://preserves.dev/preserves.html#appendix-merging-values).
 pub fn merge<N: NestedValue, I: IntoIterator<Item = N>>(vs: I) -> Option<N> {
     let mut vs = vs.into_iter();
     let mut v = vs.next().expect("at least one value in merge()");

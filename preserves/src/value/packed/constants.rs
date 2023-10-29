@@ -1,6 +1,9 @@
+//! Definitions of the tags used in the binary encoding.
+
 use std::convert::{From, TryFrom};
 use std::io;
 
+/// Rust representation of tags used in the binary encoding.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Tag {
     False,
@@ -19,8 +22,9 @@ pub enum Tag {
     Dictionary,
 }
 
+/// Error value representing failure to decode a byte into a [Tag].
 #[derive(Debug, PartialEq, Eq)]
-pub struct InvalidTag(u8);
+pub struct InvalidTag(pub u8);
 
 impl From<InvalidTag> for io::Error {
     fn from(v: InvalidTag) -> Self {

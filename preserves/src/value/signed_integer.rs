@@ -1,3 +1,6 @@
+//! Representation of Preserves `SignedInteger`s as [i128]/[u128] (if they fit) or [BigInt] (if
+//! they don't).
+
 use num::bigint::BigInt;
 use num::traits::cast::ToPrimitive;
 use num::traits::sign::Signed;
@@ -7,8 +10,10 @@ use std::convert::TryFrom;
 use std::convert::TryInto;
 use std::fmt;
 
-// Invariant: if I128 can be used, it will be; otherwise, if U128 can
-// be used, it will be; otherwise, Big will be used.
+/// Internal representation of Preserves `SignedInteger`s.
+///
+/// Invariant: if I128 can be used, it will be; otherwise, if U128 can be used, it will be;
+/// otherwise, Big will be used.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum SignedIntegerRepr {
     I128(i128),
@@ -16,6 +21,7 @@ pub enum SignedIntegerRepr {
     Big(Box<BigInt>),
 }
 
+/// Main representation of Preserves `SignedInteger`s.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct SignedInteger(SignedIntegerRepr);
 
@@ -87,18 +93,25 @@ impl PartialOrd for SignedInteger {
 }
 
 impl SignedInteger {
+    /// Extract the internal representation.
     pub fn repr(&self) -> &SignedIntegerRepr {
         &self.0
     }
 
+    /// Does this `SignedInteger` fit in an [i128]? (See also [the TryFrom instance for
+    /// i128](#impl-TryFrom<%26SignedInteger>-for-i128).)
     pub fn is_i(&self) -> bool {
         matches!(self.0, SignedIntegerRepr::I128(_))
     }
 
+    /// Does this `SignedInteger` fit in a [u128], but not an [i128]? (See also [the TryFrom
+    /// instance for u128](#impl-TryFrom<%26SignedInteger>-for-u128).)
     pub fn is_u(&self) -> bool {
         matches!(self.0, SignedIntegerRepr::U128(_))
     }
 
+    /// Does this `SignedInteger` fit neither in a [u128] nor an [i128]? (See also [the TryFrom
+    /// instance for BigInt](#impl-From<%26'a+SignedInteger>-for-BigInt).)
     pub fn is_big(&self) -> bool {
         matches!(self.0, SignedIntegerRepr::Big(_))
     }

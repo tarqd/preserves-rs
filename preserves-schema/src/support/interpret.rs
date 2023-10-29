@@ -1,3 +1,6 @@
+//! Interpreter for instances of Preserves Schema Metaschema, for schema-directed dynamic
+//! parsing and unparsing of terms.
+
 use crate::gen::schema::*;
 
 use preserves::value::merge::merge2;
@@ -5,8 +8,10 @@ use preserves::value::Map;
 use preserves::value::NestedValue;
 use preserves::value::Value;
 
+/// Represents an environment mapping schema module names to [Schema] instances.
 pub type Env<V> = Map<Vec<String>, Schema<V>>;
 
+/// Context for a given interpretation of a [Schema].
 #[derive(Debug)]
 pub struct Context<'a, V: NestedValue> {
     pub env: &'a Env<V>,
@@ -20,6 +25,7 @@ enum DynField<V: NestedValue> {
 }
 
 impl<'a, V: NestedValue> Context<'a, V> {
+    /// Construct a new [Context] with the given [Env].
     pub fn new(env: &'a Env<V>) -> Self {
         Context {
             env,
@@ -27,6 +33,8 @@ impl<'a, V: NestedValue> Context<'a, V> {
         }
     }
 
+    /// Parse `v` using the rule named `name` from the module at path `module` in `self.env`.
+    /// Yields `Some(...)` if the parse succeeds, and `None` otherwise.
     pub fn dynamic_parse(&mut self, module: &Vec<String>, name: &str, v: &V) -> Option<V> {
         let old_module =
             (module.len() > 0).then(|| std::mem::replace(&mut self.module, module.clone()));
@@ -39,6 +47,7 @@ impl<'a, V: NestedValue> Context<'a, V> {
         result
     }
 
+    #[doc(hidden)]
     pub fn dynamic_unparse(&mut self, _module: &Vec<String>, _name: &str, _w: &V) -> Option<V> {
         panic!("Not yet implemented");
     }

@@ -1,3 +1,5 @@
+//! Implementation of [Reader] for the binary encoding.
+
 use crate::error::{self, io_syntax_error, is_eof_io_error, ExpectedKind, Received};
 
 use num::bigint::BigInt;
@@ -18,6 +20,7 @@ use super::super::{
 };
 use super::constants::Tag;
 
+/// The binary encoding Preserves reader.
 pub struct PackedReader<
     'de,
     'src,
@@ -25,7 +28,9 @@ pub struct PackedReader<
     Dec: DomainDecode<N::Embedded>,
     S: BinarySource<'de>,
 > {
+    /// Underlying source of bytes.
     pub source: &'src mut S,
+    /// Decoder for producing Rust values embedded in the binary data.
     pub decode_embedded: Dec,
     phantom: PhantomData<&'de N>,
 }
@@ -67,6 +72,7 @@ fn out_of_range<I: Into<BigInt>>(i: I) -> error::Error {
 impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<'de>>
     PackedReader<'de, 'src, N, Dec, S>
 {
+    /// Construct a new reader from a byte source and embedded-value decoder.
     #[inline(always)]
     pub fn new(source: &'src mut S, decode_embedded: Dec) -> Self {
         PackedReader {

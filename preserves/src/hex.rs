@@ -1,19 +1,38 @@
+//! Utilities for producing and flexibly parsing strings containing hexadecimal binary data.
+
+/// Utility for parsing hex binary data from strings.
 pub enum HexParser {
+    /// "Liberal" parsing simply ignores characters that are not (case-insensitive) hex digits.
     Liberal,
+    /// "Whitespace allowed" parsing ignores whitespace, but fails a parse on anything other
+    /// than hex or whitespace.
     WhitespaceAllowed,
+    /// "Strict" parsing accepts only (case-insensitive) hex digits; no whitespace, no other
+    /// characters.
     Strict,
 }
 
+/// Utility for formatting binary data as hex.
 pub enum HexFormatter {
+    /// Produces LF-separated lines with a maximum of `usize` hex digits in each line.
     Lines(usize),
+    /// Simply packs hex digits in as tightly as possible.
     Packed,
 }
 
+/// Convert a number 0..15 to a hex digit [char].
+///
+/// # Panics
+///
+/// Panics if given `v` outside the range 0..15 inclusive.
+///
 pub fn hexdigit(v: u8) -> char {
     char::from_digit(v as u32, 16).expect("hexadecimal digit value")
 }
 
 impl HexParser {
+    /// Decode `s` according to the given rules for `self`; see [HexParser].
+    /// If the parse fails, yield `None`.
     pub fn decode(&self, s: &str) -> Option<Vec<u8>> {
         let mut result = Vec::new();
         let mut buf: u8 = 0;
@@ -49,6 +68,7 @@ impl HexParser {
 }
 
 impl HexFormatter {
+    /// Encode `bs` according to the given rules for `self; see [HexFormatter].
     pub fn encode(&self, bs: &[u8]) -> String {
         match self {
             HexFormatter::Lines(max_line_length) => {

@@ -1,3 +1,5 @@
+//! Implementation of [Writer] for the binary encoding.
+
 use super::super::boundary as B;
 use super::super::suspendable::Suspendable;
 use super::super::DomainEncode;
@@ -13,9 +15,11 @@ use std::ops::DerefMut;
 
 use super::super::writer::{varint, CompoundWriter, Writer};
 
+/// The binary encoding Preserves writer.
 pub struct PackedWriter<W: io::Write>(Suspendable<W>);
 
 impl PackedWriter<&mut Vec<u8>> {
+    /// Encodes `v` to a byte vector.
     #[inline(always)]
     pub fn encode<N: NestedValue, Enc: DomainEncode<N::Embedded>>(
         enc: &mut Enc,
@@ -26,6 +30,7 @@ impl PackedWriter<&mut Vec<u8>> {
         Ok(buf)
     }
 
+    /// Encodes `v` to a byte vector.
     #[inline(always)]
     pub fn encode_iovalue(v: &IOValue) -> io::Result<Vec<u8>> {
         Self::encode(&mut IOValueDomainCodec, v)
@@ -33,26 +38,31 @@ impl PackedWriter<&mut Vec<u8>> {
 }
 
 impl<W: io::Write> PackedWriter<W> {
+    /// Construct a writer from the given byte sink `write`.
     #[inline(always)]
     pub fn new(write: W) -> Self {
         PackedWriter(Suspendable::new(write))
     }
 
+    /// Retrieve a mutable reference to the underlying byte sink.
     #[inline(always)]
     pub fn w(&mut self) -> &mut W {
         self.0.deref_mut()
     }
 
+    #[doc(hidden)]
     #[inline(always)]
     pub fn write_byte(&mut self, b: u8) -> io::Result<()> {
         self.w().write_all(&[b])
     }
 
+    #[doc(hidden)]
     #[inline(always)]
     pub fn write_integer(&mut self, bs: &[u8]) -> io::Result<()> {
         self.write_atom(Tag::SignedInteger, bs)
     }
 
+    #[doc(hidden)]
     #[inline(always)]
     pub fn write_atom(&mut self, tag: Tag, bs: &[u8]) -> io::Result<()> {
         self.write_byte(tag.into())?;
@@ -60,17 +70,20 @@ impl<W: io::Write> PackedWriter<W> {
         self.w().write_all(bs)
     }
 
+    #[doc(hidden)]
     #[inline(always)]
     pub fn suspend(&mut self) -> Self {
         PackedWriter(self.0.suspend())
     }
 
+    #[doc(hidden)]
     #[inline(always)]
     pub fn resume(&mut self, other: Self) {
         self.0.resume(other.0)
     }
 }
 
+#[doc(hidden)]
 pub struct BinaryOrderWriter(Vec<Vec<u8>>);
 
 impl BinaryOrderWriter {
@@ -119,6 +132,7 @@ impl BinaryOrderWriter {
     }
 }
 
+#[doc(hidden)]
 pub trait WriteWriter: Writer {
     fn write_raw_bytes(&mut self, v: &[u8]) -> io::Result<()>;
 

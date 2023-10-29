@@ -1,3 +1,5 @@
+//! Support for Serde serialization of Rust data types into Preserves terms.
+
 use super::value::boundary as B;
 use super::value::writer::{CompoundWriter, Writer};
 use super::value::IOValueDomainCodec;
@@ -7,11 +9,16 @@ pub use super::error::Error;
 type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug)]
+/// Serde serializer for Preserves-encoding Rust data. Construct via [Serializer::new], and use
+/// with [serde::Serialize::serialize] methods.
 pub struct Serializer<'w, W: Writer> {
+    /// The underlying Preserves [writer][crate::value::writer::Writer].
     pub write: &'w mut W,
 }
 
 impl<'w, W: Writer> Serializer<'w, W> {
+    /// Construct a new [Serializer] targetting the given
+    /// [writer][crate::value::writer::Writer].
     pub fn new(write: &'w mut W) -> Self {
         Serializer { write }
     }
@@ -22,6 +29,7 @@ enum SequenceVariant<W: Writer> {
     Record(W::RecWriter),
 }
 
+#[doc(hidden)]
 pub struct SerializeCompound<'a, 'w, W: Writer> {
     b: B::Type,
     i: B::Item,
@@ -29,6 +37,7 @@ pub struct SerializeCompound<'a, 'w, W: Writer> {
     c: SequenceVariant<W>,
 }
 
+#[doc(hidden)]
 pub struct SerializeDictionary<'a, 'w, W: Writer> {
     b: B::Type,
     ser: &'a mut Serializer<'w, W>,
@@ -442,6 +451,8 @@ impl<'a, 'w, W: Writer> serde::ser::SerializeSeq for SerializeCompound<'a, 'w, W
     }
 }
 
+/// Convenience function for directly serializing a Serde-serializable `T` to the given
+/// `write`, a Preserves [writer][crate::value::writer::Writer].
 pub fn to_writer<W: Writer, T: Serialize + ?Sized>(write: &mut W, value: &T) -> Result<()> {
     Ok(value.serialize(&mut Serializer::new(write))?)
 }

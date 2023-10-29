@@ -1,5 +1,25 @@
+//! Serde support for serializing Rust data as Preserves symbols.
+//!
+//! Serde doesn't include symbols in its data model, so we do some somewhat awful tricks to
+//! force things to come out the way we want them.
+//!
+//! # Example
+//!
+//! Either use [Symbol] directly in your data types, or annotate [String]-valued fields that
+//! you want to (en|de)code as Preserves `Symbol`s with `#[serde(with = "preserves::symbol")]`:
+//!
+//! ```rust
+//! #[derive(serde::Serialize, serde::Deserialize)]
+//! struct Example {
+//!   sym1: preserves::symbol::Symbol,
+//!   #[serde(with = "preserves::symbol")]
+//!   sym2: String,
+//! }
+//! ```
+
 use crate::value::{IOValue, NestedValue};
 
+/// Wrapper for a string to coerce its Preserves-serialization to `Symbol`.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
 pub struct Symbol(pub String);
 
@@ -26,6 +46,7 @@ impl<'de> serde::Deserialize<'de> for Symbol {
     }
 }
 
+#[doc(hidden)]
 pub fn serialize<S>(s: &str, serializer: S) -> Result<S::Ok, S::Error>
 where
     S: serde::Serializer,
@@ -34,6 +55,7 @@ where
     Symbol(s.to_string()).serialize(serializer)
 }
 
+#[doc(hidden)]
 pub fn deserialize<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
