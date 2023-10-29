@@ -373,7 +373,7 @@ pub trait BinarySource<'de>: Sized {
     fn text<N: NestedValue, Dec: DomainParse<N::Embedded>>(
         &mut self,
         decode_embedded: Dec,
-    ) -> super::TextReader<'de, '_, N::Embedded, Dec, Self> {
+    ) -> super::TextReader<'de, '_, N, Dec, Self> {
         super::TextReader::new(self, decode_embedded)
     }
 

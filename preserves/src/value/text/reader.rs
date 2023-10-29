@@ -15,8 +15,6 @@ use crate::value::reader::ReaderResult;
 use crate::value::repr::Annotations;
 use crate::value::CompoundClass;
 use crate::value::DomainParse;
-use crate::value::DummyValue;
-use crate::value::Embeddable;
 use crate::value::IOValue;
 use crate::value::IOValueDomainCodec;
 use crate::value::Map;
@@ -34,16 +32,15 @@ use num::bigint::BigInt;
 
 use std::convert::TryInto;
 use std::io;
-use std::iter::FromIterator;
 use std::marker::PhantomData;
 
 /// The text syntax Preserves reader.
-pub struct TextReader<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>> {
+pub struct TextReader<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'de>> {
     /// Underlying source of (utf8) bytes.
     pub source: &'src mut S,
     /// Decoder for producing Rust values embedded in the text.
     pub dec: Dec,
-    phantom: PhantomData<&'de D>,
+    phantom: PhantomData<&'de N>,
 }
 
 fn decode_utf8(bs: Vec<u8>) -> io::Result<String> {
@@ -58,8 +55,8 @@ fn append_codepoint(bs: &mut Vec<u8>, n: u32) -> io::Result<()> {
     Ok(())
 }
 
-impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
-    TextReader<'de, 'src, D, Dec, S>
+impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'de>>
+    TextReader<'de, 'src, N, Dec, S>
 {
     /// Construct a new reader from a byte (utf8) source and embedded-value decoder.
     pub fn new(source: &'src mut S, dec: Dec) -> Self {
@@ -98,14 +95,14 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
     }
 
     // TODO: This is a duplicate of fn expected in PackedReader.
-    fn expected<N: NestedValue<Embedded = D>>(&mut self, k: ExpectedKind) -> Error {
+    fn expected(&mut self, k: ExpectedKind) -> Error {
         match Reader::<N>::demand_next(self, true) {
             Ok(v) => Error::Expected(k, Received::ReceivedOtherValue(format!("{:?}", v))),
             Err(e) => e.into(),
         }
     }
 
-    fn gather_annotations<N: NestedValue<Embedded = D>>(&mut self, vs: &mut Vec<N>) -> ReaderResult<()> {
+    fn gather_annotations(&mut self, vs: &mut Vec<N>) -> ReaderResult<()> {
         loop {
             self.skip_whitespace();
             match self.peek()? {
@@ -154,7 +151,7 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
                 }
                 b'@' => {
                     self.skip()?;
-                    Reader::<DummyValue<D>>::skip_value(self)?;
+                    self.skip_value()?;
                 }
                 _ => return Ok(()),
             }
@@ -180,7 +177,7 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
         }
     }
 
-    fn read_hex_float<N: NestedValue>(&mut self, bytecount: usize) -> io::Result<N> {
+    fn read_hex_float(&mut self, bytecount: usize) -> io::Result<N> {
         if self.next_byte()? != b'"' {
             return Err(io_syntax_error(
                 "Missing open-double-quote in hex-encoded floating-point number",
@@ -273,7 +270,7 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
         )?)
     }
 
-    fn read_literal_binary<N: NestedValue>(&mut self) -> io::Result<N> {
+    fn read_literal_binary(&mut self) -> io::Result<N> {
         Ok(N::new(
             &self.read_stringlike(
                 Vec::new(),
@@ -302,7 +299,7 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
         }
     }
 
-    fn read_base64_binary<N: NestedValue>(&mut self) -> io::Result<N> {
+    fn read_base64_binary(&mut self) -> io::Result<N> {
         let mut bs = Vec::new();
         loop {
             self.skip_whitespace();
@@ -325,11 +322,7 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
         }
     }
 
-    fn upto<N: NestedValue<Embedded = D>>(
-        &mut self,
-        delimiter: u8,
-        read_annotations: bool,
-    ) -> io::Result<Vec<N>> {
+    fn upto(&mut self, delimiter: u8, read_annotations: bool) -> io::Result<Vec<N>> {
         let mut vs = Vec::new();
         loop {
             self.skip_whitespace();
@@ -341,10 +334,19 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
         }
     }
 
-    fn read_dictionary<N: NestedValue<Embedded = D>>(
-        &mut self,
-        read_annotations: bool,
-    ) -> io::Result<N> {
+    fn read_set(&mut self, read_annotations: bool) -> io::Result<N> {
+        let items = self.upto(b'}', read_annotations)?;
+        let mut s = Set::<N>::new();
+        for i in items {
+            if s.contains(&i) {
+                return Err(io_syntax_error("Duplicate set element"));
+            }
+            s.insert(i);
+        }
+        Ok(N::new(s))
+    }
+
+    fn read_dictionary(&mut self, read_annotations: bool) -> io::Result<N> {
         let mut d = Map::new();
         loop {
             self.skip_whitespace();
@@ -357,80 +359,90 @@ impl<'de, 'src, D: Embeddable, Dec: DomainParse<D>, S: BinarySource<'de>>
             if self.next_byte()? != b':' {
                 return Err(io_syntax_error("Missing expected key/value separator"));
             }
+            if d.contains_key(&k) {
+                return Err(io_syntax_error("Duplicate key"));
+            }
             let v = Reader::<N>::demand_next(self, read_annotations)?;
             d.insert(k, v);
         }
     }
 
-    fn read_raw_symbol_or_number<N: NestedValue>(&mut self, mut bs: Vec<u8>) -> io::Result<N> {
+    fn require_delimiter(&mut self, msg: &'static str) -> io::Result<()> {
+        if self.delimiter_follows()? {
+            Ok(())
+        } else {
+            Err(io_syntax_error(msg))
+        }
+    }
+
+    fn delimiter_follows(&mut self) -> io::Result<bool> {
+        let c = match self.peek() {
+            Err(e) if is_eof_io_error(&e) => return Ok(true),
+            Err(e) => return Err(e)?,
+            Ok(c) if (c as char).is_whitespace() => return Ok(true),
+            Ok(c) => c,
+        };
+        Ok(match c {
+            b'(' | b')' | b'{' | b'}' | b'[' | b']' | b'<' | b'>' | b'"' | b';' | b','
+                | b'@' | b'#' | b':' | b'|' | b' ' => true,
+            _ => false,
+        })
+    }
+
+    fn read_raw_symbol_or_number(&mut self, mut bs: Vec<u8>) -> io::Result<N> {
         lazy_static! {
             static ref NUMBER_RE: regex::Regex =
                 regex::Regex::new(r"^([-+]?\d+)(((\.\d+([eE][-+]?\d+)?)|([eE][-+]?\d+))([fF]?))?$")
                     .unwrap();
         }
-        loop {
-            let c = match self.peek() {
-                Err(e) if is_eof_io_error(&e) => b' ',
-                Err(e) => return Err(e)?,
-                Ok(c) if (c as char).is_whitespace() => b' ',
-                Ok(c) => c,
-            };
-            match c {
-                b'(' | b')' | b'{' | b'}' | b'[' | b']' | b'<' | b'>' | b'"' | b';' | b','
-                | b'@' | b'#' | b':' | b'|' | b' ' => {
-                    let s = decode_utf8(bs)?;
-                    return match NUMBER_RE.captures(&s) {
-                        None => Ok(N::symbol(&s)),
-                        Some(m) => match m.get(2) {
-                            None => Ok(N::new(s.parse::<BigInt>().map_err(|_| {
-                                io_syntax_error(&format!("Invalid signed-integer number: {:?}", s))
-                            })?)),
-                            Some(_) => {
-                                if let Some(maybe_f) = m.get(7) {
-                                    let s = m[1].to_owned() + &m[3];
-                                    if maybe_f.range().is_empty() {
-                                        Ok(N::new(s.parse::<f64>().map_err(|_| {
-                                            io_syntax_error(&format!(
-                                                "Invalid double-precision number: {:?}",
-                                                s
-                                            ))
-                                        })?))
-                                    } else {
-                                        Ok(N::new(s.parse::<f32>().map_err(|_| {
-                                            io_syntax_error(&format!(
-                                                "Invalid single-precision number: {:?}",
-                                                s
-                                            ))
-                                        })?))
-                                    }
-                                } else {
-                                    panic!("Internal error: cannot analyze number {:?}", s)
-                                }
-                            }
-                        },
-                    };
+        while !self.delimiter_follows()? {
+            bs.push(self.next_byte()?);
+        }
+        let s = decode_utf8(bs)?;
+        match NUMBER_RE.captures(&s) {
+            None => Ok(N::symbol(&s)),
+            Some(m) => match m.get(2) {
+                None => Ok(N::new(s.parse::<BigInt>().map_err(|_| {
+                    io_syntax_error(&format!("Invalid signed-integer number: {:?}", s))
+                })?)),
+                Some(_) => {
+                    if let Some(maybe_f) = m.get(7) {
+                        let s = m[1].to_owned() + &m[3];
+                        if maybe_f.range().is_empty() {
+                            Ok(N::new(s.parse::<f64>().map_err(|_| {
+                                io_syntax_error(&format!(
+                                    "Invalid double-precision number: {:?}",
+                                    s
+                                ))
+                            })?))
+                        } else {
+                            Ok(N::new(s.parse::<f32>().map_err(|_| {
+                                io_syntax_error(&format!(
+                                    "Invalid single-precision number: {:?}",
+                                    s
+                                ))
+                            })?))
+                        }
+                    } else {
+                        panic!("Internal error: cannot analyze number {:?}", s)
+                    }
                 }
-                c => {
-                    self.skip()?;
-                    bs.push(c)
-                }
-            }
+            },
         }
     }
 }
 
 impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'de>> Reader<'de, N>
-    for TextReader<'de, 'src, N::Embedded, Dec, S>
+    for TextReader<'de, 'src, N, Dec, S>
 {
     fn next(&mut self, read_annotations: bool) -> io::Result<Option<N>> {
         'restart: loop {
-            self.skip_whitespace();
-            let c = match self.peek() {
-                Ok(c) => c,
+            match self.peek() {
                 Err(e) if is_eof_io_error(&e) => return Ok(None),
-                Err(e) => return Err(e.into()),
-            };
-            return Ok(Some(match c {
+                _ => (),
+            }
+            self.skip_whitespace();
+            return Ok(Some(match self.peek()? {
                 b'"' => {
                     self.skip()?;
                     N::new(self.read_string(b'"')?)
@@ -472,11 +484,9 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
                                 continue 'restart;
                             }
                         }
-                        b'f' => N::new(false),
-                        b't' => N::new(true),
-                        b'{' => N::new(Set::from_iter(
-                            self.upto(b'}', read_annotations)?.into_iter(),
-                        )),
+                        b'f' => { self.require_delimiter("Delimiter must follow #f")?; N::new(false) }
+                        b't' => { self.require_delimiter("Delimiter must follow #t")?; N::new(true) }
+                        b'{' => self.read_set(read_annotations)?,
                         b'"' => self.read_literal_binary()?,
                         b'x' => match self.next_byte()? {
                             b'"' => N::new(&self.read_hex_binary()?[..]),
@@ -524,7 +534,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
     fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<B::Type> {
         self.skip_annotations()?;
         if self.peek()? != b'<' {
-            return Err(self.expected::<N>(ExpectedKind::Record(arity)));
+            return Err(self.expected(ExpectedKind::Record(arity)));
         }
         self.skip()?;
         let mut b = B::Type::default();
@@ -544,13 +554,13 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
             _ => (),
         }
         Reader::<N>::restore(self, &mark)?;
-        Err(self.expected::<N>(ExpectedKind::SequenceOrSet))
+        Err(self.expected(ExpectedKind::SequenceOrSet))
     }
 
     fn open_sequence(&mut self) -> ReaderResult<()> {
         self.skip_annotations()?;
         if self.peek()? != b'[' {
-            return Err(self.expected::<N>(ExpectedKind::Sequence));
+            return Err(self.expected(ExpectedKind::Sequence));
         }
         self.skip()?;
         Ok(())
@@ -567,13 +577,13 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
             _ => (),
         }
         Reader::<N>::restore(self, &mark)?;
-        Err(self.expected::<N>(ExpectedKind::Set))
+        Err(self.expected(ExpectedKind::Set))
     }
 
     fn open_dictionary(&mut self) -> ReaderResult<()> {
         self.skip_annotations()?;
         if self.peek()? != b'{' {
-            return Err(self.expected::<N>(ExpectedKind::Dictionary));
+            return Err(self.expected(ExpectedKind::Dictionary));
         }
         self.skip()?;
         Ok(())
@@ -622,7 +632,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
             _ => (),
         }
         Reader::<N>::restore(self, &mark)?;
-        Err(self.expected::<N>(ExpectedKind::Embedded))
+        Err(self.expected(ExpectedKind::Embedded))
     }
 
     fn close_embedded(&mut self) -> ReaderResult<()> {
