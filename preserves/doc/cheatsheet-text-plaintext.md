@@ -4,6 +4,8 @@ Value         :=  ws (Record | Collection | Atom | Embedded | Annotated)
 Collection    :=  Sequence | Dictionary | Set
 Atom          :=  Boolean | ByteString | String | QuotedSymbol | Symbol | Number
 ws            :=  (space | tab | cr | lf | `,`)*
+delimiter     :=  ws | `<` | `>` | `[` | `]` | `{` | `}`
+                     | `#` | `:` | `"` | `|` | `@` | `;`
 
 Record        :=  `<` Value+ ws `>`
 Sequence      :=  `[` Value* ws `]`
