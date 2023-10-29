@@ -127,7 +127,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
         }
     }
 
-    fn prepend_annotations_to_next<N: NestedValue<Embedded = D>>(&mut self, mut annotations: Vec<N>) -> ReaderResult<N> {
+    fn prepend_annotations_to_next(&mut self, mut annotations: Vec<N>) -> ReaderResult<N> {
         let (existing_annotations, v) = Reader::<N>::demand_next(self, true)?.pieces();
         annotations.extend_from_slice(existing_annotations.slice());
         Ok(N::wrap(Annotations::new(Some(annotations)), v))
