@@ -20,6 +20,13 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
         .collect()
 }
 
+fn parse_all(text: &str) -> io::Result<Vec<IOValue>> {
+    BytesBinarySource::new(text.as_bytes())
+        .text_iovalues()
+        .configured(true)
+        .collect()
+}
+
 #[test]
 fn compare_text_with_packed() -> io::Result<()> {
     use io::prelude::*;
@@ -27,11 +34,9 @@ fn compare_text_with_packed() -> io::Result<()> {
         let mut fh = std::fs::File::open("../../../tests/samples.pr").unwrap();
         let mut contents = String::new();
         fh.read_to_string(&mut contents)?;
-        preserves::value::TextReader::new(
-            &mut BytesBinarySource::new(contents.as_bytes()),
-            preserves::value::ViaCodec::new(preserves::value::IOValueDomainCodec),
-        )
-        .next_iovalue(true)?
+        BytesBinarySource::new(contents.as_bytes())
+            .text_iovalues()
+            .demand_next(true)?
     };
     let from_packed = {
         let mut fh = std::fs::File::open("../../../tests/samples.bin").unwrap();
@@ -149,9 +154,37 @@ fn run() -> io::Result<()> {
                 );
                 assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
             }
-            TestCase::ParseError(_) => (),
-            TestCase::ParseShort(_) => (),
-            TestCase::ParseEOF(_) => (),
+            TestCase::ParseError(text) => {
+                match parse_all(text) {
+                    Ok(_) => panic!("Unexpected success"),
+                    Err(e) => {
+                        if is_syntax_io_error(&e) {
+                            // all is OK
+                        } else {
+                            panic!("Unexpected error {:?}", e)
+                        }
+                    }
+                }
+            }
+            TestCase::ParseShort(text) => {
+                assert!(if let Err(e) = BytesBinarySource::new(text.as_bytes())
+                    .text_iovalues()
+                    .configured(true)
+                    .next()
+                    .unwrap()
+                {
+                    is_eof_io_error(&e)
+                } else {
+                    false
+                })
+            }
+            TestCase::ParseEOF(text) => {
+                assert!(BytesBinarySource::new(text.as_bytes())
+                    .text_iovalues()
+                    .configured(true)
+                    .next()
+                    .is_none());
+            }
             TestCase::DecodeError(ref bin) => {
                 match decode_all(&bin[..]) {
                     Ok(_) => panic!("Unexpected success"),
