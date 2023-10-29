@@ -346,59 +346,67 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
         }
     }
 
+    fn require_delimiter(&mut self, msg: &'static str) -> io::Result<()> {
+        if self.delimiter_follows()? {
+            Ok(())
+        } else {
+            Err(io_syntax_error(msg))
+        }
+    }
+
+    fn delimiter_follows(&mut self) -> io::Result<bool> {
+        let c = match self.peek() {
+            Err(e) if is_eof_io_error(&e) => return Ok(true),
+            Err(e) => return Err(e)?,
+            Ok(c) if (c as char).is_whitespace() => return Ok(true),
+            Ok(c) => c,
+        };
+        Ok(match c {
+            b'(' | b')' | b'{' | b'}' | b'[' | b']' | b'<' | b'>' | b'"' | b';' | b','
+                | b'@' | b'#' | b':' | b'|' | b' ' => true,
+            _ => false,
+        })
+    }
+
     fn read_raw_symbol_or_number(&mut self, mut bs: Vec<u8>) -> io::Result<N> {
         lazy_static! {
             static ref NUMBER_RE: regex::Regex =
                 regex::Regex::new(r"^([-+]?\d+)(((\.\d+([eE][-+]?\d+)?)|([eE][-+]?\d+))([fF]?))?$")
                     .unwrap();
         }
-        loop {
-            let c = match self.peek() {
-                Err(e) if is_eof_io_error(&e) => b' ',
-                Err(e) => return Err(e)?,
-                Ok(c) if (c as char).is_whitespace() => b' ',
-                Ok(c) => c,
-            };
-            match c {
-                b'(' | b')' | b'{' | b'}' | b'[' | b']' | b'<' | b'>' | b'"' | b';' | b','
-                | b'@' | b'#' | b':' | b'|' | b' ' => {
-                    let s = decode_utf8(bs)?;
-                    return match NUMBER_RE.captures(&s) {
-                        None => Ok(N::symbol(&s)),
-                        Some(m) => match m.get(2) {
-                            None => Ok(N::new(s.parse::<BigInt>().map_err(|_| {
-                                io_syntax_error(&format!("Invalid signed-integer number: {:?}", s))
-                            })?)),
-                            Some(_) => {
-                                if let Some(maybe_f) = m.get(7) {
-                                    let s = m[1].to_owned() + &m[3];
-                                    if maybe_f.range().is_empty() {
-                                        Ok(N::new(s.parse::<f64>().map_err(|_| {
-                                            io_syntax_error(&format!(
-                                                "Invalid double-precision number: {:?}",
-                                                s
-                                            ))
-                                        })?))
-                                    } else {
-                                        Ok(N::new(s.parse::<f32>().map_err(|_| {
-                                            io_syntax_error(&format!(
-                                                "Invalid single-precision number: {:?}",
-                                                s
-                                            ))
-                                        })?))
-                                    }
-                                } else {
-                                    panic!("Internal error: cannot analyze number {:?}", s)
-                                }
-                            }
-                        },
-                    };
+        while !self.delimiter_follows()? {
+            bs.push(self.next_byte()?);
+        }
+        let s = decode_utf8(bs)?;
+        match NUMBER_RE.captures(&s) {
+            None => Ok(N::symbol(&s)),
+            Some(m) => match m.get(2) {
+                None => Ok(N::new(s.parse::<BigInt>().map_err(|_| {
+                    io_syntax_error(&format!("Invalid signed-integer number: {:?}", s))
+                })?)),
+                Some(_) => {
+                    if let Some(maybe_f) = m.get(7) {
+                        let s = m[1].to_owned() + &m[3];
+                        if maybe_f.range().is_empty() {
+                            Ok(N::new(s.parse::<f64>().map_err(|_| {
+                                io_syntax_error(&format!(
+                                    "Invalid double-precision number: {:?}",
+                                    s
+                                ))
+                            })?))
+                        } else {
+                            Ok(N::new(s.parse::<f32>().map_err(|_| {
+                                io_syntax_error(&format!(
+                                    "Invalid single-precision number: {:?}",
+                                    s
+                                ))
+                            })?))
+                        }
+                    } else {
+                        panic!("Internal error: cannot analyze number {:?}", s)
+                    }
                 }
-                c => {
-                    self.skip()?;
-                    bs.push(c)
-                }
-            }
+            },
         }
     }
 }
@@ -441,8 +449,8 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
             b'#' => {
                 self.skip()?;
                 match self.next_byte()? {
-                    b'f' => N::new(false),
-                    b't' => N::new(true),
+                    b'f' => { self.require_delimiter("Delimiter must follow #f")?; N::new(false) }
+                    b't' => { self.require_delimiter("Delimiter must follow #t")?; N::new(true) }
                     b'{' => self.read_set(read_annotations)?,
                     b'"' => self.read_literal_binary()?,
                     b'x' => match self.next_byte()? {
