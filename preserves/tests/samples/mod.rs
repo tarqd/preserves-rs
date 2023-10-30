@@ -10,7 +10,6 @@ pub struct TestCases {
 pub enum TestCase {
     Test(#[serde(with = "serde_bytes")] Vec<u8>, IOValue),
     NondeterministicTest(#[serde(with = "serde_bytes")] Vec<u8>, IOValue),
-    DecodeTest(#[serde(with = "serde_bytes")] Vec<u8>, IOValue),
     ParseError(String),
     ParseShort(String),
     ParseEOF(String),
