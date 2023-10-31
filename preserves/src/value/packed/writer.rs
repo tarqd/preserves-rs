@@ -289,7 +289,7 @@ impl Writer for BinaryOrderWriter {
 macro_rules! fits_in_bytes {
     ($v:ident, $limit:literal) => {{
         let bits = $limit * 8 - 1;
-        $v >= -(2 << bits) && $v < (2 << bits)
+        $v >= -(1 << bits) && $v < (1 << bits)
     }};
 }
 
