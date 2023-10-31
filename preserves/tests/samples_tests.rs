@@ -124,38 +124,27 @@ fn run() -> io::Result<()> {
     let mut d = src.packed_iovalues().configured(true);
     let tests: TestCases = deserialize_from_value(&d.next().unwrap().unwrap()).unwrap();
 
-    for (Symbol(ref name), ref case) in tests.tests {
+    for (Symbol(name), case) in tests.tests {
         println!("{:?} ==> {:?}", name, case);
         match case {
-            TestCase::Test(ref bin, ref val) => {
+            TestCase::Test(bin, val) => {
                 assert_eq!(
-                    &decode_all(&PackedWriter::encode_iovalue(val)?[..])?,
+                    &decode_all(&PackedWriter::encode_iovalue(&val)?[..])?,
                     &[val.clone()]
                 );
                 assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
-                assert_eq!(&PackedWriter::encode_iovalue(val)?, bin);
+                assert_eq!(&PackedWriter::encode_iovalue(&val)?, &bin);
             }
-            TestCase::NondeterministicTest(ref bin, ref val) => {
-                // The test cases in samples.pr are carefully written
-                // so that while strictly "nondeterministic", the
-                // order of keys in encoded dictionaries follows
-                // Preserves canonical order.
-                assert_eq!(&PackedWriter::encode_iovalue(val)?, bin);
+            TestCase::NondeterministicTest(bin, val) => {
+                assert_eq!(&PackedWriter::encode_iovalue(&val)?, &bin);
                 assert_eq!(
-                    &decode_all(&PackedWriter::encode_iovalue(val)?[..])?,
-                    &[val.clone()]
-                );
-                assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
-            }
-            TestCase::DecodeTest(ref bin, ref val) => {
-                assert_eq!(
-                    &decode_all(&PackedWriter::encode_iovalue(val)?[..])?,
+                    &decode_all(&PackedWriter::encode_iovalue(&val)?[..])?,
                     &[val.clone()]
                 );
                 assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
             }
             TestCase::ParseError(text) => {
-                match parse_all(text) {
+                match parse_all(&text) {
                     Ok(_) => panic!("Unexpected success"),
                     Err(e) => {
                         if is_syntax_io_error(&e) {
@@ -185,7 +174,7 @@ fn run() -> io::Result<()> {
                     .next()
                     .is_none());
             }
-            TestCase::DecodeError(ref bin) => {
+            TestCase::DecodeError(bin) => {
                 match decode_all(&bin[..]) {
                     Ok(_) => panic!("Unexpected success"),
                     Err(e) => {
@@ -197,8 +186,8 @@ fn run() -> io::Result<()> {
                     }
                 }
             }
-            TestCase::DecodeShort(ref bin) => {
-                assert!(if let Err(e) = BytesBinarySource::new(bin)
+            TestCase::DecodeShort(bin) => {
+                assert!(if let Err(e) = BytesBinarySource::new(&bin)
                     .packed_iovalues()
                     .configured(true)
                     .next()
@@ -209,8 +198,8 @@ fn run() -> io::Result<()> {
                     false
                 })
             }
-            TestCase::DecodeEOF(ref bin) => {
-                assert!(BytesBinarySource::new(bin)
+            TestCase::DecodeEOF(bin) => {
+                assert!(BytesBinarySource::new(&bin)
                     .packed_iovalues()
                     .configured(true)
                     .next()
