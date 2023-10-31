@@ -26,7 +26,8 @@ SignedInteger :=  int
 
 Embedded      :=  `#!` Value
 Annotated     :=  Annotation Value
-Annotation    :=  `@` Value | `;` «any unicode scalar except cr or lf»* (cr | lf)
+Annotation    :=  `@` Value | `#` ((space | tab) linecomment) (cr | lf)
+linecomment   :=  «any unicode scalar except cr or lf»*
 
 escaped       :=  `\\` | `\/` | `\b` | `\f` | `\n` | `\r` | `\t` | `\u` hex hex hex hex
 binescaped    :=  `\\` | `\/` | `\b` | `\f` | `\n` | `\r` | `\t` | `\x` hex hex
