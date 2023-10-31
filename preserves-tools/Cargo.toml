@@ -1,6 +1,6 @@
 [package]
 name = "preserves-tools"
-version = "3.990.1"
+version = "4.991.0"
 authors = ["Tony Garnock-Jones <tonyg@leastfixedpoint.com>"]
 edition = "2018"
 description = "Command-line utilities for working with Preserves documents."
@@ -9,9 +9,9 @@ repository = "https://gitlab.com/preserves/preserves"
 license = "Apache-2.0"
 
 [dependencies]
-preserves = { path = "../preserves", version = "3.990"}
-preserves-path = { path = "../preserves-path", version = "4.990"}
-preserves-schema = { path = "../preserves-schema", version = "3.990"}
+preserves = { path = "../preserves", version = "4.991.0"}
+preserves-path = { path = "../preserves-path", version = "4.991.0"}
+preserves-schema = { path = "../preserves-schema", version = "4.991.0"}
 
 bytes = "1.0"
 clap = { version = "3", features = ["derive"] }
