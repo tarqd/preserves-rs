@@ -103,6 +103,7 @@ pub use repr::ValueClass;
 pub use ser::to_value;
 pub use ser::Serializer;
 pub use text::TextReader;
+pub use text::ToplevelWhitespaceMode;
 pub use text::TextWriter;
 pub use writer::Writer;
 

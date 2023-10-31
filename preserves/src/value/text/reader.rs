@@ -40,7 +40,22 @@ pub struct TextReader<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, 
     pub source: &'src mut S,
     /// Decoder for producing Rust values embedded in the text.
     pub dec: Dec,
+    /// Treatment of whitespace before a toplevel term.
+    pub toplevel_whitespace_mode: ToplevelWhitespaceMode,
     phantom: PhantomData<&'de N>,
+}
+
+/// [TextReader] chooses `Document` mode to treat whitespace preceding end-of-file as a "no
+/// more values" non-error situation, or `Value` mode to treat it as an "expected more input"
+/// situation.
+///
+/// The Preserves syntax for `Value` treats any input at all, even whitespace, as an indicator
+/// that a term is to follow. However, when using a TextReader to parse a *series* of `Value`s
+/// in a `Document`, whitespace followed by EOF is to be treated as the permitted optional
+/// whitespace at the end of a `Document.
+pub enum ToplevelWhitespaceMode {
+    Document,
+    Value,
 }
 
 fn decode_utf8(bs: Vec<u8>) -> io::Result<String> {
@@ -63,8 +78,14 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
         TextReader {
             source,
             dec,
+            toplevel_whitespace_mode: ToplevelWhitespaceMode::Document,
             phantom: PhantomData,
         }
+    }
+
+    pub fn toplevel_whitespace_mode(mut self, new_mode: ToplevelWhitespaceMode) -> Self {
+        self.toplevel_whitespace_mode = new_mode;
+        self
     }
 
     fn peek(&mut self) -> io::Result<u8> {
@@ -437,11 +458,18 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
 {
     fn next(&mut self, read_annotations: bool) -> io::Result<Option<N>> {
         'restart: loop {
+            match self.toplevel_whitespace_mode {
+                ToplevelWhitespaceMode::Document => self.skip_whitespace(),
+                ToplevelWhitespaceMode::Value => (),
+            }
             match self.peek() {
                 Err(e) if is_eof_io_error(&e) => return Ok(None),
                 _ => (),
             }
-            self.skip_whitespace();
+            match self.toplevel_whitespace_mode {
+                ToplevelWhitespaceMode::Document => (),
+                ToplevelWhitespaceMode::Value => self.skip_whitespace(),
+            }
             return Ok(Some(match self.peek()? {
                 b'"' => {
                     self.skip()?;

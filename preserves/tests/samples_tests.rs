@@ -7,6 +7,7 @@ use preserves::value::IOBinarySource;
 use preserves::value::IOValue;
 use preserves::value::PackedWriter;
 use preserves::value::Reader;
+use preserves::value::ToplevelWhitespaceMode;
 use std::io;
 use std::iter::Iterator;
 
@@ -158,6 +159,7 @@ fn run() -> io::Result<()> {
             TestCase::ParseShort(text) => {
                 assert!(if let Err(e) = BytesBinarySource::new(text.as_bytes())
                     .text_iovalues()
+                    .toplevel_whitespace_mode(ToplevelWhitespaceMode::Value)
                     .configured(true)
                     .next()
                     .unwrap()
@@ -170,6 +172,7 @@ fn run() -> io::Result<()> {
             TestCase::ParseEOF(text) => {
                 assert!(BytesBinarySource::new(text.as_bytes())
                     .text_iovalues()
+                    .toplevel_whitespace_mode(ToplevelWhitespaceMode::Value)
                     .configured(true)
                     .next()
                     .is_none());

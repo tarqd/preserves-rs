@@ -14,6 +14,7 @@ pub mod reader;
 pub mod writer;
 
 pub use reader::TextReader;
+pub use reader::ToplevelWhitespaceMode;
 pub use writer::TextWriter;
 
 use crate::value::reader::BytesBinarySource;
