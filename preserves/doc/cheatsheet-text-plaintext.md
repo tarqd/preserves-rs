@@ -3,14 +3,15 @@ Document      :=  Value ws
 Value         :=  ws (Record | Collection | Atom | Embedded | Annotated)
 Collection    :=  Sequence | Dictionary | Set
 Atom          :=  Boolean | ByteString | String | QuotedSymbol | Symbol | Number
-ws            :=  (space | tab | cr | lf | `,`)*
+ws            :=  (space | tab | cr | lf)*
+commas        :=  (ws `,`)* ws
 delimiter     :=  ws | `<` | `>` | `[` | `]` | `{` | `}`
-                     | `#` | `:` | `"` | `|` | `@` | `;`
+                     | `#` | `:` | `"` | `|` | `@` | `;` | `,`
 
 Record        :=  `<` Value+ ws `>`
-Sequence      :=  `[` Value* ws `]`
-Dictionary    :=  `{` (Value ws `:` Value)* ws `}`
-Set           :=  `#{` Value* ws `}`
+Sequence      :=  `[` (commas Value)* commas `]`
+Set           :=  `#{` (commas Value)* commas `}`
+Dictionary    :=  `{` (commas Value ws `:` Value)* commas `}`
 
 Boolean       :=  `#t` | `#f`
 ByteString    :=  `#"` binchar* `"`
