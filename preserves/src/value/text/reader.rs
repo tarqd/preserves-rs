@@ -103,10 +103,18 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
     }
 
     fn skip_whitespace(&mut self) {
+        self.skip_whitespace_and_maybe_commas(false)
+    }
+
+    fn skip_whitespace_and_maybe_commas(&mut self, skip_commas: bool) {
         // Deliberately swallows errors.
         while let Ok(c) = self.peek() {
             match c {
-                b' ' | b'\t' | b'\r' | b'\n' | b',' => {
+                b' ' | b'\t' | b'\r' | b'\n' => {
+                    let _ = self.skip();
+                    ()
+                }
+                b',' if skip_commas => {
                     let _ = self.skip();
                     ()
                 }
@@ -343,10 +351,10 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
         }
     }
 
-    fn upto(&mut self, delimiter: u8, read_annotations: bool) -> io::Result<Vec<N>> {
+    fn upto(&mut self, delimiter: u8, read_annotations: bool, skip_commas: bool) -> io::Result<Vec<N>> {
         let mut vs = Vec::new();
         loop {
-            self.skip_whitespace();
+            self.skip_whitespace_and_maybe_commas(skip_commas);
             if self.peek()? == delimiter {
                 self.skip()?;
                 return Ok(vs);
@@ -356,7 +364,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
     }
 
     fn read_set(&mut self, read_annotations: bool) -> io::Result<N> {
-        let items = self.upto(b'}', read_annotations)?;
+        let items = self.upto(b'}', read_annotations, true)?;
         let mut s = Set::<N>::new();
         for i in items {
             if s.contains(&i) {
@@ -370,7 +378,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
     fn read_dictionary(&mut self, read_annotations: bool) -> io::Result<N> {
         let mut d = Map::new();
         loop {
-            self.skip_whitespace();
+            self.skip_whitespace_and_maybe_commas(true);
             if self.peek()? == b'}' {
                 self.skip()?;
                 return Ok(N::new(d));
@@ -534,7 +542,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
                 }
                 b'<' => {
                     self.skip()?;
-                    let vs = self.upto(b'>', read_annotations)?;
+                    let vs = self.upto(b'>', read_annotations, false)?;
                     if vs.is_empty() {
                         return Err(io_syntax_error("Missing record label"));
                     }
@@ -542,7 +550,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
                 }
                 b'[' => {
                     self.skip()?;
-                    N::new(self.upto(b']', read_annotations)?)
+                    N::new(self.upto(b']', read_annotations, true)?)
                 }
                 b'{' => {
                     self.skip()?;
@@ -551,6 +559,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
                 b'>' => return Err(io_syntax_error("Unexpected >")),
                 b']' => return Err(io_syntax_error("Unexpected ]")),
                 b'}' => return Err(io_syntax_error("Unexpected }")),
+                b',' => return Err(io_syntax_error("Unexpected ,")),
                 other => {
                     self.skip()?;
                     self.read_raw_symbol_or_number(vec![other])?
@@ -629,6 +638,18 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
                     return Err(syntax_error("Missing expected key/value separator"));
                 }
             }
+            B::Type {
+                closing: Some(B::Item::DictionaryValue),
+                opening: Some(B::Item::DictionaryKey),
+            } => self.skip_whitespace_and_maybe_commas(true),
+            B::Type {
+                closing: Some(B::Item::SetValue),
+                opening: Some(B::Item::SetValue),
+            } => self.skip_whitespace_and_maybe_commas(true),
+            B::Type {
+                closing: Some(B::Item::SequenceValue),
+                opening: Some(B::Item::SequenceValue),
+            } => self.skip_whitespace_and_maybe_commas(true),
             _ => (),
         }
         Ok(())
