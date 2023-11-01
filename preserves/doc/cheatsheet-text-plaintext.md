@@ -1,18 +1,19 @@
 ```text
 Document      :=  Value ws
-Value         :=  ws (Record | Collection | Atom | Embedded | Annotated)
+Value         :=  ws (Record | Collection | Embedded | Annotated | Atom)
 Collection    :=  Sequence | Dictionary | Set
-Atom          :=  Boolean | ByteString | String | QuotedSymbol | Symbol | Number
-ws            :=  (space | tab | cr | lf)*
-commas        :=  (ws `,`)* ws
-delimiter     :=  ws | `<` | `>` | `[` | `]` | `{` | `}`
-                     | `#` | `:` | `"` | `|` | `@` | `;` | `,`
 
 Record        :=  `<` Value+ ws `>`
 Sequence      :=  `[` (commas Value)* commas `]`
 Set           :=  `#{` (commas Value)* commas `}`
 Dictionary    :=  `{` (commas Value ws `:` Value)* commas `}`
+commas        :=  (ws `,`)* ws
 
+Embedded      :=  `#!` Value
+Annotated     :=  Annotation Value
+Annotation    :=  `@` Value | `#` ((space | tab) linecomment) (cr | lf)
+
+Atom          :=  Boolean | ByteString | String | QuotedSymbol | Symbol | Number
 Boolean       :=  `#t` | `#f`
 ByteString    :=  `#"` binchar* `"`
                |  `#x"` (ws hex hex)* ws `"`
@@ -24,11 +25,6 @@ Number        :=  Float | Double | SignedInteger
 Float         :=  flt (`f`|`F`) | `#xf"` (ws hex hex)4 ws `"`
 Double        :=  flt | `#xd"` (ws hex hex)8 ws `"`
 SignedInteger :=  int
-
-Embedded      :=  `#!` Value
-Annotated     :=  Annotation Value
-Annotation    :=  `@` Value | `#` ((space | tab) linecomment) (cr | lf)
-linecomment   :=  «any unicode scalar except cr or lf»*
 
 escaped       :=  `\\` | `\/` | `\b` | `\f` | `\n` | `\r` | `\t` | `\u` hex hex hex hex
 binescaped    :=  `\\` | `\/` | `\b` | `\f` | `\n` | `\r` | `\t` | `\x` hex hex
@@ -45,4 +41,9 @@ int           :=  (`-`|`+`) (`0`..`9`)+
 frac          :=  `.` (`0`..`9`)+
 exp           :=  (`e`|`E`) (`-`|`+`) (`0`..`9`)+
 hex           :=  `A`..`F` | `a`..`f` | `0`..`9`
+
+ws            :=  (space | tab | cr | lf)*
+delimiter     :=  ws | `<` | `>` | `[` | `]` | `{` | `}`
+                     | `#` | `:` | `"` | `|` | `@` | `;` | `,`
+linecomment   :=  «any unicode scalar except cr or lf»*
 ```
