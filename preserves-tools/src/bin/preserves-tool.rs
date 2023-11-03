@@ -177,9 +177,16 @@ enum Subcommand {
 #[derive(Clone, Debug, Parser)]
 #[clap(name = "preserves-tool")]
 #[clap(version)]
+#[clap(args_conflicts_with_subcommands = true)]
+/// Swiss-army knife tool for working with Preserves data.
+/// See https://preserves.dev/.
+/// If no subcommand is specified, the default subcommand will be `convert`.
 struct CommandLine {
     #[clap(subcommand)]
-    command: Subcommand,
+    command: Option<Subcommand>,
+
+    #[clap(flatten, next_help_heading="OPTIONS FOR DEFAULT SUBCOMMAND convert")]
+    convert: Convert,
 }
 
 fn print_completions<G: Generator>(gen: G, cmd: &mut Command) {
@@ -189,12 +196,15 @@ fn print_completions<G: Generator>(gen: G, cmd: &mut Command) {
 fn main() -> io::Result<()> {
     let args = CommandLine::parse();
     Ok(match args.command {
-        Subcommand::Completions { shell } => {
-            let mut cmd = CommandLine::into_app();
-            print_completions(shell, &mut cmd);
+        Some(subcommand) => match subcommand {
+            Subcommand::Completions { shell } => {
+                let mut cmd = CommandLine::into_app();
+                print_completions(shell, &mut cmd);
+            }
+            Subcommand::Convert(c) => convert(c)?,
+            Subcommand::Quote(q) => quote(q)?,
         }
-        Subcommand::Convert(c) => convert(c)?,
-        Subcommand::Quote(q) => quote(q)?,
+        None => convert(args.convert)?,
     })
 }
 
