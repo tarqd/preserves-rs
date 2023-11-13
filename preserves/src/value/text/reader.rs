@@ -520,6 +520,15 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
                                 continue 'restart;
                             }
                         }
+                        b'\n' | b'\r' => {
+                            if read_annotations {
+                                let mut annotations = vec![N::new("")];
+                                self.gather_annotations(&mut annotations)?;
+                                self.prepend_annotations_to_next(annotations)?
+                            } else {
+                                continue 'restart;
+                            }
+                        }
                         b'f' => { self.require_delimiter("Delimiter must follow #f")?; N::new(false) }
                         b't' => { self.require_delimiter("Delimiter must follow #t")?; N::new(true) }
                         b'{' => self.read_set(read_annotations)?,
