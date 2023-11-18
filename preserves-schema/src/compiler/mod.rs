@@ -16,11 +16,11 @@
 //!
 //!     let mut gen_dir = buildroot.clone();
 //!     gen_dir.push("src/schemas");
-//!     let mut c = CompilerConfig::new(gen_dir, "crate::schemas".to_owned());
+//!     let mut c = CompilerConfig::new("crate::schemas".to_owned());
 //!
 //!     let inputs = expand_inputs(&vec![PATH_TO_PRB_FILE.to_owned()])?;
 //!     c.load_schemas_and_bundles(&inputs, &vec![])?;
-//!     compile(&c)
+//!     compile(&c, &mut CodeCollector::files(gen_dir))
 //! }
 //! ```
 //!
@@ -153,13 +153,31 @@ impl ExternalModule {
     }
 }
 
+/// Used to collect output from the compiler.
+pub enum CodeModuleCollector<'a> {
+    /// Default file-based code emitter.
+    Files {
+        /// Where output Rust code files will be placed.
+        output_dir: PathBuf,
+    },
+    Custom {
+        /// Used to collect the various produced source files.
+        /// Useful for when compiling in e.g. proc_macro context.
+        collect_output: &'a mut dyn FnMut(Option<&ModulePath>, &str) -> io::Result<()>,
+    },
+}
+
+/// Used to configure and collect output from the compiler.
+pub struct CodeCollector<'a> {
+    pub emit_mod_declarations: bool,
+    pub collect_module: CodeModuleCollector<'a>,
+}
+
 /// Main entry point to the compiler.
 #[derive(Debug)]
 pub struct CompilerConfig {
     /// All known Schema modules, indexed by [ModulePath] and annotated with a [Purpose].
     pub bundle: Map<ModulePath, (Schema, Purpose)>,
-    /// Where output Rust code files will be placed.
-    pub output_dir: PathBuf,
     /// Fully-qualified Rust module prefix to use for each generated module.
     pub fully_qualified_module_prefix: String,
     /// Rust module path to the [preserves_schema::support][crate::support] module.
@@ -230,7 +248,9 @@ fn bundle_prefix(i: &PathBuf) -> io::Result<&str> {
 ///
 /// If `i` holds a [Schema], then the file stem of `i` is used as the module name when placing
 /// the schema in `bundle`.
-pub fn load_schema_or_bundle(bundle: &mut Map<ModulePath, Schema>, i: &PathBuf) -> io::Result<()> {
+///
+/// Returns true if it was a schema, false if it was a bundle.
+pub fn load_schema_or_bundle(bundle: &mut Map<ModulePath, Schema>, i: &PathBuf) -> io::Result<bool> {
     let mut f = File::open(&i)?;
     let mut bs = vec![];
     f.read_to_end(&mut bs)?;
@@ -241,11 +261,13 @@ pub fn load_schema_or_bundle(bundle: &mut Map<ModulePath, Schema>, i: &PathBuf) 
 ///
 /// If `input` corresponds to a [Schema], then `prefix` is used as its module name; otherwise,
 /// it's a [Bundle], and `prefix` is ignored.
+///
+/// Returns true if it was a schema, false if it was a bundle.
 pub fn load_schema_or_bundle_bin(
     bundle: &mut Map<ModulePath, Schema>,
     prefix: &str,
     input: &[u8],
-) -> io::Result<()> {
+) -> io::Result<bool> {
     let mut src = BytesBinarySource::new(input);
     let mut reader = src.packed_iovalues();
     let blob = reader.demand_next(false)?;
@@ -253,27 +275,26 @@ pub fn load_schema_or_bundle_bin(
 
     if let Ok(s) = language.parse(&blob) {
         bundle.insert(vec![prefix.to_owned()], s);
+        Ok(true)
     } else if let Ok(Bundle { modules }) = language.parse(&blob) {
         for (ModulePath(k), v) in modules.0 {
             bundle.insert(k, v);
         }
+        Ok(false)
     } else {
-        return Err(io::Error::new(
+        Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!("Invalid schema binary blob {:?}", prefix),
-        ));
+        ))
     }
-
-    Ok(())
 }
 
 impl CompilerConfig {
-    /// Construct a [CompilerConfig] configured to send output files to `output_dir`, and to
-    /// use `fully_qualified_module_prefix` as the Rust module prefix for generated code.
-    pub fn new(output_dir: PathBuf, fully_qualified_module_prefix: String) -> Self {
+    /// Construct a [CompilerConfig] configured to use `fully_qualified_module_prefix` as the
+    /// Rust module prefix for generated code.
+    pub fn new(fully_qualified_module_prefix: String) -> Self {
         CompilerConfig {
             bundle: Map::new(),
-            output_dir,
             fully_qualified_module_prefix,
             support_crate: "preserves_schema".to_owned(),
             external_modules: Map::new(),
@@ -361,18 +382,54 @@ pub fn expand_inputs(globs: &Vec<String>) -> io::Result<Vec<PathBuf>> {
     Ok(result)
 }
 
-fn write_if_changed(output_path: &PathBuf, contents: &[u8]) -> io::Result<()> {
-    if output_path.exists() {
-        if let Ok(mut f) = File::open(output_path) {
-            let mut existing_contents = Vec::new();
-            f.read_to_end(&mut existing_contents)?;
-            if existing_contents == contents {
-                return Ok(());
+impl<'a> CodeCollector<'a> {
+    /// Construct a [CodeCollector] that collects output Rust modules directly into the file
+    /// system tree rooted at `output_dir`.
+    pub fn files(output_dir: PathBuf) -> Self {
+        CodeCollector {
+            emit_mod_declarations: true,
+            collect_module: CodeModuleCollector::Files { output_dir },
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn collect_output(&mut self, module: Option<&ModulePath>, contents: &str) -> io::Result<()> {
+        match &mut self.collect_module {
+            CodeModuleCollector::Files { output_dir } => {
+                let mut output_path = output_dir.clone();
+                if let Some(k) = module {
+                    output_path.extend(k);
+                    let module_name = output_path
+                        .file_stem()
+                        .unwrap()
+                        .to_str()
+                        .unwrap()
+                        .to_owned();
+                    let module_name = names::render_modname(&module_name);
+                    output_path.set_file_name(format!("{}.rs", module_name));
+                } else {
+                    output_path.push("mod.rs");
+                }
+                DirBuilder::new().recursive(true).create(output_path.parent().unwrap())?;
+
+                if output_path.exists() {
+                    if let Ok(mut f) = File::open(&output_path) {
+                        let mut existing_contents = String::new();
+                        f.read_to_string(&mut existing_contents)?;
+                        if existing_contents == contents {
+                            return Ok(());
+                        }
+                    }
+                }
+
+                let mut f = File::create(output_path)?;
+                f.write_all(contents.as_bytes())
+            }
+            CodeModuleCollector::Custom { collect_output } => {
+                collect_output(module, contents)
             }
         }
     }
-    let mut f = File::create(output_path)?;
-    f.write_all(contents)
 }
 
 impl Ref {
@@ -395,27 +452,13 @@ impl Schema {
 }
 
 /// Main entry point: runs the compilation process.
-pub fn compile(config: &CompilerConfig) -> io::Result<()> {
+pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> io::Result<()> {
     let mut b = BundleContext::new(config);
 
     for (k, (v, module_purpose)) in config.bundle.iter() {
         if *module_purpose != Purpose::Codegen {
             continue;
         }
-
-        let mut output_path = config.output_dir.clone();
-        output_path.extend(k);
-        let module_name = output_path
-            .file_stem()
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .to_owned();
-        let module_name = names::render_modname(&module_name);
-        output_path.set_file_name(format!("{}.rs", module_name));
-        DirBuilder::new()
-            .recursive(true)
-            .create(output_path.parent().unwrap())?;
 
         //---------------------------------------------------------------------------
 
@@ -476,13 +519,11 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
 
         {
             let contents = lines.join("\n");
-            write_if_changed(&output_path, contents.as_bytes())?;
+            emitter.collect_output(Some(k), &contents)?;
         }
     }
 
     {
-        let mut mod_rs = config.output_dir.clone();
-        mod_rs.extend(vec!["mod.rs"]);
         let mut lines = Vec::new();
 
         if config.rustfmt_skip {
@@ -490,16 +531,18 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
             lines.push("".to_owned());
         }
 
-        for (modpath, (_, module_purpose)) in config.bundle.iter() {
-            if *module_purpose != Purpose::Codegen {
-                continue;
+        if emitter.emit_mod_declarations {
+            for (modpath, (_, module_purpose)) in config.bundle.iter() {
+                if *module_purpose != Purpose::Codegen {
+                    continue;
+                }
+                lines.push(format!(
+                    "pub mod {};",
+                    names::render_modname(modpath.last().unwrap())
+                ));
             }
-            lines.push(format!(
-                "pub mod {};",
-                names::render_modname(modpath.last().unwrap())
-            ));
+            lines.push("".to_owned());
         }
-        lines.push("".to_owned());
 
         lines.push(format!(
             "use {}::support as _support;",
@@ -586,7 +629,7 @@ pub fn compile(config: &CompilerConfig) -> io::Result<()> {
         lines.push("".to_owned());
 
         let contents = lines.join("\n");
-        write_if_changed(&mod_rs, contents.as_bytes())?;
+        emitter.collect_output(None, &contents)?;
     }
 
     Ok(())

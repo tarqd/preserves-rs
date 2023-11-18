@@ -6,7 +6,11 @@ use std::io::ErrorKind;
 use std::path::PathBuf;
 use structopt::StructOpt;
 
-use preserves_schema::compiler::{compile, expand_inputs, CompilerConfig, ExternalModule};
+use preserves_schema::compiler::CodeCollector;
+use preserves_schema::compiler::CompilerConfig;
+use preserves_schema::compiler::ExternalModule;
+use preserves_schema::compiler::compile;
+use preserves_schema::compiler::expand_inputs;
 
 #[derive(Clone, StructOpt, Debug)]
 struct CommandLine {
@@ -33,7 +37,7 @@ struct CommandLine {
 
 fn main() -> Result<(), Error> {
     let args = CommandLine::from_args();
-    let mut config = CompilerConfig::new(args.output_dir, args.prefix);
+    let mut config = CompilerConfig::new(args.prefix);
     for alias in args.module {
         let (modulepath_str, target) = {
             let pieces: Vec<&str> = alias.split('=').collect();
@@ -56,5 +60,5 @@ fn main() -> Result<(), Error> {
         &expand_inputs(&args.input_glob)?,
         &expand_inputs(&args.xref)?,
     )?;
-    compile(&config)
+    compile(&config, &mut CodeCollector::files(args.output_dir))
 }

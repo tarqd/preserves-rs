@@ -34,7 +34,7 @@ impl Env {
         Default::default()
     }
 
-    pub fn load_bundle(&mut self, filename: &std::path::PathBuf) -> io::Result<()> {
+    pub fn load_bundle(&mut self, filename: &std::path::PathBuf) -> io::Result<bool> {
         load_schema_or_bundle(&mut self.0, filename)
     }
 

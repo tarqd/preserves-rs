@@ -1,0 +1,18 @@
+[package]
+name = "preserves-schema-macros"
+version = "0.992.0"
+edition = "2018"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+preserves = { path = "../preserves", version = "4.992.1" }
+preserves-schema = { path = "../preserves-schema", version = "4.992.0" }
+
+proc-macro2 = { version = "1", features = ["span-locations"] }
+quote = "1"
+syn = { version = "2", features = ["parsing", "extra-traits", "full"] }
+
+[package.metadata.workspaces]
+independent = true

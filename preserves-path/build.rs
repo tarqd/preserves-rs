@@ -9,10 +9,10 @@ fn main() -> Result<(), Error> {
     let mut gen_dir = buildroot.clone();
     gen_dir.push("src/schemas");
 
-    let mut c = CompilerConfig::new(gen_dir, "crate::schemas".to_owned());
+    let mut c = CompilerConfig::new("crate::schemas".to_owned());
 
     let inputs = expand_inputs(&vec!["path.bin".to_owned()])?;
     c.load_schemas_and_bundles(&inputs, &vec![])?;
 
-    compile(&c)
+    compile(&c, &mut CodeCollector::files(gen_dir))
 }
