@@ -8,7 +8,7 @@ proc-macro = true
 
 [dependencies]
 preserves = { path = "../preserves", version = "4.992.1" }
-preserves-schema = { path = "../preserves-schema", version = "4.992.0" }
+preserves-schema = { path = "../preserves-schema", version = "5.992.0" }
 
 proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"
