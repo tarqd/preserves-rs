@@ -311,7 +311,7 @@ impl<W: io::Write> Writer for TextWriter<W> {
         write!(
             self.w,
             "#[{}]",
-            base64::encode_config(v, base64::STANDARD_NO_PAD)
+            base64::encode_config(v, base64::URL_SAFE_NO_PAD)
         )
     }
 
