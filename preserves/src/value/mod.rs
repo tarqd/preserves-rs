@@ -89,7 +89,6 @@ pub use repr::Domain;
 pub use repr::Double;
 pub use repr::DummyValue;
 pub use repr::Embeddable;
-pub use repr::Float;
 pub use repr::IOValue;
 pub use repr::Map;
 pub use repr::NestedValue;

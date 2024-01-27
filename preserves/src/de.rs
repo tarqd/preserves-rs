@@ -163,7 +163,7 @@ impl<'r, 'de, 'a, R: Reader<'de, IOValue>> serde::de::Deserializer<'de>
     where
         V: Visitor<'de>,
     {
-        visitor.visit_f32(self.read.next_f32()?)
+        visitor.visit_f32(self.read.next_f64()? as f32)
     }
 
     fn deserialize_f64<V>(self, visitor: V) -> Result<V::Value>

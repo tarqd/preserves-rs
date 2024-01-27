@@ -2,7 +2,7 @@
 //! each specific transfer syntax.
 
 use super::boundary as B;
-use super::repr::{Double, Float, NestedValue, Value};
+use super::repr::{Double, NestedValue, Value};
 use super::signed_integer::SignedIntegerRepr;
 use super::DomainEncode;
 use num::bigint::BigInt;
@@ -39,8 +39,6 @@ pub trait Writer: Sized {
     #[doc(hidden)]
     fn write_bool(&mut self, v: bool) -> io::Result<()>;
 
-    #[doc(hidden)]
-    fn write_f32(&mut self, v: f32) -> io::Result<()>;
     #[doc(hidden)]
     fn write_f64(&mut self, v: f64) -> io::Result<()>;
 
@@ -141,7 +139,6 @@ pub trait Writer: Sized {
     ) -> io::Result<()> {
         match v {
             Value::Boolean(b) => self.write_bool(*b),
-            Value::Float(Float(f)) => self.write_f32(*f),
             Value::Double(Double(d)) => self.write_f64(*d),
             Value::SignedInteger(n) => match n.repr() {
                 SignedIntegerRepr::I128(i) => self.write_i128(*i),

@@ -202,7 +202,6 @@ fn simple_pattern_parser(
         SimplePattern::Atom { atom_kind: k } => {
             let converter = match &**k {
                 AtomKind::Boolean => "to_boolean",
-                AtomKind::Float => "to_float",
                 AtomKind::Double => "to_double",
                 AtomKind::SignedInteger => "to_signedinteger",
                 AtomKind::String => "to_string",

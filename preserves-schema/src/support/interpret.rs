@@ -136,7 +136,6 @@ impl<V: NestedValue> SimplePattern<V> {
             SimplePattern::Any => Some(DynField::Simple(v.clone())),
             SimplePattern::Atom { atom_kind } => match &**atom_kind {
                 AtomKind::Boolean => v.value().is_boolean().then(|| DynField::Simple(v.clone())),
-                AtomKind::Float => v.value().is_float().then(|| DynField::Simple(v.clone())),
                 AtomKind::Double => v.value().is_double().then(|| DynField::Simple(v.clone())),
                 AtomKind::SignedInteger => v
                     .value()

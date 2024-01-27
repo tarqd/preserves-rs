@@ -206,25 +206,19 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
         }
     }
 
-    fn read_hex_float(&mut self, bytecount: usize) -> io::Result<N> {
+    fn read_hex_float(&mut self) -> io::Result<N> {
         if self.next_byte()? != b'"' {
             return Err(io_syntax_error(
                 "Missing open-double-quote in hex-encoded floating-point number",
             ));
         }
         let bs = self.read_hex_binary()?;
-        if bs.len() != bytecount {
+        if bs.len() != 8 {
             return Err(io_syntax_error(
                 "Incorrect number of bytes in hex-encoded floating-point number",
             ));
         }
-        match bytecount {
-            4 => Ok(Value::from(f32::from_bits(u32::from_be_bytes(bs.try_into().unwrap()))).wrap()),
-            8 => Ok(Value::from(f64::from_bits(u64::from_be_bytes(bs.try_into().unwrap()))).wrap()),
-            _ => Err(io_syntax_error(
-                "Unsupported byte count in hex-encoded floating-point number",
-            )),
-        }
+        Ok(Value::from(f64::from_bits(u64::from_be_bytes(bs.try_into().unwrap()))).wrap())
     }
 
     fn read_stringlike<X, H, R>(
@@ -421,7 +415,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
     fn read_raw_symbol_or_number(&mut self, mut bs: Vec<u8>) -> io::Result<N> {
         lazy_static! {
             static ref NUMBER_RE: regex::Regex =
-                regex::Regex::new(r"^([-+]?\d+)(((\.\d+([eE][-+]?\d+)?)|([eE][-+]?\d+))([fF]?))?$")
+                regex::Regex::new(r"^([-+]?\d+)((\.\d+([eE][-+]?\d+)?)|([eE][-+]?\d+))?$")
                     .unwrap();
         }
         while !self.delimiter_follows()? {
@@ -432,30 +426,9 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
             None => Ok(N::symbol(&s)),
             Some(m) => match m.get(2) {
                 None => Ok(N::new(s.parse::<BigInt>().map_err(|_| {
-                    io_syntax_error(&format!("Invalid signed-integer number: {:?}", s))
-                })?)),
-                Some(_) => {
-                    if let Some(maybe_f) = m.get(7) {
-                        let s = m[1].to_owned() + &m[3];
-                        if maybe_f.range().is_empty() {
-                            Ok(N::new(s.parse::<f64>().map_err(|_| {
-                                io_syntax_error(&format!(
-                                    "Invalid double-precision number: {:?}",
-                                    s
-                                ))
-                            })?))
-                        } else {
-                            Ok(N::new(s.parse::<f32>().map_err(|_| {
-                                io_syntax_error(&format!(
-                                    "Invalid single-precision number: {:?}",
-                                    s
-                                ))
-                            })?))
-                        }
-                    } else {
-                        panic!("Internal error: cannot analyze number {:?}", s)
-                    }
-                }
+                    io_syntax_error(&format!("Invalid signed-integer number: {:?}", s))})?)),
+                Some(_) => Ok(N::new(s.parse::<f64>().map_err(|_| {
+                    io_syntax_error(&format!("Invalid double-precision number: {:?}", s))})?)),
             },
         }
     }
@@ -535,8 +508,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
                         b'"' => self.read_literal_binary()?,
                         b'x' => match self.next_byte()? {
                             b'"' => N::new(&self.read_hex_binary()?[..]),
-                            b'f' => self.read_hex_float(4)?,
-                            b'd' => self.read_hex_float(8)?,
+                            b'd' => self.read_hex_float()?,
                             _ => return Err(io_syntax_error("Invalid #x syntax")),
                         },
                         b'[' => self.read_base64_binary()?,

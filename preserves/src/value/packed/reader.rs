@@ -308,11 +308,6 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
                     .decode_embedded(self.source, read_annotations)?,
             ).wrap(),
             Tag::Ieee754 => match self.varint()? {
-                4 => {
-                    let mut bs = [0; 4];
-                    self.readbytes_into(&mut bs)?;
-                    Value::from(f32::from_bits(u32::from_be_bytes(bs))).wrap()
-                }
                 8 => {
                     let mut bs = [0; 8];
                     self.readbytes_into(&mut bs)?;
@@ -573,39 +568,11 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
         self.next_unsigned(|n| n.to_u128())
     }
 
-    fn next_f32(&mut self) -> ReaderResult<f32> {
-        self.try_next_nonannotation(|r, tag| {
-            if tag == Tag::Ieee754 {
-                r.skip()?;
-                match r.varint()? {
-                    4 => {
-                        let mut bs = [0; 4];
-                        r.readbytes_into(&mut bs)?;
-                        Ok(f32::from_bits(u32::from_be_bytes(bs)))
-                    }
-                    8 => {
-                        let mut bs = [0; 8];
-                        r.readbytes_into(&mut bs)?;
-                        Ok(f64::from_bits(u64::from_be_bytes(bs)) as f32)
-                    }
-                    _ => Err(io_syntax_error("Invalid IEEE754 size"))?,
-                }
-            } else {
-                Err(r.expected(ExpectedKind::Float))
-            }
-        })
-    }
-
     fn next_f64(&mut self) -> ReaderResult<f64> {
         self.try_next_nonannotation(|r, tag| {
             if tag == Tag::Ieee754 {
                 r.skip()?;
                 match r.varint()? {
-                    4 => {
-                        let mut bs = [0; 4];
-                        r.readbytes_into(&mut bs)?;
-                        Ok(f32::from_bits(u32::from_be_bytes(bs)) as f64)
-                    }
                     8 => {
                         let mut bs = [0; 8];
                         r.readbytes_into(&mut bs)?;

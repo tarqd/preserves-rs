@@ -305,7 +305,6 @@ impl StepMaker for path::Filter {
             path::Filter::Kind { kind } => Ok(Node::new(KindStep {
                 kind: match &**kind {
                     path::ValueKind::Boolean => ValueClass::Atomic(AtomClass::Boolean),
-                    path::ValueKind::Float => ValueClass::Atomic(AtomClass::Float),
                     path::ValueKind::Double => ValueClass::Atomic(AtomClass::Double),
                     path::ValueKind::SignedInteger => ValueClass::Atomic(AtomClass::SignedInteger),
                     path::ValueKind::String => ValueClass::Atomic(AtomClass::String),
@@ -373,7 +372,6 @@ impl Step for RealStep {
                     self.step.accept(ctxt, &IOValue::new(r))
                 }
             }
-            Value::Float(f) => self.step.accept(ctxt, &IOValue::new(f32::from(*f) as f64)),
             Value::Double(_) => self.step.accept(ctxt, value),
             _ => (),
         }
@@ -386,11 +384,6 @@ impl Step for IntStep {
     fn accept(&mut self, ctxt: &mut Context, value: &IOValue) {
         match value.value() {
             Value::SignedInteger(_) => self.step.accept(ctxt, value),
-            Value::Float(f) => {
-                if let Some(i) = BigInt::from_f32(f32::from(*f)) {
-                    self.step.accept(ctxt, &IOValue::new(i))
-                }
-            }
             Value::Double(d) => {
                 if let Some(i) = BigInt::from_f64(f64::from(*d)) {
                     self.step.accept(ctxt, &IOValue::new(i))

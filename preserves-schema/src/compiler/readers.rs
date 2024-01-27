@@ -364,7 +364,6 @@ fn read_expected_literals_cases(
                                 true => " if *w".to_owned(),
                                 false => " if !*w".to_owned(),
                             },
-                            AtomClass::Float |
                             AtomClass::Double =>
                                 format!(" if w.0 == {:?}", p.0),
                             AtomClass::SignedInteger =>
@@ -441,7 +440,6 @@ fn simple_pattern_reader(
         SimplePattern::Atom { atom_kind: k } => {
             let reader = match &**k {
                 AtomKind::Boolean => "r.next_boolean()?",
-                AtomKind::Float => "r.next_float()?",
                 AtomKind::Double => "r.next_double()?",
                 AtomKind::SignedInteger => "r.next_signedinteger()?",
                 AtomKind::String => "r.next_str()?.into_owned()",

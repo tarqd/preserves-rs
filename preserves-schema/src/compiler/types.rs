@@ -213,7 +213,6 @@ pub fn field_type(p: &SimplePattern) -> TField {
         SimplePattern::Any => TField::Any,
         SimplePattern::Atom { atom_kind: k } => match **k {
             AtomKind::Boolean => TField::Base("bool".to_owned()),
-            AtomKind::Float => TField::Base("preserves::value::Float".to_owned()),
             AtomKind::Double => TField::Base("preserves::value::Double".to_owned()),
             AtomKind::SignedInteger => {
                 TField::Base("preserves::value::signed_integer::SignedInteger".to_owned())

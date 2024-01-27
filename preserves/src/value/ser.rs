@@ -92,7 +92,7 @@ impl serde::Serializer for Serializer {
     }
 
     fn serialize_f32(self, v: f32) -> Result<Self::Ok> {
-        Ok(Value::from(v).wrap())
+        Ok(Value::from(v as f64).wrap())
     }
 
     fn serialize_f64(self, v: f64) -> Result<Self::Ok> {

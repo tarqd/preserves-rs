@@ -208,7 +208,6 @@ impl Writer for BinaryOrderWriter {
 
     binary_order_writer_method!(mut write_bool(v: bool) -> io::Result<()>);
 
-    binary_order_writer_method!(mut write_f32(v: f32) -> io::Result<()>);
     binary_order_writer_method!(mut write_f64(v: f64) -> io::Result<()>);
 
     binary_order_writer_method!(mut write_i8(v: i8) -> io::Result<()>);
@@ -315,13 +314,6 @@ impl<W: io::Write> Writer for PackedWriter<W> {
     #[inline(always)]
     fn write_bool(&mut self, v: bool) -> io::Result<()> {
         self.write_tag(if v { Tag::True } else { Tag::False })
-    }
-
-    #[inline(always)]
-    fn write_f32(&mut self, v: f32) -> io::Result<()> {
-        self.write_tag(Tag::Ieee754)?;
-        self.write_byte(4)?;
-        self.write_raw_bytes(&u32::to_be_bytes(f32::to_bits(v)))
     }
 
     #[inline(always)]

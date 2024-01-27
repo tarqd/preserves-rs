@@ -244,7 +244,6 @@ fn parse_step<'a>(
                 path::Step::from(path::ValueKind::Boolean),
                 remainder,
             ))),
-            "float" => Ok(Some((path::Step::from(path::ValueKind::Float), remainder))),
             "double" => Ok(Some((path::Step::from(path::ValueKind::Double), remainder))),
             "int" => Ok(Some((
                 path::Step::from(path::ValueKind::SignedInteger),

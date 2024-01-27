@@ -81,156 +81,11 @@ mod ieee754_section_5_10_total_order_tests {
     use std::cmp::Ordering::{Equal, Greater, Less};
 
     use crate::value::{PlainValue, Value};
-    fn f(val: f32) -> Value<PlainValue<Dom>> {
-        Value::from(val)
-    }
     fn d(val: f64) -> Value<PlainValue<Dom>> {
         Value::from(val)
     }
 
     // TODO: Test cases with a few different signalling and non-signalling NaNs
-
-    #[test]
-    fn case32_a_1() {
-        assert_eq!(f(1.0).cmp(&f(2.0)), Less)
-    }
-    #[test]
-    fn case32_a_2() {
-        assert_eq!(f(-1.0).cmp(&f(1.0)), Less)
-    }
-    #[test]
-    fn case32_a_3() {
-        assert_eq!(f(0.0).cmp(&f(1.0)), Less)
-    }
-    #[test]
-    fn case32_a_4() {
-        assert_eq!(f(-1.0).cmp(&f(0.0)), Less)
-    }
-    #[test]
-    fn case32_a_5() {
-        assert_eq!(f(-1e32).cmp(&f(-1e31)), Less)
-    }
-    #[test]
-    fn case32_a_6() {
-        assert_eq!(f(-1e32).cmp(&f(1e33)), Less)
-    }
-    #[test]
-    fn case32_a_7() {
-        assert_eq!(f(std::f32::NEG_INFINITY).cmp(&f(std::f32::INFINITY)), Less)
-    }
-    #[test]
-    fn case32_a_8() {
-        assert_eq!(f(std::f32::NEG_INFINITY).cmp(&f(0.0)), Less)
-    }
-    #[test]
-    fn case32_a_9() {
-        assert_eq!(f(std::f32::NEG_INFINITY).cmp(&f(1.0)), Less)
-    }
-    #[test]
-    fn case32_a_10() {
-        assert_eq!(f(std::f32::NEG_INFINITY).cmp(&f(1e33)), Less)
-    }
-    #[test]
-    fn case32_a_11() {
-        assert_eq!(f(0.0).cmp(&f(std::f32::INFINITY)), Less)
-    }
-    #[test]
-    fn case32_a_12() {
-        assert_eq!(f(1.0).cmp(&f(std::f32::INFINITY)), Less)
-    }
-    #[test]
-    fn case32_a_13() {
-        assert_eq!(f(1e33).cmp(&f(std::f32::INFINITY)), Less)
-    }
-
-    #[test]
-    fn case32_b_1() {
-        assert_eq!(f(2.0).cmp(&f(1.0)), Greater)
-    }
-    #[test]
-    fn case32_b_2() {
-        assert_eq!(f(1.0).cmp(&f(-1.0)), Greater)
-    }
-    #[test]
-    fn case32_b_3() {
-        assert_eq!(f(1.0).cmp(&f(0.0)), Greater)
-    }
-    #[test]
-    fn case32_b_4() {
-        assert_eq!(f(0.0).cmp(&f(-1.0)), Greater)
-    }
-    #[test]
-    fn case32_b_5() {
-        assert_eq!(f(-1e31).cmp(&f(-1e32)), Greater)
-    }
-    #[test]
-    fn case32_b_6() {
-        assert_eq!(f(1e33).cmp(&f(-1e32)), Greater)
-    }
-    #[test]
-    fn case32_b_7() {
-        assert_eq!(
-            f(std::f32::INFINITY).cmp(&f(std::f32::NEG_INFINITY)),
-            Greater
-        )
-    }
-    #[test]
-    fn case32_b_8() {
-        assert_eq!(f(std::f32::INFINITY).cmp(&f(0.0)), Greater)
-    }
-    #[test]
-    fn case32_b_9() {
-        assert_eq!(f(std::f32::INFINITY).cmp(&f(1.0)), Greater)
-    }
-    #[test]
-    fn case32_b_10() {
-        assert_eq!(f(std::f32::INFINITY).cmp(&f(1e33)), Greater)
-    }
-    #[test]
-    fn case32_b_11() {
-        assert_eq!(f(0.0).cmp(&f(std::f32::NEG_INFINITY)), Greater)
-    }
-    #[test]
-    fn case32_b_12() {
-        assert_eq!(f(1.0).cmp(&f(std::f32::NEG_INFINITY)), Greater)
-    }
-    #[test]
-    fn case32_b_13() {
-        assert_eq!(f(1e33).cmp(&f(std::f32::NEG_INFINITY)), Greater)
-    }
-
-    #[test]
-    fn case32_c1() {
-        assert_eq!(f(-0.0).cmp(&f(0.0)), Less)
-    }
-    #[test]
-    fn case32_c2() {
-        assert_eq!(f(0.0).cmp(&f(-0.0)), Greater)
-    }
-    #[test]
-    fn case32_c3_1() {
-        assert_eq!(f(-0.0).cmp(&f(-0.0)), Equal)
-    }
-    #[test]
-    fn case32_c3_2() {
-        assert_eq!(f(0.0).cmp(&f(0.0)), Equal)
-    }
-    #[test]
-    fn case32_c3_3() {
-        assert_eq!(f(1.0).cmp(&f(1.0)), Equal)
-    }
-    #[test]
-    fn case32_c3_4() {
-        assert_eq!(f(-1.0).cmp(&f(-1.0)), Equal)
-    }
-    #[test]
-    fn case32_c3_5() {
-        assert_eq!(f(-1e32).cmp(&f(-1e32)), Equal)
-    }
-    #[test]
-    fn case32_c3_6() {
-        assert_eq!(f(1e33).cmp(&f(1e33)), Equal)
-    }
 
     #[test]
     fn case64_a_1() {
@@ -388,18 +243,6 @@ mod value_tests {
         assert!(b.is_boolean());
         *(b.as_boolean_mut().unwrap()) = false;
         assert_eq!(b, VV::Boolean(false));
-    }
-
-    #[test]
-    fn float_mut() {
-        let mut f = VV::from(1.0f32);
-        assert!(f.is_f32());
-        *(f.as_f32_mut().unwrap()) = 123.45;
-        assert_eq!(f, VV::from(123.45f32));
-        assert_eq!(
-            (f.as_f32().unwrap() - 123.45f32).abs() < std::f32::EPSILON,
-            true
-        );
     }
 
     #[test]
@@ -904,7 +747,7 @@ mod serde_tests {
             12345,
             Value::from("hi").wrap(),
             colours,
-            12.345,
+            12.345f32,
             12.3456789,
         );
         println!("== v: {:#?}", v);
@@ -942,7 +785,8 @@ mod serde_tests {
             0xb4, 0xb3, 0x06, 0x43, 0x6f, 0x6c, 0x6f, 0x75, 0x72, 0xb0, 0x00, 0xb0, 0x00, 0xb0, 0x02, 0x00, 0xff,
             0x84, 0xb1, 0x05, 0x67, 0x72, 0x65, 0x65, 0x6e, // "green"
             0xb4, 0xb3, 0x06, 0x43, 0x6f, 0x6c, 0x6f, 0x75, 0x72, 0xb0, 0x00, 0xb0, 0x02, 0x00, 0xff, 0xb0, 0x00,
-            0x84, 0x84, 0x87, 0x04, 0x41, 0x45, 0x85, 0x1f, // 12.345,
+            0x84, 0x84,
+            0x87, 0x08, 0x40, 0x28, 0xb0, 0xa3, 0xe0, 0x00, 0x00, 0x00, // 12.345f32
             0x87, 0x08, 0x40, 0x28, 0xb0, 0xfc, 0xd3, 0x24, 0xd5, 0xa2, // 12.3456789
             0x84,
         ];

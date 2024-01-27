@@ -1,7 +1,7 @@
 //! Support Serde deserialization of Rust data types from Preserves *values* (not syntax).
 
 use crate::error::{Error, ExpectedKind, Received};
-use crate::value::repr::{Double, Float};
+use crate::value::repr::Double;
 use crate::value::{IOValue, Map, NestedValue, UnwrappedIOValue, Value};
 use serde::de::{DeserializeSeed, EnumAccess, MapAccess, SeqAccess, VariantAccess, Visitor};
 use serde::Deserialize;
@@ -52,7 +52,6 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer<'de> {
         let v = self.input.value();
         match v {
             Value::Boolean(b) => visitor.visit_bool(*b),
-            Value::Float(Float(f)) => visitor.visit_f32(*f),
             Value::Double(Double(d)) => visitor.visit_f64(*d),
             Value::String(ref s) => visitor.visit_str(&s),
             Value::ByteString(_) => self.deserialize_bytes(visitor),
@@ -155,20 +154,14 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer<'de> {
     where
         V: Visitor<'de>,
     {
-        match self.input.value().as_f64() {
-            Some(d) => visitor.visit_f32(d as f32),
-            None => visitor.visit_f32(self.input.value().to_f32()?),
-        }
+        visitor.visit_f32(self.input.value().to_f64()? as f32)
     }
 
     fn deserialize_f64<V>(self, visitor: V) -> Result<V::Value>
     where
         V: Visitor<'de>,
     {
-        match self.input.value().as_f32() {
-            Some(f) => visitor.visit_f64(f as f64),
-            None => visitor.visit_f64(self.input.value().to_f64()?),
-        }
+        visitor.visit_f64(self.input.value().to_f64()?)
     }
 
     fn deserialize_char<V>(self, visitor: V) -> Result<V::Value>

@@ -92,7 +92,7 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
     }
 
     fn serialize_f32(self, v: f32) -> Result<Self::Ok> {
-        Ok(self.write.write_f32(v)?)
+        Ok(self.write.write_f64(v as f64)?)
     }
 
     fn serialize_f64(self, v: f64) -> Result<Self::Ok> {

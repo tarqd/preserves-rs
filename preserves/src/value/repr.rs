@@ -153,7 +153,6 @@ pub trait NestedValue: Sized + Debug + Clone + Eq + Hash + Ord {
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Value<N: NestedValue> {
     Boolean(bool),
-    Float(Float),
     Double(Double),
     SignedInteger(SignedInteger),
     String(String),
@@ -178,7 +177,6 @@ pub enum ValueClass {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum AtomClass {
     Boolean,
-    Float,
     Double,
     SignedInteger,
     String,
@@ -194,10 +192,6 @@ pub enum CompoundClass {
     Set,
     Dictionary,
 }
-
-/// Single-precision IEEE 754 Value
-#[derive(Clone, Copy, Debug)]
-pub struct Float(pub f32);
 
 /// Double-precision IEEE 754 Value
 #[derive(Clone, Copy, Debug)]
@@ -262,52 +256,6 @@ impl<N> Record<N> {
     }
 }
 
-impl From<f32> for Float {
-    fn from(v: f32) -> Self {
-        Float(v)
-    }
-}
-
-impl From<Float> for f32 {
-    fn from(v: Float) -> Self {
-        v.0
-    }
-}
-
-impl Hash for Float {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.0.to_bits().hash(state);
-    }
-}
-
-impl PartialEq for Float {
-    fn eq(&self, other: &Self) -> bool {
-        self.0.to_bits() == other.0.to_bits()
-    }
-}
-
-impl Ord for Float {
-    fn cmp(&self, other: &Self) -> Ordering {
-        let mut a: u32 = self.0.to_bits();
-        let mut b: u32 = other.0.to_bits();
-        if a & 0x8000_0000 != 0 {
-            a ^= 0x7fff_ffff;
-        }
-        if b & 0x8000_0000 != 0 {
-            b ^= 0x7fff_ffff;
-        }
-        (a as i32).cmp(&(b as i32))
-    }
-}
-
-impl PartialOrd for Float {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Eq for Float {}
-
 impl From<f64> for Double {
     fn from(v: f64) -> Self {
         Double(v)
@@ -365,21 +313,6 @@ impl<N: NestedValue> From<&bool> for Value<N> {
     }
 }
 
-impl<N: NestedValue> From<f32> for Value<N> {
-    fn from(v: f32) -> Self {
-        Value::Float(Float::from(v))
-    }
-}
-impl<N: NestedValue> From<&f32> for Value<N> {
-    fn from(v: &f32) -> Self {
-        Value::Float(Float::from(*v))
-    }
-}
-impl<N: NestedValue> From<&Float> for Value<N> {
-    fn from(v: &Float) -> Self {
-        Value::Float(v.clone())
-    }
-}
 impl<N: NestedValue> From<f64> for Value<N> {
     fn from(v: f64) -> Self {
         Value::Double(Double::from(v))
@@ -542,7 +475,6 @@ impl<N: NestedValue> Value<N> {
     fn value_class(&self) -> ValueClass {
         match self {
             Value::Boolean(_) => ValueClass::Atomic(AtomClass::Boolean),
-            Value::Float(_) => ValueClass::Atomic(AtomClass::Float),
             Value::Double(_) => ValueClass::Atomic(AtomClass::Double),
             Value::SignedInteger(_) => ValueClass::Atomic(AtomClass::SignedInteger),
             Value::String(_) => ValueClass::Atomic(AtomClass::String),
@@ -564,7 +496,6 @@ impl<N: NestedValue> Value<N> {
     pub fn children(&self) -> Vec<N> {
         match self {
             Value::Boolean(_)
-            | Value::Float(_)
             | Value::Double(_)
             | Value::SignedInteger(_)
             | Value::String(_)
@@ -617,63 +548,6 @@ impl<N: NestedValue> Value<N> {
     pub fn to_boolean(&self) -> Result<bool, Error> {
         self.as_boolean()
             .ok_or_else(|| self.expected(ExpectedKind::Boolean))
-    }
-
-    /// True iff this is a [Value::Float].
-    #[inline(always)]
-    pub fn is_float(&self) -> bool {
-        self.as_float().is_some()
-    }
-
-    /// Yields `Some` iff this is a [Value::Float].
-    #[inline(always)]
-    pub fn as_float(&self) -> Option<&Float> {
-        if let Value::Float(f) = self {
-            Some(f)
-        } else {
-            None
-        }
-    }
-
-    /// Retrieve a mutable reference to the contained [Float] value iff this is a [Value::Float].
-    #[inline(always)]
-    pub fn as_float_mut(&mut self) -> Option<&mut Float> {
-        if let Value::Float(f) = self {
-            Some(f)
-        } else {
-            None
-        }
-    }
-
-    /// Yields `Ok` iff this is a [Value::Float]; else [Error::Expected].
-    #[inline(always)]
-    pub fn to_float(&self) -> Result<&Float, Error> {
-        self.as_float()
-            .ok_or_else(|| self.expected(ExpectedKind::Float))
-    }
-
-    /// As [Self::is_float].
-    #[inline(always)]
-    pub fn is_f32(&self) -> bool {
-        self.is_float()
-    }
-
-    /// As [Self::as_float], but yields [f32] instead of [Float].
-    #[inline(always)]
-    pub fn as_f32(&self) -> Option<f32> {
-        self.as_float().map(|f| f.0)
-    }
-
-    /// As [Self::as_float_mut], but [f32] instead of [Float].
-    #[inline(always)]
-    pub fn as_f32_mut(&mut self) -> Option<&mut f32> {
-        self.as_float_mut().map(|f| &mut f.0)
-    }
-
-    /// As [Self::to_float], but with [f32] instead of [Float].
-    #[inline(always)]
-    pub fn to_f32(&self) -> Result<f32, Error> {
-        self.to_float().map(|f| f.0)
     }
 
     /// True iff this is a [Value::Double].
@@ -1428,7 +1302,6 @@ impl<N: NestedValue> Value<N> {
     pub fn strip_annotations<M: NestedValue<Embedded = N::Embedded>>(&self) -> Value<M> {
         match self {
             Value::Boolean(b) => Value::Boolean(*b),
-            Value::Float(f) => Value::Float(f.clone()),
             Value::Double(d) => Value::Double(d.clone()),
             Value::SignedInteger(n) => Value::SignedInteger(n.clone()),
             Value::String(s) => Value::String(s.clone()),
@@ -1460,7 +1333,6 @@ impl<N: NestedValue> Value<N> {
     {
         Ok(match self {
             Value::Boolean(b) => Value::Boolean(*b),
-            Value::Float(f) => Value::Float(f.clone()),
             Value::Double(d) => Value::Double(d.clone()),
             Value::SignedInteger(n) => Value::SignedInteger(n.clone()),
             Value::String(s) => Value::String(s.clone()),
@@ -1498,7 +1370,6 @@ impl<N: NestedValue> Value<N> {
     {
         match self {
             Value::Boolean(_)
-            | Value::Float(_)
             | Value::Double(_)
             | Value::SignedInteger(_)
             | Value::String(_)

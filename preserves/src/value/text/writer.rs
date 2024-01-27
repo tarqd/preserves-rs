@@ -257,19 +257,6 @@ impl<W: io::Write> Writer for TextWriter<W> {
         write!(self.w, "{}", if v { "#t" } else { "#f" })
     }
 
-    fn write_f32(&mut self, v: f32) -> io::Result<()> {
-        if v.is_nan() || v.is_infinite() {
-            write!(
-                self.w,
-                "#xf\"{}\"",
-                HexFormatter::Packed.encode(&u32::to_be_bytes(f32::to_bits(v)))
-            )
-        } else {
-            dtoa::write(&mut *self.w, v)?;
-            write!(self.w, "f")
-        }
-    }
-
     fn write_f64(&mut self, v: f64) -> io::Result<()> {
         if v.is_nan() || v.is_infinite() {
             write!(

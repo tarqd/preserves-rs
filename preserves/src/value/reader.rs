@@ -13,7 +13,6 @@ use super::CompoundClass;
 use super::DomainDecode;
 use super::DomainParse;
 use super::Double;
-use super::Float;
 use super::IOValue;
 use super::IOValueDomainCodec;
 use super::NestedValue;
@@ -108,11 +107,6 @@ pub trait Reader<'de, N: NestedValue> {
         self.demand_next(false)?.value().to_boolean()
     }
 
-    /// Yields the next value, if it is a `Float`, or an error otherwise.
-    fn next_float(&mut self) -> ReaderResult<Float> {
-        Ok(self.demand_next(false)?.value().to_float()?.to_owned())
-    }
-
     /// Yields the next value, if it is a `Double`, or an error otherwise.
     fn next_double(&mut self) -> ReaderResult<Double> {
         Ok(self.demand_next(false)?.value().to_double()?.to_owned())
@@ -176,10 +170,6 @@ pub trait Reader<'de, N: NestedValue> {
     /// otherwise.
     fn next_u128(&mut self) -> ReaderResult<u128> {
         self.demand_next(false)?.value().to_u128()
-    }
-    /// Yields the next value as an [f32], if it is a `Float`, or an error otherwise.
-    fn next_f32(&mut self) -> ReaderResult<f32> {
-        self.demand_next(false)?.value().to_f32()
     }
     /// Yields the next value as an [f64], if it is a `Double`, or an error otherwise.
     fn next_f64(&mut self) -> ReaderResult<f64> {
