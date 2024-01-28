@@ -1,0 +1,31 @@
+#!/bin/sh
+
+set -e
+exec 1>&2
+
+failed=
+cmp_and_fail() {
+    if ! cmp "$1" "$2"
+    then
+        failed=failed
+    fi
+}
+
+COMMAND=cmp_and_fail
+if [ "$1" = "--fix" ];
+then
+    COMMAND=cp
+fi
+
+# Ensure that various copies of schema.prs, schema.bin, path.bin,
+# samples.pr and samples.bin are in fact identical.
+${COMMAND} ../preserves/path/path.bin preserves-path/path.bin
+
+${COMMAND} ../preserves/_includes/what-is-preserves.md preserves/doc/what-is-preserves.md
+${COMMAND} ../preserves/_includes/cheatsheet-binary-plaintext.md preserves/doc/cheatsheet-binary-plaintext.md
+${COMMAND} ../preserves/_includes/cheatsheet-text-plaintext.md preserves/doc/cheatsheet-text-plaintext.md
+${COMMAND} ../preserves/_includes/value-grammar.md preserves/doc/value-grammar.md
+
+${COMMAND} ../preserves/_includes/what-is-preserves-schema.md preserves-schema/doc/what-is-preserves-schema.md
+
+[ -z "$failed" ]
