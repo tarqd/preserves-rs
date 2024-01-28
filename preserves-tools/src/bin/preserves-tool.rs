@@ -179,7 +179,7 @@ enum Subcommand {
 #[clap(version)]
 #[clap(args_conflicts_with_subcommands = true)]
 /// Swiss-army knife tool for working with Preserves data.
-/// See https://preserves.dev/.
+/// See <https://preserves.dev/>.
 /// If no subcommand is specified, the default subcommand will be `convert`.
 struct CommandLine {
     #[clap(subcommand)]
