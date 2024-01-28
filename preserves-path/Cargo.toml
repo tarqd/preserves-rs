@@ -5,7 +5,7 @@ authors = ["Tony Garnock-Jones <tonyg@leastfixedpoint.com>"]
 edition = "2018"
 description = "Implementation of preserves-path, a query language for Preserves documents."
 homepage = "https://preserves.dev/"
-repository = "https://gitlab.com/preserves/preserves"
+repository = "https://gitlab.com/preserves/preserves-rs"
 license = "Apache-2.0"
 
 [build-dependencies]
