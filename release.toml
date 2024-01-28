@@ -1,5 +1,0 @@
-consolidate-commits=true
-consolidate-pushes=true
-tag-prefix="rust-{{crate_name}}"
-tag-name="{{prefix}}@{{version}}"
-dev-version-ext="dev.0"
