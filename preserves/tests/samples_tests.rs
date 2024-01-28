@@ -32,7 +32,7 @@ fn parse_all(text: &str) -> io::Result<Vec<IOValue>> {
 fn compare_text_with_packed() -> io::Result<()> {
     use io::prelude::*;
     let from_text = {
-        let mut fh = std::fs::File::open("../../../tests/samples.pr").unwrap();
+        let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
         let mut contents = String::new();
         fh.read_to_string(&mut contents)?;
         BytesBinarySource::new(contents.as_bytes())
@@ -40,7 +40,7 @@ fn compare_text_with_packed() -> io::Result<()> {
             .demand_next(true)?
     };
     let from_packed = {
-        let mut fh = std::fs::File::open("../../../tests/samples.bin").unwrap();
+        let mut fh = std::fs::File::open("./tests/samples.bin").unwrap();
         IOBinarySource::new(&mut fh)
             .packed_iovalues()
             .demand_next(true)?
@@ -53,14 +53,14 @@ fn compare_text_with_packed() -> io::Result<()> {
 fn compare_deserialize_text_with_packed() -> io::Result<()> {
     use io::prelude::*;
     let from_text = {
-        let mut fh = std::fs::File::open("../../../tests/samples.pr").unwrap();
+        let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
         let mut contents = String::new();
         fh.read_to_string(&mut contents)?;
         let tests: TestCases = preserves::de::from_text(&contents)?;
         tests
     };
     let from_packed = {
-        let mut fh = std::fs::File::open("../../../tests/samples.bin").unwrap();
+        let mut fh = std::fs::File::open("./tests/samples.bin").unwrap();
         let tests: TestCases = preserves::de::from_read(&mut fh)?;
         tests
     };
@@ -72,7 +72,7 @@ fn compare_deserialize_text_with_packed() -> io::Result<()> {
 fn read_write_read_text() -> io::Result<()> {
     use io::prelude::*;
     let from_text = {
-        let mut fh = std::fs::File::open("../../../tests/samples.pr").unwrap();
+        let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
         let mut contents = String::new();
         fh.read_to_string(&mut contents)?;
         preserves::value::text::annotated_iovalue_from_str(&contents)?
@@ -101,7 +101,7 @@ fn read_write_read_text() -> io::Result<()> {
 fn deserialize_serialize_deserialize_text() -> io::Result<()> {
     use io::prelude::*;
     let from_text = {
-        let mut fh = std::fs::File::open("../../../tests/samples.pr").unwrap();
+        let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
         let mut contents = String::new();
         fh.read_to_string(&mut contents)?;
         let tests: TestCases = preserves::de::from_text(&contents)?;
@@ -120,7 +120,7 @@ fn deserialize_serialize_deserialize_text() -> io::Result<()> {
 
 #[test]
 fn run() -> io::Result<()> {
-    let mut fh = std::fs::File::open("../../../tests/samples.bin").unwrap();
+    let mut fh = std::fs::File::open("./tests/samples.bin").unwrap();
     let mut src = IOBinarySource::new(&mut fh);
     let mut d = src.packed_iovalues().configured(true);
     let tests: TestCases = deserialize_from_value(&d.next().unwrap().unwrap()).unwrap();

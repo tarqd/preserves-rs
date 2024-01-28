@@ -19,7 +19,14 @@ fi
 
 # Ensure that various copies of schema.prs, schema.bin, path.bin,
 # samples.pr and samples.bin are in fact identical.
+${COMMAND} ../preserves/tests/samples.bin preserves/tests/samples.bin
+${COMMAND} ../preserves/tests/samples.pr preserves/tests/samples.pr
+${COMMAND} ../preserves/schema/schema.bin preserves-schema/schema.bin
+${COMMAND} ../preserves/schema/schema.prs preserves-schema/schema.prs
+${COMMAND} ../preserves/schema/host.bin preserves-schema/host.bin
+${COMMAND} ../preserves/schema/host.prs preserves-schema/host.prs
 ${COMMAND} ../preserves/path/path.bin preserves-path/path.bin
+${COMMAND} ../preserves/path/path.prs preserves-path/path.prs
 
 ${COMMAND} ../preserves/_includes/what-is-preserves.md preserves/doc/what-is-preserves.md
 ${COMMAND} ../preserves/_includes/cheatsheet-binary-plaintext.md preserves/doc/cheatsheet-binary-plaintext.md

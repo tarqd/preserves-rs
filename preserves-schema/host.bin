@@ -1,0 +1,4 @@
+´³schema·³version°³definitions·³Field´³orµµ±unit´³lit³unit„„µ±any´³lit³any„„µ±embedded´³lit³embedded„„µ±array´³rec´³lit³array„´³tupleµ´³named³element´³refµ„³Field„„„„„„µ±set´³rec´³lit³set„´³tupleµ´³named³element´³refµ„³Field„„„„„„µ±map´³rec´³lit³map„´³tupleµ´³named³key´³refµ„³Field„„´³named³value´³refµ„³Field„„„„„„µ±ref´³rec´³lit³ref„´³tupleµ´³named³name´³refµ³schema„³Ref„„„„„„µ±AtomKind´³refµ³schema„³AtomKind„„„„³Record´³rec´³lit³rec„´³tupleµ´³named³fields´³seqof´³refµ„³
+NamedField„„„„„„³Simple´³orµµ±Field´³refµ„³Field„„µ±Record´³refµ„³Record„„„„³Variant´³tupleµ´³named³label´³atom³Symbol„„´³named³type´³refµ„³Simple„„„„³
+Definition´³orµµ±union´³rec´³lit³union„´³tupleµ´³named³variants´³seqof´³refµ„³Variant„„„„„„„µ±Simple´³refµ„³Simple„„„„³
+NamedField´³tupleµ´³named³name´³atom³Symbol„„´³named³type´³refµ„³Field„„„„„³embeddedType€„„

@@ -3,7 +3,7 @@ use preserves_schema_macros::compile_preserves_schemas;
 
 compile_preserves_schemas!(
     crate::schemas,
-    load("<CARGO_MANIFEST_DIR>/../../../../path/path.bin"),
+    load("<CARGO_MANIFEST_DIR>/../../preserves-path/path.bin"),
     external_module(EntityRef = crate::demo_entity_ref),
 );
 

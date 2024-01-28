@@ -48,7 +48,7 @@ mod tests {
         use crate::support::Unparse;
         use preserves::value::{BinarySource, IOBinarySource, Reader};
 
-        let mut f = std::fs::File::open("../../../schema/schema.bin")?;
+        let mut f = std::fs::File::open("./schema.bin")?;
         let mut src = IOBinarySource::new(&mut f);
         let mut reader = src.packed_iovalues();
         let schema = reader.demand_next(false)?;

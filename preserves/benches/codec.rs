@@ -20,7 +20,7 @@ mod samples;
 use samples::TestCases;
 
 pub fn bench_decoder_bytes(c: &mut Criterion) {
-    let mut fh = File::open("../../../tests/samples.bin").unwrap();
+    let mut fh = File::open("./tests/samples.bin").unwrap();
     let mut bs = vec![];
     fh.read_to_end(&mut bs).ok();
     c.bench_function("decode samples.bin via bytes", |b| {
@@ -29,7 +29,7 @@ pub fn bench_decoder_bytes(c: &mut Criterion) {
 }
 
 pub fn bench_decoder_file(c: &mut Criterion) {
-    let mut fh = File::open("../../../tests/samples.bin").unwrap();
+    let mut fh = File::open("./tests/samples.bin").unwrap();
     c.bench_function("decode samples.bin via file", |b| {
         b.iter_with_large_drop(|| {
             fh.seek(io::SeekFrom::Start(0)).ok();
@@ -42,7 +42,7 @@ pub fn bench_decoder_file(c: &mut Criterion) {
 }
 
 pub fn bench_decoder_buffered_file(c: &mut Criterion) {
-    let mut fh = io::BufReader::new(File::open("../../../tests/samples.bin").unwrap());
+    let mut fh = io::BufReader::new(File::open("./tests/samples.bin").unwrap());
     c.bench_function("decode samples.bin via buffered file", |b| {
         b.iter_with_large_drop(|| {
             fh.seek(io::SeekFrom::Start(0)).ok();
@@ -55,7 +55,7 @@ pub fn bench_decoder_buffered_file(c: &mut Criterion) {
 }
 
 pub fn bench_encoder(c: &mut Criterion) {
-    let mut fh = File::open("../../../tests/samples.bin").unwrap();
+    let mut fh = File::open("./tests/samples.bin").unwrap();
     let v = IOBinarySource::new(&mut fh)
         .packed_iovalues()
         .demand_next(true)
@@ -66,7 +66,7 @@ pub fn bench_encoder(c: &mut Criterion) {
 }
 
 pub fn bench_de(c: &mut Criterion) {
-    let mut fh = File::open("../../../tests/samples.bin").unwrap();
+    let mut fh = File::open("./tests/samples.bin").unwrap();
     let mut bs = vec![];
     fh.read_to_end(&mut bs).ok();
     c.bench_function("deserialize samples.bin", |b| {
@@ -75,7 +75,7 @@ pub fn bench_de(c: &mut Criterion) {
 }
 
 pub fn bench_ser(c: &mut Criterion) {
-    let mut fh = File::open("../../../tests/samples.bin").unwrap();
+    let mut fh = File::open("./tests/samples.bin").unwrap();
     let v: TestCases = de::from_read(&mut fh).unwrap();
     c.bench_function("serialize samples.bin", |b| {
         b.iter_with_large_drop(|| {
@@ -87,7 +87,7 @@ pub fn bench_ser(c: &mut Criterion) {
 }
 
 pub fn bench_decoder_de(c: &mut Criterion) {
-    let mut fh = File::open("../../../tests/samples.bin").unwrap();
+    let mut fh = File::open("./tests/samples.bin").unwrap();
     let mut bs = vec![];
     fh.read_to_end(&mut bs).ok();
     c.bench_function("decode-then-deserialize samples.bin", |b| {
@@ -99,7 +99,7 @@ pub fn bench_decoder_de(c: &mut Criterion) {
 }
 
 pub fn bench_ser_encoder(c: &mut Criterion) {
-    let mut fh = File::open("../../../tests/samples.bin").unwrap();
+    let mut fh = File::open("./tests/samples.bin").unwrap();
     let v: TestCases = de::from_read(&mut fh).unwrap();
     c.bench_function("serialize-then-encode samples.bin", |b| {
         b.iter_with_large_drop(|| PackedWriter::encode_iovalue(&value::ser::to_value(&v)).unwrap())
