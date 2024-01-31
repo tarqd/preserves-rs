@@ -7,4 +7,4 @@ regenerate:
 		--support-crate crate \
 		--rustfmt-skip \
 		-o $(CURDIR)/src/gen \
-		../../../schema/schema.bin
+		./schema.bin
