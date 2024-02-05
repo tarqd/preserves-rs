@@ -512,7 +512,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
                             _ => return Err(io_syntax_error("Invalid #x syntax")),
                         },
                         b'[' => self.read_base64_binary()?,
-                        b'!' => {
+                        b':' => {
                             let v = self.next_iovalue(read_annotations)?;
                             Value::Embedded(self.dec.parse_embedded(&v)?).wrap()
                         }
@@ -656,7 +656,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
         let mark = Reader::<N>::mark(self)?;
         match self.next_byte()? {
             b'#' => match self.next_byte()? {
-                b'!' => return Ok(()),
+                b':' => return Ok(()),
                 _ => (),
             },
             _ => (),
@@ -690,7 +690,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
             b']' => Token::End,
             b'}' => Token::End,
             b'#' => match self.next_byte()? {
-                b'!' => {
+                b':' => {
                     let v = self.next_iovalue(read_embedded_annotations)?;
                     Token::Embedded(self.dec.parse_embedded(&v)?)
                 }

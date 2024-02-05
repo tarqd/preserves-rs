@@ -364,7 +364,7 @@ impl<W: io::Write> Writer for TextWriter<W> {
     }
 
     fn start_embedded(&mut self) -> io::Result<Self::EmbeddedWriter> {
-        write!(self.w, "#!")?;
+        write!(self.w, "#:")?;
         Ok(self.suspend())
     }
 

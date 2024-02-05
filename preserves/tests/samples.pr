@@ -167,9 +167,9 @@
   list11: <Test #x"b5b0010184" [01]>
   list12: <Test #x"b5b0010c84" [12]>
   noinput0: @"No input at all" <DecodeEOF #x"">
-  embed0: <Test #x"86b000" #!0>
-  embed1: <Test #x"8686b000" #!#!0>
-  embed2: <Test #x"b586b00086b10568656c6c6f84" [#!0 #!"hello"]>
+  embed0: <Test #x"86b000" #:0>
+  embed1: <Test #x"8686b000" #:#:0>
+  embed2: <Test #x"b586b00086b10568656c6c6f84" [#:0 #:"hello"]>
   record1: <Test #x"b4 b30763617074757265 b4 b30764697363617264 84 84" <capture <discard>>>
   record2: <Test #x"b4 b3076f627365727665 b4 b305737065616b b4 b30764697363617264 84 b4 b30763617074757265 b4 b30764697363617264 84 84 84 84" <observe <speak <discard> <capture <discard>>>>>
   record2a: @"Commas not allowed in records" <ParseError "<observe <speak <discard>, <capture <discard>>>>">

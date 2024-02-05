@@ -9,7 +9,7 @@ Set           :=  `#{` (commas Value)* commas `}`
 Dictionary    :=  `{` (commas Value ws `:` Value)* commas `}`
 commas        :=  (ws `,`)* ws
 
-Embedded      :=  `#!` Value
+Embedded      :=  `#:` Value
 Annotated     :=  Annotation Value
 Annotation    :=  `@` Value | `#` ((space | tab) linecomment) (cr | lf)
 

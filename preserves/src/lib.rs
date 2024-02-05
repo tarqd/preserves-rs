@@ -618,15 +618,15 @@ mod formatting_tests {
 
     #[test]
     fn format_debug_and_parse() {
-        let v = "[1, {z: 2, a: #!\"One\"}, 3]"
+        let v = "[1, {z: 2, a: #:\"One\"}, 3]"
             .parse::<Value<ArcValue<Dom>>>()
             .unwrap();
-        assert_eq!(format!("{:?}", &v), "[1, {a: #!\"One\", z: 2}, 3]");
+        assert_eq!(format!("{:?}", &v), "[1, {a: #:\"One\", z: 2}, 3]");
     }
 
     #[test]
     fn format_pretty_debug_and_parse() {
-        let v = "[1, {z: 2, a: #!\"One\"}, 3]"
+        let v = "[1, {z: 2, a: #:\"One\"}, 3]"
             .parse::<Value<ArcValue<Dom>>>()
             .unwrap();
         assert_eq!(
@@ -635,7 +635,7 @@ mod formatting_tests {
                 "[\n",
                 "    1,\n",
                 "    {\n",
-                "        a: #!\"One\",\n",
+                "        a: #:\"One\",\n",
                 "        z: 2\n",
                 "    },\n",
                 "    3\n",
@@ -646,7 +646,7 @@ mod formatting_tests {
 
     #[test]
     fn iovalue_parse() {
-        let v = "[1 @{a:b c:d} @\"foo\" #![2 3] 4]"
+        let v = "[1 @{a:b c:d} @\"foo\" #:[2 3] 4]"
             .parse::<IOValue>()
             .unwrap();
         assert_eq!(
@@ -657,7 +657,7 @@ mod formatting_tests {
                 "    @{\n",
                 "        a: b,\n",
                 "        c: d\n",
-                "    } @\"foo\" #![\n",
+                "    } @\"foo\" #:[\n",
                 "        2,\n",
                 "        3\n",
                 "    ],\n",
