@@ -11,5 +11,8 @@ members = [
   "preserves-tools",
   ]
 
+[profile.release]
+strip = true
+
 [profile.bench]
 debug = true
