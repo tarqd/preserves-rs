@@ -141,6 +141,8 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
                     match self.next_byte()? {
                         b' ' | b'\t' => vs.push(N::new(self.comment_line()?)),
                         b'\n' | b'\r' => vs.push(N::new("")),
+                        b'!' => vs.push(Value::simple_record1(
+                            "interpreter", N::new(self.comment_line()?)).wrap()),
                         _ => {
                             self.source.restore(&m)?;
                             return Ok(());
@@ -172,6 +174,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
                     match self.next_byte()? {
                         b' ' | b'\t' => { self.comment_line()?; () }
                         b'\n' | b'\r' => (),
+                        b'!' => { self.comment_line()?; () }
                         _ => {
                             self.source.restore(&m)?;
                             return Ok(());
@@ -499,6 +502,17 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
                                 self.gather_annotations(&mut annotations)?;
                                 self.prepend_annotations_to_next(annotations)?
                             } else {
+                                continue 'restart;
+                            }
+                        }
+                        b'!' => {
+                            if read_annotations {
+                                let mut annotations = vec![
+                                    Value::simple_record1("interpreter", N::new(self.comment_line()?)).wrap()];
+                                self.gather_annotations(&mut annotations)?;
+                                self.prepend_annotations_to_next(annotations)?
+                            } else {
+                                self.comment_line()?;
                                 continue 'restart;
                             }
                         }

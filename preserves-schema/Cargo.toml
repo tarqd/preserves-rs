@@ -1,6 +1,6 @@
 [package]
 name = "preserves-schema"
-version = "5.994.0"
+version = "5.995.0"
 authors = ["Tony Garnock-Jones <tonyg@leastfixedpoint.com>"]
 edition = "2018"
 description = "Implementation of Preserves Schema code generation and support for Rust."

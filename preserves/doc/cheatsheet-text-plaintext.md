@@ -11,7 +11,7 @@ commas        :=  (ws `,`)* ws
 
 Embedded      :=  `#:` Value
 Annotated     :=  Annotation Value
-Annotation    :=  `@` Value | `#` ((space | tab) linecomment) (cr | lf)
+Annotation    :=  `@` Value | `#` ((space | tab | `!`) linecomment) (cr | lf)
 
 Atom          :=  Boolean | ByteString | String | QuotedSymbol | Symbol | Number
 Boolean       :=  `#t` | `#f`

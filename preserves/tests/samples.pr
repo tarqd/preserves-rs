@@ -62,6 +62,10 @@
     <Test #x"85 B100 85 B1066e6f726d616c B000" #
 # normal
 0>
+  annotation12: @"Interpreter-specification annotations"
+    <Test #"\x85\xb4\xb3\x0binterpreter\xb1\x0a/some/path\x84\xb3\x05value"
+     #!/some/path
+     value>
   bytes2: <Test #x"B20568656c6c6f" #"hello">
   bytes2a: <Test @"Internal whitespace is allowed, not including commas" #x"B2 05 68 65 6c 6c 6f" #"hello">
   bytes2b: @"Commas forbidden in internal whitespace" <ParseError "#x\"B2, 05, 68, 65, 6c, 6c, 6f\"">
