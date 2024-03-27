@@ -92,6 +92,7 @@
   dict2: @"Missing close brace" <ParseShort "{ a: b, c: d ">
   dict2a: @"Missing close brace" <ParseShort "{">
   dict3: @"Duplicate key" <ParseError "{ a: 1, a: 2 }">
+  dict3a: @"Duplicate key" <DecodeError #x"b7 b00101 b00102 b00101 b00103 84">
   dict4: @"Unexpected close brace" <ParseError "}">
   dict5: @"Missing value" <DecodeError #x"b7 b00101 b00102 b00103 84">
   dict6: @"Comma not allowed between key and colon" <ParseError "{ a,: 1, b: 2 }">
@@ -191,6 +192,7 @@
   set2: @"Missing close brace" <ParseShort "#{ 1 2 3 ">
   set2a: @"Missing close brace" <ParseShort "#{">
   set3: @"Duplicate value" <ParseError "#{a a}">
+  set3a: @"Duplicate value" <DecodeError #x"b6 b00101 b00101 84">
   string0: <Test #x"b100" "">
   string3: <Test #x"b10568656c6c6f" "hello">
   string4: <Test #x"b1 14 616263e6b0b4e6b0b45c2f22080c0a0d0978797a" "abc\u6c34\u6C34\\/\"\b\f\n\r\txyz">

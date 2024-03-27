@@ -352,6 +352,9 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
             Tag::Set => {
                 let mut s = Set::new();
                 while let Some(v) = self.next_upto_end(read_annotations)? {
+                    if s.contains(&v) {
+                        return Err(io_syntax_error("Duplicate set elemtn"));
+                    }
                     s.insert(v);
                 }
                 Value::Set(s).wrap()
@@ -359,6 +362,9 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
             Tag::Dictionary => {
                 let mut d = Map::new();
                 while let Some(k) = self.next_upto_end(read_annotations)? {
+                    if d.contains_key(&k) {
+                        return Err(io_syntax_error("Duplicate key"));
+                    }
                     match self.next_upto_end(read_annotations)? {
                         Some(v) => {
                             d.insert(k, v);
