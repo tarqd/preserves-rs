@@ -203,7 +203,7 @@ impl<V: NestedValue> CompoundPattern<V> {
                 })
             }),
             CompoundPattern::Tuple { patterns } => v.value().as_sequence().and_then(|vs| {
-                if vs.len() == patterns.len() {
+                if vs.len() >= patterns.len() {
                     patterns
                         .iter()
                         .zip(vs)
