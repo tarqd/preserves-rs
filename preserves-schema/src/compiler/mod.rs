@@ -39,6 +39,7 @@ pub mod cycles;
 pub mod names;
 pub mod parsers;
 pub mod readers;
+pub mod rskw;
 pub mod types;
 pub mod unparsers;
 

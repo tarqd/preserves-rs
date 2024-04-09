@@ -47,9 +47,9 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 {
                     let fname = seq![
                         "parse_",
-                        names::render_fieldname(n),
+                        names::render_fieldname_unescaped(n),
                         "_",
-                        names::render_fieldname(name)
+                        names::render_fieldname_unescaped(name)
                     ];
                     let ctorname = item(name![
                         names::render_constructor(n),
