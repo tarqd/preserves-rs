@@ -12,6 +12,11 @@ pub mod set;
 pub mod symbol;
 pub mod value;
 
+/// Retrieve the version of the Preserves crate.
+pub fn preserves_package_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
 #[cfg(test)]
 mod dom {
     use super::value::*;
