@@ -215,8 +215,7 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Bi
     fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
         r.open_record(None)?;
         let mut _tmp0 = _support::B::Type::default();
-        _tmp0.shift(Some(_support::B::Item::RecordLabel));
-        r.boundary(&_tmp0)?;
+        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {return Err(_support::ParseError::conformance_error("schema.Binding"));}
         match r.next_token(true)? {
             preserves::value::Token::Atom(v) => match v.value() {
                 preserves::value::Value::Symbol(w) if w == "named" => {}
@@ -225,13 +224,11 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Bi
             _ => return Err(_support::ParseError::conformance_error("schema.Binding"))?,
         }
         let _tmp1 = ();
-        _tmp0.shift(Some(_support::B::Item::RecordField));
-        r.boundary(&_tmp0)?;
+        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Binding"));}
         let _tmp2 = r.next_symbol()?.into_owned();
-        _tmp0.shift(Some(_support::B::Item::RecordField));
-        r.boundary(&_tmp0)?;
+        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Binding"));}
         let _tmp3 = SimplePattern::deserialize(r)?;
-        r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+        r.ensure_complete(_tmp0)?;
         Ok(Binding {name: _tmp2, pattern: _tmp3})
     }
 }
@@ -279,8 +276,7 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Bu
     fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
         r.open_record(None)?;
         let mut _tmp0 = _support::B::Type::default();
-        _tmp0.shift(Some(_support::B::Item::RecordLabel));
-        r.boundary(&_tmp0)?;
+        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {return Err(_support::ParseError::conformance_error("schema.Bundle"));}
         match r.next_token(true)? {
             preserves::value::Token::Atom(v) => match v.value() {
                 preserves::value::Value::Symbol(w) if w == "bundle" => {}
@@ -289,10 +285,9 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Bu
             _ => return Err(_support::ParseError::conformance_error("schema.Bundle"))?,
         }
         let _tmp1 = ();
-        _tmp0.shift(Some(_support::B::Item::RecordField));
-        r.boundary(&_tmp0)?;
+        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Bundle"));}
         let _tmp2 = Modules::deserialize(r)?;
-        r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+        r.ensure_complete(_tmp0)?;
         Ok(Bundle {modules: _tmp2})
     }
 }
@@ -350,8 +345,9 @@ impl<_Value: preserves::value::NestedValue> preserves::value::Domain for Compoun
 fn read_compound_pattern_rec<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<CompoundPattern<_Value>, _support::ParseError> {
     r.open_record(None)?;
     let mut _tmp0 = _support::B::Type::default();
-    _tmp0.shift(Some(_support::B::Item::RecordLabel));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
+        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::rec"));
+    }
     match r.next_token(true)? {
         preserves::value::Token::Atom(v) => match v.value() {
             preserves::value::Value::Symbol(w) if w == "rec" => {}
@@ -360,21 +356,24 @@ fn read_compound_pattern_rec<'de, _Value: preserves::value::NestedValue, R: _sup
         _ => return Err(_support::ParseError::conformance_error("schema.CompoundPattern::rec"))?,
     }
     let _tmp1 = ();
-    _tmp0.shift(Some(_support::B::Item::RecordField));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
+        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::rec"));
+    }
     let _tmp2 = NamedPattern::deserialize(r)?;
-    _tmp0.shift(Some(_support::B::Item::RecordField));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
+        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::rec"));
+    }
     let _tmp3 = NamedPattern::deserialize(r)?;
-    r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+    r.ensure_complete(_tmp0)?;
     Ok(CompoundPattern::Rec {label: std::boxed::Box::new(_tmp2), fields: std::boxed::Box::new(_tmp3)})
 }
 
 fn read_compound_pattern_tuple<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<CompoundPattern<_Value>, _support::ParseError> {
     r.open_record(None)?;
     let mut _tmp0 = _support::B::Type::default();
-    _tmp0.shift(Some(_support::B::Item::RecordLabel));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
+        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuple"));
+    }
     match r.next_token(true)? {
         preserves::value::Token::Atom(v) => match v.value() {
             preserves::value::Value::Symbol(w) if w == "tuple" => {}
@@ -383,27 +382,30 @@ fn read_compound_pattern_tuple<'de, _Value: preserves::value::NestedValue, R: _s
         _ => return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuple"))?,
     }
     let _tmp1 = ();
-    _tmp0.shift(Some(_support::B::Item::RecordField));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
+        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuple"));
+    }
     r.open_sequence()?;
     let mut _tmp4 = _support::B::Type::default();
     let mut _tmp3 = std::vec::Vec::new();
-    while !r.close_compound(&mut _tmp4, &_support::B::Item::SequenceValue)? {
-        _tmp4.shift(Some(_support::B::Item::SequenceValue));
-        r.boundary(&_tmp4)?;
+    while !r.close_compound(&mut _tmp4)? {
+        if !r.expect_boundary(&mut _tmp4, &_support::B::Item::SequenceValue)? {
+            return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuple"));
+        }
         let _tmp5 = NamedPattern::deserialize(r)?;
         _tmp3.push(_tmp5);
     }
     let _tmp2 = _tmp3;
-    r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+    r.ensure_complete(_tmp0)?;
     Ok(CompoundPattern::Tuple {patterns: _tmp2})
 }
 
 fn read_compound_pattern_tuple_prefix<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<CompoundPattern<_Value>, _support::ParseError> {
     r.open_record(None)?;
     let mut _tmp0 = _support::B::Type::default();
-    _tmp0.shift(Some(_support::B::Item::RecordLabel));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
+        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuplePrefix"));
+    }
     match r.next_token(true)? {
         preserves::value::Token::Atom(v) => match v.value() {
             preserves::value::Value::Symbol(w) if w == "tuplePrefix" => {}
@@ -412,30 +414,34 @@ fn read_compound_pattern_tuple_prefix<'de, _Value: preserves::value::NestedValue
         _ => return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuplePrefix"))?,
     }
     let _tmp1 = ();
-    _tmp0.shift(Some(_support::B::Item::RecordField));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
+        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuplePrefix"));
+    }
     r.open_sequence()?;
     let mut _tmp4 = _support::B::Type::default();
     let mut _tmp3 = std::vec::Vec::new();
-    while !r.close_compound(&mut _tmp4, &_support::B::Item::SequenceValue)? {
-        _tmp4.shift(Some(_support::B::Item::SequenceValue));
-        r.boundary(&_tmp4)?;
+    while !r.close_compound(&mut _tmp4)? {
+        if !r.expect_boundary(&mut _tmp4, &_support::B::Item::SequenceValue)? {
+            return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuplePrefix"));
+        }
         let _tmp5 = NamedPattern::deserialize(r)?;
         _tmp3.push(_tmp5);
     }
     let _tmp2 = _tmp3;
-    _tmp0.shift(Some(_support::B::Item::RecordField));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
+        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuplePrefix"));
+    }
     let _tmp6 = NamedSimplePattern::deserialize(r)?;
-    r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+    r.ensure_complete(_tmp0)?;
     Ok(CompoundPattern::TuplePrefix {fixed: _tmp2, variable: std::boxed::Box::new(_tmp6)})
 }
 
 fn read_compound_pattern_dict<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<CompoundPattern<_Value>, _support::ParseError> {
     r.open_record(None)?;
     let mut _tmp0 = _support::B::Type::default();
-    _tmp0.shift(Some(_support::B::Item::RecordLabel));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
+        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::dict"));
+    }
     match r.next_token(true)? {
         preserves::value::Token::Atom(v) => match v.value() {
             preserves::value::Value::Symbol(w) if w == "dict" => {}
@@ -444,10 +450,11 @@ fn read_compound_pattern_dict<'de, _Value: preserves::value::NestedValue, R: _su
         _ => return Err(_support::ParseError::conformance_error("schema.CompoundPattern::dict"))?,
     }
     let _tmp1 = ();
-    _tmp0.shift(Some(_support::B::Item::RecordField));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
+        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::dict"));
+    }
     let _tmp2 = DictionaryEntries::deserialize(r)?;
-    r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+    r.ensure_complete(_tmp0)?;
     Ok(CompoundPattern::Dict {entries: std::boxed::Box::new(_tmp2)})
 }
 
@@ -611,8 +618,7 @@ impl<_Value: preserves::value::NestedValue> preserves::value::Domain for Definit
 fn read_definition_or<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Definition<_Value>, _support::ParseError> {
     r.open_record(None)?;
     let mut _tmp0 = _support::B::Type::default();
-    _tmp0.shift(Some(_support::B::Item::RecordLabel));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {return Err(_support::ParseError::conformance_error("schema.Definition::or"));}
     match r.next_token(true)? {
         preserves::value::Token::Atom(v) => match v.value() {
             preserves::value::Value::Symbol(w) if w == "or" => {}
@@ -621,25 +627,21 @@ fn read_definition_or<'de, _Value: preserves::value::NestedValue, R: _support::R
         _ => return Err(_support::ParseError::conformance_error("schema.Definition::or"))?,
     }
     let _tmp1 = ();
-    _tmp0.shift(Some(_support::B::Item::RecordField));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Definition::or"));}
     r.open_sequence()?;
     let mut _tmp2 = _support::B::Type::default();
-    _tmp2.shift(Some(_support::B::Item::SequenceValue));
-    r.boundary(&_tmp2)?;
+    if !r.expect_boundary(&mut _tmp2, &_support::B::Item::SequenceValue)? {return Err(_support::ParseError::conformance_error("schema.Definition::or"));}
     let _tmp3 = NamedAlternative::deserialize(r)?;
-    _tmp2.shift(Some(_support::B::Item::SequenceValue));
-    r.boundary(&_tmp2)?;
+    if !r.expect_boundary(&mut _tmp2, &_support::B::Item::SequenceValue)? {return Err(_support::ParseError::conformance_error("schema.Definition::or"));}
     let _tmp4 = NamedAlternative::deserialize(r)?;
     let mut _tmp6 = std::vec::Vec::new();
-    while !r.close_compound(&mut _tmp2, &_support::B::Item::SequenceValue)? {
-        _tmp2.shift(Some(_support::B::Item::SequenceValue));
-        r.boundary(&_tmp2)?;
+    while !r.close_compound(&mut _tmp2)? {
+        if !r.expect_boundary(&mut _tmp2, &_support::B::Item::SequenceValue)? {return Err(_support::ParseError::conformance_error("schema.Definition::or"));}
         let _tmp7 = NamedAlternative::deserialize(r)?;
         _tmp6.push(_tmp7);
     }
     let _tmp5 = _tmp6;
-    r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+    r.ensure_complete(_tmp0)?;
     Ok(Definition::Or {
         pattern_0: std::boxed::Box::new(_tmp3),
         pattern_1: std::boxed::Box::new(_tmp4),
@@ -650,8 +652,7 @@ fn read_definition_or<'de, _Value: preserves::value::NestedValue, R: _support::R
 fn read_definition_and<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Definition<_Value>, _support::ParseError> {
     r.open_record(None)?;
     let mut _tmp0 = _support::B::Type::default();
-    _tmp0.shift(Some(_support::B::Item::RecordLabel));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {return Err(_support::ParseError::conformance_error("schema.Definition::and"));}
     match r.next_token(true)? {
         preserves::value::Token::Atom(v) => match v.value() {
             preserves::value::Value::Symbol(w) if w == "and" => {}
@@ -660,25 +661,21 @@ fn read_definition_and<'de, _Value: preserves::value::NestedValue, R: _support::
         _ => return Err(_support::ParseError::conformance_error("schema.Definition::and"))?,
     }
     let _tmp1 = ();
-    _tmp0.shift(Some(_support::B::Item::RecordField));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Definition::and"));}
     r.open_sequence()?;
     let mut _tmp2 = _support::B::Type::default();
-    _tmp2.shift(Some(_support::B::Item::SequenceValue));
-    r.boundary(&_tmp2)?;
+    if !r.expect_boundary(&mut _tmp2, &_support::B::Item::SequenceValue)? {return Err(_support::ParseError::conformance_error("schema.Definition::and"));}
     let _tmp3 = NamedPattern::deserialize(r)?;
-    _tmp2.shift(Some(_support::B::Item::SequenceValue));
-    r.boundary(&_tmp2)?;
+    if !r.expect_boundary(&mut _tmp2, &_support::B::Item::SequenceValue)? {return Err(_support::ParseError::conformance_error("schema.Definition::and"));}
     let _tmp4 = NamedPattern::deserialize(r)?;
     let mut _tmp6 = std::vec::Vec::new();
-    while !r.close_compound(&mut _tmp2, &_support::B::Item::SequenceValue)? {
-        _tmp2.shift(Some(_support::B::Item::SequenceValue));
-        r.boundary(&_tmp2)?;
+    while !r.close_compound(&mut _tmp2)? {
+        if !r.expect_boundary(&mut _tmp2, &_support::B::Item::SequenceValue)? {return Err(_support::ParseError::conformance_error("schema.Definition::and"));}
         let _tmp7 = NamedPattern::deserialize(r)?;
         _tmp6.push(_tmp7);
     }
     let _tmp5 = _tmp6;
-    r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+    r.ensure_complete(_tmp0)?;
     Ok(Definition::And {
         pattern_0: std::boxed::Box::new(_tmp3),
         pattern_1: std::boxed::Box::new(_tmp4),
@@ -825,12 +822,10 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for De
         r.open_dictionary()?;
         let mut _tmp2 = _support::B::Type::default();
         let mut _tmp1 = preserves::value::Map::new();
-        while !r.close_compound(&mut _tmp2, &_support::B::Item::DictionaryKey)? {
-            _tmp2.shift(Some(_support::B::Item::DictionaryKey));
-            r.boundary(&_tmp2)?;
+        while !r.close_compound(&mut _tmp2)? {
+            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryKey)? {return Err(_support::ParseError::conformance_error("schema.Definitions"));}
             let _tmp3 = r.next_symbol()?.into_owned();
-            _tmp2.shift(Some(_support::B::Item::DictionaryValue));
-            r.boundary(&_tmp2)?;
+            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryValue)? {return Err(_support::ParseError::conformance_error("schema.Definitions"));}
             let _tmp4 = Definition::deserialize(r)?;
             _tmp1.insert(_tmp3, _tmp4);
         }
@@ -876,12 +871,14 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Di
         r.open_dictionary()?;
         let mut _tmp2 = _support::B::Type::default();
         let mut _tmp1 = preserves::value::Map::new();
-        while !r.close_compound(&mut _tmp2, &_support::B::Item::DictionaryKey)? {
-            _tmp2.shift(Some(_support::B::Item::DictionaryKey));
-            r.boundary(&_tmp2)?;
+        while !r.close_compound(&mut _tmp2)? {
+            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryKey)? {
+                return Err(_support::ParseError::conformance_error("schema.DictionaryEntries"));
+            }
             let _tmp3 = r.demand_next(true)?;
-            _tmp2.shift(Some(_support::B::Item::DictionaryValue));
-            r.boundary(&_tmp2)?;
+            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryValue)? {
+                return Err(_support::ParseError::conformance_error("schema.DictionaryEntries"));
+            }
             let _tmp4 = NamedSimplePattern::deserialize(r)?;
             _tmp1.insert(_tmp3, _tmp4);
         }
@@ -1005,9 +1002,8 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Mo
         r.open_sequence()?;
         let mut _tmp2 = _support::B::Type::default();
         let mut _tmp1 = std::vec::Vec::new();
-        while !r.close_compound(&mut _tmp2, &_support::B::Item::SequenceValue)? {
-            _tmp2.shift(Some(_support::B::Item::SequenceValue));
-            r.boundary(&_tmp2)?;
+        while !r.close_compound(&mut _tmp2)? {
+            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::SequenceValue)? {return Err(_support::ParseError::conformance_error("schema.ModulePath"));}
             let _tmp3 = r.next_symbol()?.into_owned();
             _tmp1.push(_tmp3);
         }
@@ -1059,12 +1055,10 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Mo
         r.open_dictionary()?;
         let mut _tmp2 = _support::B::Type::default();
         let mut _tmp1 = preserves::value::Map::new();
-        while !r.close_compound(&mut _tmp2, &_support::B::Item::DictionaryKey)? {
-            _tmp2.shift(Some(_support::B::Item::DictionaryKey));
-            r.boundary(&_tmp2)?;
+        while !r.close_compound(&mut _tmp2)? {
+            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryKey)? {return Err(_support::ParseError::conformance_error("schema.Modules"));}
             let _tmp3 = ModulePath::deserialize(r)?;
-            _tmp2.shift(Some(_support::B::Item::DictionaryValue));
-            r.boundary(&_tmp2)?;
+            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryValue)? {return Err(_support::ParseError::conformance_error("schema.Modules"));}
             let _tmp4 = Schema::deserialize(r)?;
             _tmp1.insert(_tmp3, _tmp4);
         }
@@ -1112,13 +1106,15 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Na
     fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
         r.open_sequence()?;
         let mut _tmp0 = _support::B::Type::default();
-        _tmp0.shift(Some(_support::B::Item::SequenceValue));
-        r.boundary(&_tmp0)?;
+        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::SequenceValue)? {
+            return Err(_support::ParseError::conformance_error("schema.NamedAlternative"));
+        }
         let _tmp1 = r.next_str()?.into_owned();
-        _tmp0.shift(Some(_support::B::Item::SequenceValue));
-        r.boundary(&_tmp0)?;
+        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::SequenceValue)? {
+            return Err(_support::ParseError::conformance_error("schema.NamedAlternative"));
+        }
         let _tmp2 = Pattern::deserialize(r)?;
-        r.ensure_complete(_tmp0, &_support::B::Item::SequenceValue)?;
+        r.ensure_complete(_tmp0)?;
         Ok(NamedAlternative {variant_label: _tmp1, pattern: _tmp2})
     }
 }
@@ -1375,8 +1371,7 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Re
     fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
         r.open_record(None)?;
         let mut _tmp0 = _support::B::Type::default();
-        _tmp0.shift(Some(_support::B::Item::RecordLabel));
-        r.boundary(&_tmp0)?;
+        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {return Err(_support::ParseError::conformance_error("schema.Ref"));}
         match r.next_token(true)? {
             preserves::value::Token::Atom(v) => match v.value() {
                 preserves::value::Value::Symbol(w) if w == "ref" => {}
@@ -1385,13 +1380,11 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Re
             _ => return Err(_support::ParseError::conformance_error("schema.Ref"))?,
         }
         let _tmp1 = ();
-        _tmp0.shift(Some(_support::B::Item::RecordField));
-        r.boundary(&_tmp0)?;
+        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Ref"));}
         let _tmp2 = ModulePath::deserialize(r)?;
-        _tmp0.shift(Some(_support::B::Item::RecordField));
-        r.boundary(&_tmp0)?;
+        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Ref"));}
         let _tmp3 = r.next_symbol()?.into_owned();
-        r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+        r.ensure_complete(_tmp0)?;
         Ok(Ref {module: _tmp2, name: _tmp3})
     }
 }
@@ -1441,8 +1434,7 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Sc
     fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
         r.open_record(None)?;
         let mut _tmp0 = _support::B::Type::default();
-        _tmp0.shift(Some(_support::B::Item::RecordLabel));
-        r.boundary(&_tmp0)?;
+        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {return Err(_support::ParseError::conformance_error("schema.Schema"));}
         match r.next_token(true)? {
             preserves::value::Token::Atom(v) => match v.value() {
                 preserves::value::Value::Symbol(w) if w == "schema" => {}
@@ -1451,33 +1443,28 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Sc
             _ => return Err(_support::ParseError::conformance_error("schema.Schema"))?,
         }
         let _tmp1 = ();
-        _tmp0.shift(Some(_support::B::Item::RecordField));
-        r.boundary(&_tmp0)?;
+        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Schema"));}
         r.open_dictionary()?;
         let mut _tmp2 = _support::B::Type::default();
         let mut _tmp3 = None;
         let mut _tmp4 = None;
         let mut _tmp5 = None;
-        while !r.close_compound(&mut _tmp2, &_support::B::Item::DictionaryKey)? {
-            _tmp2.shift(Some(_support::B::Item::DictionaryKey));
-            r.boundary(&_tmp2)?;
+        while !r.close_compound(&mut _tmp2)? {
+            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryKey)? {return Err(_support::ParseError::conformance_error("schema.Schema"));}
             match r.next_token(true)? {
                 preserves::value::Token::Atom(v) => match v.value() {
                     preserves::value::Value::Symbol(w) if w == "definitions" => {
-                        _tmp2.shift(Some(_support::B::Item::DictionaryValue));
-                        r.boundary(&_tmp2)?;
+                        if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryValue)? {return Err(_support::ParseError::conformance_error("schema.Schema"));}
                         _tmp3 = Some(Definitions::deserialize(r)?);
                         continue;
                     }
                     preserves::value::Value::Symbol(w) if w == "embeddedType" => {
-                        _tmp2.shift(Some(_support::B::Item::DictionaryValue));
-                        r.boundary(&_tmp2)?;
+                        if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryValue)? {return Err(_support::ParseError::conformance_error("schema.Schema"));}
                         _tmp4 = Some(EmbeddedTypeName::deserialize(r)?);
                         continue;
                     }
                     preserves::value::Value::Symbol(w) if w == "version" => {
-                        _tmp2.shift(Some(_support::B::Item::DictionaryValue));
-                        r.boundary(&_tmp2)?;
+                        if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryValue)? {return Err(_support::ParseError::conformance_error("schema.Schema"));}
                         _tmp5 = Some(Version::deserialize(r)?);
                         continue;
                     }
@@ -1486,7 +1473,7 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Sc
                 _ => return Err(_support::ParseError::conformance_error("schema.Schema"))?,
             }
         }
-        r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+        r.ensure_complete(_tmp0)?;
         Ok(Schema {
             definitions: _tmp3.ok_or_else(|| _support::ParseError::conformance_error("schema.Schema"))?,
             embedded_type: _tmp4.ok_or_else(|| _support::ParseError::conformance_error("schema.Schema"))?,
@@ -1598,8 +1585,9 @@ fn read_simple_pattern_any<'de, _Value: preserves::value::NestedValue, R: _suppo
 fn read_simple_pattern_atom<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
     r.open_record(None)?;
     let mut _tmp0 = _support::B::Type::default();
-    _tmp0.shift(Some(_support::B::Item::RecordLabel));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
+        return Err(_support::ParseError::conformance_error("schema.SimplePattern::atom"));
+    }
     match r.next_token(true)? {
         preserves::value::Token::Atom(v) => match v.value() {
             preserves::value::Value::Symbol(w) if w == "atom" => {}
@@ -1608,18 +1596,20 @@ fn read_simple_pattern_atom<'de, _Value: preserves::value::NestedValue, R: _supp
         _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::atom"))?,
     }
     let _tmp1 = ();
-    _tmp0.shift(Some(_support::B::Item::RecordField));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
+        return Err(_support::ParseError::conformance_error("schema.SimplePattern::atom"));
+    }
     let _tmp2 = AtomKind::deserialize(r)?;
-    r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+    r.ensure_complete(_tmp0)?;
     Ok(SimplePattern::Atom {atom_kind: std::boxed::Box::new(_tmp2)})
 }
 
 fn read_simple_pattern_embedded<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
     r.open_record(None)?;
     let mut _tmp0 = _support::B::Type::default();
-    _tmp0.shift(Some(_support::B::Item::RecordLabel));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
+        return Err(_support::ParseError::conformance_error("schema.SimplePattern::embedded"));
+    }
     match r.next_token(true)? {
         preserves::value::Token::Atom(v) => match v.value() {
             preserves::value::Value::Symbol(w) if w == "embedded" => {}
@@ -1628,18 +1618,20 @@ fn read_simple_pattern_embedded<'de, _Value: preserves::value::NestedValue, R: _
         _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::embedded"))?,
     }
     let _tmp1 = ();
-    _tmp0.shift(Some(_support::B::Item::RecordField));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
+        return Err(_support::ParseError::conformance_error("schema.SimplePattern::embedded"));
+    }
     let _tmp2 = SimplePattern::deserialize(r)?;
-    r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+    r.ensure_complete(_tmp0)?;
     Ok(SimplePattern::Embedded {interface: std::boxed::Box::new(_tmp2)})
 }
 
 fn read_simple_pattern_lit<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
     r.open_record(None)?;
     let mut _tmp0 = _support::B::Type::default();
-    _tmp0.shift(Some(_support::B::Item::RecordLabel));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
+        return Err(_support::ParseError::conformance_error("schema.SimplePattern::lit"));
+    }
     match r.next_token(true)? {
         preserves::value::Token::Atom(v) => match v.value() {
             preserves::value::Value::Symbol(w) if w == "lit" => {}
@@ -1648,18 +1640,20 @@ fn read_simple_pattern_lit<'de, _Value: preserves::value::NestedValue, R: _suppo
         _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::lit"))?,
     }
     let _tmp1 = ();
-    _tmp0.shift(Some(_support::B::Item::RecordField));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
+        return Err(_support::ParseError::conformance_error("schema.SimplePattern::lit"));
+    }
     let _tmp2 = r.demand_next(true)?;
-    r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+    r.ensure_complete(_tmp0)?;
     Ok(SimplePattern::Lit {value: _tmp2})
 }
 
 fn read_simple_pattern_seqof<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
     r.open_record(None)?;
     let mut _tmp0 = _support::B::Type::default();
-    _tmp0.shift(Some(_support::B::Item::RecordLabel));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
+        return Err(_support::ParseError::conformance_error("schema.SimplePattern::seqof"));
+    }
     match r.next_token(true)? {
         preserves::value::Token::Atom(v) => match v.value() {
             preserves::value::Value::Symbol(w) if w == "seqof" => {}
@@ -1668,18 +1662,20 @@ fn read_simple_pattern_seqof<'de, _Value: preserves::value::NestedValue, R: _sup
         _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::seqof"))?,
     }
     let _tmp1 = ();
-    _tmp0.shift(Some(_support::B::Item::RecordField));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
+        return Err(_support::ParseError::conformance_error("schema.SimplePattern::seqof"));
+    }
     let _tmp2 = SimplePattern::deserialize(r)?;
-    r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+    r.ensure_complete(_tmp0)?;
     Ok(SimplePattern::Seqof {pattern: std::boxed::Box::new(_tmp2)})
 }
 
 fn read_simple_pattern_setof<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
     r.open_record(None)?;
     let mut _tmp0 = _support::B::Type::default();
-    _tmp0.shift(Some(_support::B::Item::RecordLabel));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
+        return Err(_support::ParseError::conformance_error("schema.SimplePattern::setof"));
+    }
     match r.next_token(true)? {
         preserves::value::Token::Atom(v) => match v.value() {
             preserves::value::Value::Symbol(w) if w == "setof" => {}
@@ -1688,18 +1684,20 @@ fn read_simple_pattern_setof<'de, _Value: preserves::value::NestedValue, R: _sup
         _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::setof"))?,
     }
     let _tmp1 = ();
-    _tmp0.shift(Some(_support::B::Item::RecordField));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
+        return Err(_support::ParseError::conformance_error("schema.SimplePattern::setof"));
+    }
     let _tmp2 = SimplePattern::deserialize(r)?;
-    r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+    r.ensure_complete(_tmp0)?;
     Ok(SimplePattern::Setof {pattern: std::boxed::Box::new(_tmp2)})
 }
 
 fn read_simple_pattern_dictof<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
     r.open_record(None)?;
     let mut _tmp0 = _support::B::Type::default();
-    _tmp0.shift(Some(_support::B::Item::RecordLabel));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
+        return Err(_support::ParseError::conformance_error("schema.SimplePattern::dictof"));
+    }
     match r.next_token(true)? {
         preserves::value::Token::Atom(v) => match v.value() {
             preserves::value::Value::Symbol(w) if w == "dictof" => {}
@@ -1708,13 +1706,15 @@ fn read_simple_pattern_dictof<'de, _Value: preserves::value::NestedValue, R: _su
         _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::dictof"))?,
     }
     let _tmp1 = ();
-    _tmp0.shift(Some(_support::B::Item::RecordField));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
+        return Err(_support::ParseError::conformance_error("schema.SimplePattern::dictof"));
+    }
     let _tmp2 = SimplePattern::deserialize(r)?;
-    _tmp0.shift(Some(_support::B::Item::RecordField));
-    r.boundary(&_tmp0)?;
+    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
+        return Err(_support::ParseError::conformance_error("schema.SimplePattern::dictof"));
+    }
     let _tmp3 = SimplePattern::deserialize(r)?;
-    r.ensure_complete(_tmp0, &_support::B::Item::RecordField)?;
+    r.ensure_complete(_tmp0)?;
     Ok(SimplePattern::Dictof {key: std::boxed::Box::new(_tmp2), value: std::boxed::Box::new(_tmp3)})
 }
 

@@ -219,10 +219,9 @@ impl<'r, 'de, 'a, R: Reader<'de, IOValue>> serde::de::Deserializer<'de>
         V: Visitor<'de>,
     {
         if let Some(mut b) = self.read.open_option()? {
-            self.read
-                .ensure_more_expected(&mut b, &B::Item::RecordField)?;
+            self.read.ensure_boundary(&mut b, &B::Item::RecordField)?;
             let result = visitor.visit_some(&mut *self)?;
-            self.read.ensure_complete(b, &B::Item::RecordField)?;
+            self.read.ensure_complete(b)?;
             Ok(result)
         } else {
             Ok(visitor.visit_none::<Error>()?)
@@ -235,7 +234,7 @@ impl<'r, 'de, 'a, R: Reader<'de, IOValue>> serde::de::Deserializer<'de>
     {
         let b = self.read.open_simple_record("tuple", Some(0))?;
         let result = visitor.visit_unit::<Error>()?;
-        self.read.ensure_complete(b, &B::Item::RecordField)?;
+        self.read.ensure_complete(b)?;
         Ok(result)
     }
 
@@ -245,7 +244,7 @@ impl<'r, 'de, 'a, R: Reader<'de, IOValue>> serde::de::Deserializer<'de>
     {
         let b = self.read.open_simple_record(name, Some(0))?;
         let result = visitor.visit_unit::<Error>()?;
-        self.read.ensure_complete(b, &B::Item::RecordField)?;
+        self.read.ensure_complete(b)?;
         Ok(result)
     }
 
@@ -259,10 +258,9 @@ impl<'r, 'de, 'a, R: Reader<'de, IOValue>> serde::de::Deserializer<'de>
             Some(v) => visitor.visit_u64(v),
             None => {
                 let mut b = self.read.open_simple_record(name, Some(1))?;
-                self.read
-                    .ensure_more_expected(&mut b, &B::Item::RecordField)?;
+                self.read.ensure_boundary(&mut b, &B::Item::RecordField)?;
                 let result = visitor.visit_newtype_struct(&mut *self)?;
-                self.read.ensure_complete(b, &B::Item::RecordField)?;
+                self.read.ensure_complete(b)?;
                 Ok(result)
             }
         }
@@ -374,7 +372,7 @@ impl<'de, 'r, 'a, R: Reader<'de, IOValue>> Seq<'de, 'r, 'a, R> {
     }
 
     fn skip_remainder(&mut self) -> Result<()> {
-        while !self.de.read.close_compound(&mut self.b, &self.i)? {
+        while self.de.read.expect_boundary(&mut self.b, &self.i)? {
             self.de.read.skip_value()?;
         }
         Ok(())
@@ -384,9 +382,10 @@ impl<'de, 'r, 'a, R: Reader<'de, IOValue>> Seq<'de, 'r, 'a, R> {
     where
         T: DeserializeSeed<'de>,
     {
-        match self.de.read.close_compound(&mut self.b, &self.i)? {
-            true => Ok(None),
-            false => Ok(Some(seed.deserialize(&mut *self.de)?)),
+        if self.de.read.expect_boundary(&mut self.b, &self.i)? {
+            Ok(Some(seed.deserialize(&mut *self.de)?))
+        } else {
+            Ok(None)
         }
     }
 }
@@ -433,7 +432,10 @@ impl<'de, 'r, 'a, R: Reader<'de, IOValue>> EnumAccess<'de> for &'a mut Deseriali
     where
         V: DeserializeSeed<'de>,
     {
-        let b = self.read.open_record(None)?;
+        self.read.open_record(None)?;
+        let mut b = B::Type::default();
+        b.shift(Some(B::Item::RecordLabel));
+        self.read.boundary(&b)?;
         let variant = seed.deserialize(&mut *self)?;
         Ok((variant, Seq::new(self, b, B::Item::RecordField)))
     }

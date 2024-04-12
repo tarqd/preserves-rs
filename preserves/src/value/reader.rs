@@ -46,7 +46,7 @@ pub trait Reader<'de, N: NestedValue> {
     // Hiding these from the documentation for the moment because I don't want to have to
     // document the whole Boundary thing.
     #[doc(hidden)]
-    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<B::Type>;
+    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<()>;
     #[doc(hidden)]
     fn open_sequence_or_set(&mut self) -> ReaderResult<B::Item>;
     #[doc(hidden)]
@@ -59,8 +59,9 @@ pub trait Reader<'de, N: NestedValue> {
     fn boundary(&mut self, b: &B::Type) -> ReaderResult<()>;
 
     #[doc(hidden)]
-    // close_compound implies a b.shift(...) and a self.boundary(b).
-    fn close_compound(&mut self, b: &mut B::Type, i: &B::Item) -> ReaderResult<bool>;
+    // close_compound implies a b.shift(None) and a self.boundary(b) *iff* an actual
+    // close marker was consumed and true returned.
+    fn close_compound(&mut self, b: &mut B::Type) -> ReaderResult<bool>;
 
     #[doc(hidden)]
     fn open_embedded(&mut self) -> ReaderResult<()>;
@@ -204,14 +205,18 @@ pub trait Reader<'de, N: NestedValue> {
 
     #[doc(hidden)]
     fn open_option(&mut self) -> ReaderResult<Option<B::Type>> {
-        let b = self.open_record(None)?;
+        self.open_record(None)?;
+        let mut b = B::Type::default();
+        self.ensure_boundary(&mut b, &B::Item::RecordLabel)?;
         let label: &str = &self.next_symbol()?;
         match label {
             "None" => {
-                self.ensure_complete(b, &B::Item::RecordField)?;
+                self.ensure_complete(b)?;
                 Ok(None)
             }
-            "Some" => Ok(Some(b)),
+            "Some" => {
+                Ok(Some(b))
+            }
             _ => Err(error::Error::Expected(
                 ExpectedKind::Option,
                 Received::ReceivedRecordWithLabel(label.to_owned()),
@@ -221,7 +226,9 @@ pub trait Reader<'de, N: NestedValue> {
 
     #[doc(hidden)]
     fn open_simple_record(&mut self, name: &str, arity: Option<usize>) -> ReaderResult<B::Type> {
-        let b = self.open_record(arity)?;
+        self.open_record(arity)?;
+        let mut b = B::Type::default();
+        self.ensure_boundary(&mut b, &B::Item::RecordLabel)?;
         let label: &str = &self.next_symbol()?;
         if label == name {
             Ok(b)
@@ -246,8 +253,20 @@ pub trait Reader<'de, N: NestedValue> {
     }
 
     #[doc(hidden)]
-    fn ensure_more_expected(&mut self, b: &mut B::Type, i: &B::Item) -> ReaderResult<()> {
-        if !self.close_compound(b, i)? {
+    #[inline]
+    fn expect_boundary(&mut self, b: &mut B::Type, i: &B::Item) -> ReaderResult<bool> {
+        if self.close_compound(b)? {
+            Ok(false)
+        } else {
+            b.shift(Some(i.clone()));
+            self.boundary(b)?;
+            Ok(true)
+        }
+    }
+
+    #[doc(hidden)]
+    fn ensure_boundary(&mut self, b: &mut B::Type, i: &B::Item) -> ReaderResult<()> {
+        if self.expect_boundary(b, i)? {
             Ok(())
         } else {
             Err(error::Error::MissingItem)
@@ -255,8 +274,8 @@ pub trait Reader<'de, N: NestedValue> {
     }
 
     #[doc(hidden)]
-    fn ensure_complete(&mut self, mut b: B::Type, i: &B::Item) -> ReaderResult<()> {
-        if !self.close_compound(&mut b, i)? {
+    fn ensure_complete(&mut self, mut b: B::Type) -> ReaderResult<()> {
+        if !self.close_compound(&mut b)? {
             Err(error::Error::MissingCloseDelimiter)
         } else {
             Ok(())
@@ -269,7 +288,7 @@ impl<'r, 'de, N: NestedValue, R: Reader<'de, N>> Reader<'de, N> for &'r mut R {
         (*self).next(read_annotations)
     }
 
-    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<B::Type> {
+    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<()> {
         (*self).open_record(arity)
     }
 
@@ -293,8 +312,8 @@ impl<'r, 'de, N: NestedValue, R: Reader<'de, N>> Reader<'de, N> for &'r mut R {
         (*self).boundary(b)
     }
 
-    fn close_compound(&mut self, b: &mut B::Type, i: &B::Item) -> ReaderResult<bool> {
-        (*self).close_compound(b, i)
+    fn close_compound(&mut self, b: &mut B::Type) -> ReaderResult<bool> {
+        (*self).close_compound(b)
     }
 
     fn open_embedded(&mut self) -> ReaderResult<()> {

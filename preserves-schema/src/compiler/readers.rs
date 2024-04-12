@@ -60,7 +60,7 @@ impl BoundaryTracker {
         item_expr: &'static str,
     ) -> Self {
         let tracker_name = ctxt.gentempname();
-        body.push(item(open_expr));
+        body.push(item(seq![item(open_expr), ";"]));
         body.push(item(seq![
             "let mut ",
             tracker_name.clone(),
@@ -72,22 +72,19 @@ impl BoundaryTracker {
         }
     }
 
-    fn emit_boundary(&self, body: &mut Vec<Item>) {
+    fn emit_boundary(&self, ctxt: &FunctionContext, body: &mut Vec<Item>) {
         body.push(item(seq![
-            self.tracker_name.clone(),
-            ".shift(Some(",
-            self.item_expr,
-            "));"
-        ]));
-        body.push(item(seq!["r.boundary(&", self.tracker_name.clone(), ")?;"]));
+            "if !r.expect_boundary(&mut ", self.tracker_name.clone(), ", &", self.item_expr, ")? ",
+            braces![
+                seq!["return ", ctxt.err_code(), ";"]
+            ]]));
     }
 
     fn emit_loop(&self, body: &mut Vec<Item>, inner: Vec<Item>) {
         body.push(item(seq![
             "while !r.close_compound",
             parens![
-                seq!["&mut ", self.tracker_name.clone()],
-                seq!["&", self.item_expr]
+                seq!["&mut ", self.tracker_name.clone()]
             ],
             "? ",
             codeblock(inner)
@@ -467,9 +464,9 @@ fn simple_pattern_reader(
             let compound_dest = ctxt.gentempname();
             ctxt.with_definite_mode(|ctxt| {
                 let boundary_tracker =
-                    BoundaryTracker::unwrap(ctxt, body, "r.open_sequence()?;", boundary_tracker);
+                    BoundaryTracker::unwrap(ctxt, body, "r.open_sequence()?", boundary_tracker);
                 let mut inner = Vec::new();
-                boundary_tracker.emit_boundary(&mut inner);
+                boundary_tracker.emit_boundary(ctxt, &mut inner);
                 let item_dest = simple_pattern_reader(ctxt, pattern, None, &mut inner);
                 inner.push(item(seq![
                     compound_dest.to_owned(),
@@ -489,11 +486,11 @@ fn simple_pattern_reader(
                 let boundary_tracker = BoundaryTracker::new(
                     ctxt,
                     body,
-                    "r.open_set()?;",
+                    "r.open_set()?",
                     "_support::B::Item::SetValue",
                 );
                 let mut inner = Vec::new();
-                boundary_tracker.emit_boundary(&mut inner);
+                boundary_tracker.emit_boundary(ctxt, &mut inner);
                 let item_dest = simple_pattern_reader(ctxt, pattern, None, &mut inner);
                 inner.push(item(seq![
                     compound_dest.to_owned(),
@@ -513,14 +510,14 @@ fn simple_pattern_reader(
                 let mut boundary_tracker = BoundaryTracker::new(
                     ctxt,
                     body,
-                    "r.open_dictionary()?;",
+                    "r.open_dictionary()?",
                     "_support::B::Item::DictionaryKey",
                 );
                 let mut inner = Vec::new();
-                boundary_tracker.emit_boundary(&mut inner);
+                boundary_tracker.emit_boundary(ctxt, &mut inner);
                 let key_dest = simple_pattern_reader(ctxt, key, None, &mut inner);
                 boundary_tracker.item_expr = "_support::B::Item::DictionaryValue";
-                boundary_tracker.emit_boundary(&mut inner);
+                boundary_tracker.emit_boundary(ctxt, &mut inner);
                 let value_dest = simple_pattern_reader(ctxt, value, None, &mut inner);
                 inner.push(item(seq![
                     compound_dest.to_owned(),
@@ -578,10 +575,10 @@ fn pattern_reader(
                     let mut boundary_tracker = BoundaryTracker::new(
                         ctxt,
                         body,
-                        "r.open_record(None)?;",
+                        "r.open_record(None)?",
                         "_support::B::Item::RecordLabel",
                     );
-                    boundary_tracker.emit_boundary(body);
+                    boundary_tracker.emit_boundary(ctxt, body);
                     boundary_tracker.item_expr = "_support::B::Item::RecordField";
                     named_pattern_reader(ctxt, &**label, None, body);
                     named_pattern_reader(ctxt, &**fields, Some(&boundary_tracker), body);
@@ -590,18 +587,17 @@ fn pattern_reader(
                     let boundary_tracker = BoundaryTracker::unwrap(
                         ctxt,
                         body,
-                        "r.open_sequence()?;",
+                        "r.open_sequence()?",
                         boundary_tracker,
                     );
                     for p in patterns {
-                        boundary_tracker.emit_boundary(body);
+                        boundary_tracker.emit_boundary(ctxt, body);
                         named_pattern_reader(ctxt, p, None, body);
                     }
                     body.push(item(seq![
                         "r.ensure_complete",
                         parens![
-                            boundary_tracker.tracker_name.clone(),
-                            seq!["&", boundary_tracker.item_expr]
+                            boundary_tracker.tracker_name.clone()
                         ],
                         "?;"
                     ]));
@@ -610,11 +606,11 @@ fn pattern_reader(
                     let boundary_tracker = BoundaryTracker::unwrap(
                         ctxt,
                         body,
-                        "r.open_sequence()?;",
+                        "r.open_sequence()?",
                         boundary_tracker,
                     );
                     for p in fixed {
-                        boundary_tracker.emit_boundary(body);
+                        boundary_tracker.emit_boundary(ctxt, body);
                         named_pattern_reader(ctxt, p, None, body);
                     }
                     named_pattern_reader(ctxt, &promote(variable), Some(&boundary_tracker), body);
@@ -623,11 +619,11 @@ fn pattern_reader(
                     let boundary_tracker = BoundaryTracker::new(
                         ctxt,
                         body,
-                        "r.open_dictionary()?;",
+                        "r.open_dictionary()?",
                         "_support::B::Item::DictionaryKey",
                     );
                     let mut inner = Vec::new();
-                    boundary_tracker.emit_boundary(&mut inner);
+                    boundary_tracker.emit_boundary(ctxt, &mut inner);
                     let mut val_boundary_tracker = boundary_tracker.clone();
                     val_boundary_tracker.item_expr = "_support::B::Item::DictionaryValue";
                     body.extend(ctxt.with_indefinite_mode(|ctxt| {
@@ -636,7 +632,7 @@ fn pattern_reader(
                             let val_boundary_tracker = val_boundary_tracker.clone();
                             let f: LiteralContinuation = Box::new(
                                 move |ctxt: &mut FunctionContext, innerinner: &mut Vec<Item>| {
-                                    val_boundary_tracker.emit_boundary(innerinner);
+                                    val_boundary_tracker.emit_boundary(ctxt, innerinner);
                                     named_pattern_reader(ctxt, &promote(&value_pat), None, innerinner);
                                     innerinner.push(item("continue;"));
                                 });

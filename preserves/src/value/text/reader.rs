@@ -563,15 +563,13 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
         }
     }
 
-    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<B::Type> {
+    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<()> {
         self.skip_annotations()?;
         if self.peek()? != b'<' {
             return Err(self.expected(ExpectedKind::Record(arity)));
         }
         self.skip()?;
-        let mut b = B::Type::default();
-        Reader::<N>::ensure_more_expected(self, &mut b, &B::Item::RecordLabel)?;
-        Ok(b)
+        Ok(())
     }
 
     fn open_sequence_or_set(&mut self) -> ReaderResult<B::Item> {
@@ -650,16 +648,16 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
         Ok(())
     }
 
-    fn close_compound(&mut self, b: &mut B::Type, i: &B::Item) -> ReaderResult<bool> {
+    fn close_compound(&mut self, b: &mut B::Type) -> ReaderResult<bool> {
         self.skip_whitespace();
         match self.peek()? {
             b'>' | b']' | b'}' => {
                 self.skip()?;
+                b.shift(None);
+                self.boundary(b)?;
                 Ok(true)
             }
             _ => {
-                b.shift(Some(i.clone()));
-                Reader::<N>::boundary(self, b)?;
                 Ok(false)
             }
         }

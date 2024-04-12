@@ -381,11 +381,8 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
     }
 
     #[inline(always)]
-    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<B::Type> {
-        self.next_compound(Tag::Record, ExpectedKind::Record(arity))?;
-        let mut b = B::Type::default();
-        self.ensure_more_expected(&mut b, &B::Item::RecordLabel)?;
-        Ok(b)
+    fn open_record(&mut self, arity: Option<usize>) -> ReaderResult<()> {
+        self.next_compound(Tag::Record, ExpectedKind::Record(arity))
     }
 
     #[inline(always)]
@@ -426,7 +423,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
     }
 
     #[inline(always)]
-    fn close_compound(&mut self, _b: &mut B::Type, _i: &B::Item) -> ReaderResult<bool> {
+    fn close_compound(&mut self, _b: &mut B::Type) -> ReaderResult<bool> {
         Ok(self.peekend()?)
     }
 
