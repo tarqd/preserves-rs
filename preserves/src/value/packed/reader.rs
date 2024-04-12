@@ -353,7 +353,7 @@ impl<'de, 'src, N: NestedValue, Dec: DomainDecode<N::Embedded>, S: BinarySource<
                 let mut s = Set::new();
                 while let Some(v) = self.next_upto_end(read_annotations)? {
                     if s.contains(&v) {
-                        return Err(io_syntax_error("Duplicate set elemtn"));
+                        return Err(io_syntax_error("Duplicate set element"));
                     }
                     s.insert(v);
                 }
