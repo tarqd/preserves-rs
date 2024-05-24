@@ -14,7 +14,7 @@
   "In each test, let stripped = strip(annotatedValue),"
   "                  encodeBinary(·) produce canonical ordering and no annotations,"
   "                  looseEncodeBinary(·) produce any ordering, but with annotations,"
-  "                  annotatedBinary(·) produce canonical ordering, but with annotations,"
+  "                  annotatedBinary(·) produce “canonical ordering”, but with annotations,"
   "                  decodeBinary(·) include annotations,"
   "                  encodeText(·) include annotations,"
   "                  decodeText(·) include annotations,"
@@ -39,6 +39,10 @@
   }>
   "Implementations may vary in their treatment of the difference between expectations"
   "21/22 and 31/32, depending on how they wish to treat end-of-stream conditions."
+
+  "The idea of canonical-ordering-with-annotations is to encode, say, sets with their elements"
+  "in sorted order of their canonical annotationless binary encoding, but then actually"
+  "*serialized* with the annotations present."
 ]>
 <TestCases {
   annotation1: <Test #x"85 B103616263 B00109" @"abc" 9>
