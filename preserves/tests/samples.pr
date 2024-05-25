@@ -231,6 +231,14 @@
   symbol12: <Test #x"b3042d2d2d31" ---1>
   symbol13: <Test #x"b3042b312e78" +1.x>
   symbol14: <Test #x"b304f09d849e" |\uD834\uDD1E|>
+  symbol15: @"A 130-byte symbol"
+            <Test #x"b3 8201
+                     6161616161616161616161616161616161616161616161616161616161616161
+                     6161616161616161616161616161616161616161616161616161616161616161
+                     6161616161616161616161616161616161616161616161616161616161616161
+                     6161616161616161616161616161616161616161616161616161616161616161
+                     6161"
+             aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>
   tag0: @"Unexpected end tag" <DecodeError #x"84">
   tag1: @"Invalid tag" <DecodeError #x"10">
   tag2: @"Invalid tag" <DecodeError #x"61b10110">
