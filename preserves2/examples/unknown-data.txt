@@ -1,0 +1,8 @@
+@<EmacsMode "-*- preserves -*-">
+[
+  <Apple <Colour "red">>
+  <Peach>
+  <Apple <Colour "green">>
+  <Banana <kilograms 0.12> <Colour "brownish"> 5 {ripeness: <Squishy>}>
+  <Pear <Conference>>
+]
