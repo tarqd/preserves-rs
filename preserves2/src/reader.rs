@@ -27,7 +27,6 @@ pub type ReaderResult<T> = std::result::Result<T, Error>;
 pub enum NextToken {
     Annotation,
     Value(ValueClass),
-    EndCompound,
 }
 
 pub trait ValueReader<D: Domain> {
@@ -111,7 +110,6 @@ pub trait ValueReader<D: Domain> {
                     r.close_annotation()?;
                 }
                 Some(NextToken::Value(v)) => return Ok(Some((anns, v))),
-                Some(NextToken::EndCompound) => return Ok(None),
                 None => return Ok(None),
             }
         }
@@ -159,7 +157,6 @@ pub trait Reader<'de> {
                     self.close_annotation()?;
                 }
                 Some(NextToken::Value(v)) => return Ok(Some(v)),
-                Some(NextToken::EndCompound) => return Ok(None),
                 None => return Ok(None),
             }
         }

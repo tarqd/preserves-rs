@@ -18,33 +18,36 @@ use lazy_static::lazy_static;
 use num_bigint::BigInt;
 
 use std::borrow::Cow;
+use std::collections::VecDeque;
 use std::convert::TryInto;
+use std::default::Default;
 use std::io;
 use std::marker::PhantomData;
 
+#[derive(Debug)]
 enum Classification {
     Atom(Atom<'static>),
     Compound(CompoundClass),
     Embedded,
-    CommentAnnotation,
-    OrdinaryAnnotation,
+    Annotation,
+    EndCompound,
 }
 
-impl<'r> From<&'r Classification> for NextToken {
+impl<'r> From<&'r Classification> for Option<NextToken> {
     fn from(c: &'r Classification) -> Self {
         match c {
-            Classification::Atom(a) => NextToken::Value(ValueClass::Atomic(a.into())),
-            Classification::Compound(c) => NextToken::Value(ValueClass::Compound(c.clone())),
-            Classification::Embedded => NextToken::Value(ValueClass::Embedded),
-            Classification::CommentAnnotation |
-            Classification::OrdinaryAnnotation => NextToken::Annotation,
+            Classification::Atom(a) => Some(NextToken::Value(ValueClass::Atomic(a.into()))),
+            Classification::Compound(c) => Some(NextToken::Value(ValueClass::Compound(c.clone()))),
+            Classification::Embedded => Some(NextToken::Value(ValueClass::Embedded)),
+            Classification::Annotation => Some(NextToken::Annotation),
+            Classification::EndCompound => None,
         }
     }
 }
 
 pub struct TextReader<'de, S: BinarySource<'de>> {
     pub source: S,
-    classification_cache: Option<Classification>,
+    classification_cache: VecDeque<Classification>,
     phantom: PhantomData<&'de ()>,
 }
 
@@ -53,7 +56,7 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
     pub fn new(source: S) -> Self {
         TextReader {
             source,
-            classification_cache: None,
+            classification_cache: Default::default(),
             phantom: PhantomData,
         }
     }
@@ -295,28 +298,61 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
         }
     }
 
-    fn read_classification(&mut self) -> io::Result<Option<Classification>> {
+    fn prime_classification_cache(&mut self) -> io::Result<()> {
+        eprintln!("Cache: {:?}", &self.classification_cache);
+
+        if !self.classification_cache.is_empty() {
+            return Ok(());
+        }
+
         self.skip_whitespace();
         let c = match self.peek()? {
-            None => return Ok(None),
+            None => return Ok(()),
             Some(c) => c,
         };
         self.skip()?;
 
-        Ok(Some(match c {
+        let cl = match c {
             b'"' => Classification::Atom(Atom::String(Cow::Owned(self.read_string(b'"')?))),
             b'|' => Classification::Atom(Atom::Symbol(Cow::Owned(self.read_string(b'|')?))),
             b':' => Err(self.syntax_error("Unexpected key/value separator between items"))?,
             b';' => Err(self.syntax_error("Semicolon is reserved syntax"))?,
-            b'@' => Classification::OrdinaryAnnotation,
+            b'@' => Classification::Annotation,
             b'#' => match self.peek_noeof()? {
-                b'\n' | b'\r' => Classification::CommentAnnotation,
+                b'\n' | b'\r' => {
+                    let line = Atom::String(Cow::Owned(self.comment_line()?));
+                    self.classification_cache.push_back(Classification::Annotation);
+                    self.classification_cache.push_back(Classification::Atom(line));
+                    return Ok(());
+                }
                 other => {
                     self.skip()?;
                     match other {
-                        b' ' | b'\t' => Classification::CommentAnnotation,
-                        b'f' => { self.require_delimiter("Delimiter must follow #f")?; Classification::Atom(Atom::Boolean(false)) }
-                        b't' => { self.require_delimiter("Delimiter must follow #t")?; Classification::Atom(Atom::Boolean(true)) }
+                        b' ' | b'\t' => {
+                            let line = Atom::String(Cow::Owned(self.comment_line()?));
+                            self.classification_cache.push_back(Classification::Annotation);
+                            self.classification_cache.push_back(Classification::Atom(line));
+                            return Ok(());
+                        }
+                        b'!' => {
+                            let line = Atom::String(Cow::Owned(self.comment_line()?));
+                            self.classification_cache.push_back(Classification::Annotation);
+                            self.classification_cache.push_back(
+                                Classification::Compound(CompoundClass::Record));
+                            self.classification_cache.push_back(
+                                Classification::Atom(Atom::Symbol(Cow::Borrowed("interpreter"))));
+                            self.classification_cache.push_back(Classification::Atom(line));
+                            self.classification_cache.push_back(Classification::EndCompound);
+                            return Ok(());
+                        }
+                        b'f' => {
+                            self.require_delimiter("Delimiter must follow #f")?;
+                            Classification::Atom(Atom::Boolean(false))
+                        }
+                        b't' => {
+                            self.require_delimiter("Delimiter must follow #t")?;
+                            Classification::Atom(Atom::Boolean(true))
+                        }
                         b'{' => Classification::Compound(CompoundClass::Set),
                         b'"' => Classification::Atom(self.read_literal_binary()?),
                         b'x' => match self.next_byte()? {
@@ -333,45 +369,44 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
             b'<' => Classification::Compound(CompoundClass::Record),
             b'[' => Classification::Compound(CompoundClass::Sequence),
             b'{' => Classification::Compound(CompoundClass::Dictionary),
-            b'>' => Err(self.syntax_error("Unexpected >"))?,
-            b']' => Err(self.syntax_error("Unexpected ]"))?,
-            b'}' => Err(self.syntax_error("Unexpected }"))?,
+            b'>' => Classification::EndCompound,
+            b']' => Classification::EndCompound,
+            b'}' => Classification::EndCompound,
             b',' => Err(self.syntax_error("Unexpected ,"))?,
             other => Classification::Atom(self.read_raw_symbol_or_number(vec![other])?),
-        }))
+        };
+        self.classification_cache.push_back(cl);
+        Ok(())
     }
 }
 
 impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
 {
     fn peek_class(&mut self) -> io::Result<Option<NextToken>> {
-        if let Some(a) = &self.classification_cache {
-            Ok(Some(a.into()))
-        } else {
-            match self.read_classification()? {
-                None => Ok(None),
-                Some(a) => {
-                    let result = (&a).into();
-                    self.classification_cache = Some(a);
-                    Ok(Some(result))
-                }
-            }
+        self.prime_classification_cache()?;
+        match self.classification_cache.front() {
+            Some(a) => match a.into() {
+                Some(t) => Ok(Some(t)),
+                None => Err(self.syntax_error("Unexpected end-compound token")),
+            },
+            None => Ok(None),
         }
     }
 
     fn next_atom(&mut self) -> ReaderResult<Atom<'de>> {
         self.skip_annotations()?;
-
-        let a = self.classification_cache.take().map_or_else(
-            || ReaderResult::Ok(self.read_classification()?.ok_or_else(io_eof)?),
-            |c| Ok(c))?;
-
-        match a {
-            Classification::Atom(a) => Ok(a),
-            Classification::Compound(_) => Err(self.syntax_error("Unexpected compound value"))?,
-            Classification::Embedded => Err(self.syntax_error("Unexpected embedded value"))?,
-            Classification::CommentAnnotation | Classification::OrdinaryAnnotation =>
-                unreachable!("Annotations are supposed to have been skipped already"),
+        self.prime_classification_cache()?;
+        match self.classification_cache.pop_front() {
+            None => Err(io_eof())?,
+            Some(a) => match a {
+                Classification::Atom(a) => Ok(a),
+                Classification::Compound(_) => Err(self.syntax_error("Unexpected compound value"))?,
+                Classification::Embedded => Err(self.syntax_error("Unexpected embedded value"))?,
+                Classification::Annotation =>
+                    unreachable!("Annotations are supposed to have been skipped already"),
+                Classification::EndCompound =>
+                    Err(self.syntax_error("Unexpected end-compound token"))?,
+            }
         }
     }
 
@@ -380,7 +415,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
         if self.peek_class()? != Some(NextToken::Value(ValueClass::Compound(CompoundClass::Record))) {
             return Err(Error::Expected(ExpectedKind::Record));
         }
-        self.classification_cache = None;
+        self.classification_cache.pop_front();
         Ok(())
     }
 
@@ -389,7 +424,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
         if self.peek_class()? != Some(NextToken::Value(ValueClass::Compound(CompoundClass::Sequence))) {
             return Err(Error::Expected(ExpectedKind::Sequence));
         }
-        self.classification_cache = None;
+        self.classification_cache.pop_front();
         Ok(())
     }
 
@@ -398,7 +433,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
         if self.peek_class()? != Some(NextToken::Value(ValueClass::Compound(CompoundClass::Set))) {
             return Err(Error::Expected(ExpectedKind::Set));
         }
-        self.classification_cache = None;
+        self.classification_cache.pop_front();
         Ok(())
     }
 
@@ -407,7 +442,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
         if self.peek_class()? != Some(NextToken::Value(ValueClass::Compound(CompoundClass::Dictionary))) {
             return Err(Error::Expected(ExpectedKind::Dictionary));
         }
-        self.classification_cache = None;
+        self.classification_cache.pop_front();
         Ok(())
     }
 
@@ -438,18 +473,24 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
     }
 
     fn close_compound(&mut self, b: &mut B::Type, i: &B::Item) -> ReaderResult<bool> {
-        self.skip_whitespace_and_maybe_commas(!matches!(i, B::Item::RecordField));
-        match self.peek_noeof()? {
-            b'>' | b']' | b'}' => {
-                self.skip()?;
-                Ok(true)
+        if self.classification_cache.is_empty() {
+            self.skip_whitespace_and_maybe_commas(!matches!(i, B::Item::RecordField));
+            match self.peek_noeof()? {
+                b'>' | b']' | b'}' => {
+                    self.skip()?;
+                    return Ok(true);
+                }
+                _ => (),
             }
-            _ => {
-                b.shift(Some(i.clone()));
-                self.boundary(b)?;
-                Ok(false)
+        } else {
+            if let Some(Classification::EndCompound) = self.classification_cache.front() {
+                self.classification_cache.pop_front();
+                return Ok(true);
             }
         }
+        b.shift(Some(i.clone()));
+        self.boundary(b)?;
+        Ok(false)
     }
 
     fn open_embedded(&mut self) -> ReaderResult<()> {
@@ -457,7 +498,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
         if self.peek_class()? != Some(NextToken::Value(ValueClass::Embedded)) {
             return Err(Error::Expected(ExpectedKind::Embedded));
         }
-        self.classification_cache = None;
+        self.classification_cache.pop_front();
         Ok(())
     }
 
@@ -466,28 +507,22 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
     }
 
     fn mark(&mut self) -> io::Result<usize> {
-        if self.classification_cache.is_some() {
-            panic!("Cannot mark with full classification_cache");
+        if !self.classification_cache.is_empty() {
+            panic!("Cannot mark with nonempty classification_cache");
         }
         self.source.mark()
     }
 
     fn restore(&mut self, mark: usize) -> io::Result<()> {
-        self.classification_cache = None;
+        self.classification_cache.clear();
         self.source.restore(mark)
     }
 
     fn open_annotation(&mut self) -> ReaderResult<()> {
         let _ = self.peek_class()?;
-        match self.classification_cache {
+        match self.classification_cache.pop_front() {
             None => unreachable!("peek_class should have primed the cache"),
-            Some(Classification::CommentAnnotation) => {
-                self.classification_cache = Some(Classification::Atom(
-                    Atom::String(Cow::Owned(self.comment_line()?))));
-                Ok(())
-            }
-            Some(Classification::OrdinaryAnnotation) => {
-                self.classification_cache = None;
+            Some(Classification::Annotation) => {
                 Ok(())
             }
             Some(_) => Err(Error::Expected(ExpectedKind::Annotation))?,

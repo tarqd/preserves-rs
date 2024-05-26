@@ -340,7 +340,6 @@ impl<D: Domain> ValueImpl<D> for View<D> {
         match self.tag().into() {
             Some(NextToken::Annotation) => unreachable!(),
             Some(NextToken::Value(v)) => v,
-            Some(NextToken::EndCompound) => unreachable!(),
             None => unreachable!(),
         }
     }
