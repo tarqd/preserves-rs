@@ -186,6 +186,12 @@ mod test_domain {
                     0xb2, 0x04, 255, 255, 255, 255,
                     0xb0, 0x01, 0x02,
                     0x84]);
+        assert_eq!(PackedWriter::encode_domain(&mut DomCodec, &v).unwrap(),
+                   [0xb5,
+                    0xb0, 0x01, 0x01,
+                    0x86, 0xb2, 0x04, 255, 255, 255, 255,
+                    0xb0, 0x01, 0x02,
+                    0x84]);
     }
 
     #[test] fn test_two() {
@@ -197,6 +203,12 @@ mod test_domain {
                    [0xb5,
                     0xb0, 0x01, 0x01,
                     0xb3, 0x08, 68, 111, 109, 58, 58, 84, 119, 111,
+                    0xb0, 0x01, 0x02,
+                    0x84]);
+        assert_eq!(PackedWriter::encode_domain(&mut DomCodec, &v).unwrap(),
+                   [0xb5,
+                    0xb0, 0x01, 0x01,
+                    0x86, 0xb3, 0x08, 68, 111, 109, 58, 58, 84, 119, 111,
                     0xb0, 0x01, 0x02,
                     0x84]);
     }
