@@ -4,6 +4,7 @@ use preserves2::*;
 
 const TEST_DATA: &'static [u8] = &[0xb5, 0xb0, 1, 1, 0xb0, 1, 2, 0xb0, 1, 3, 0x84];
 const TEST_VIEW: View<NoEmbedded, &'static [u8]> = unsafe { View::static_unchecked(TEST_DATA) };
+const TEST_VALUE: &'static dyn ValueImpl<NoEmbedded> = &TEST_VIEW;
 
 #[test]
 fn static_view_data() -> io::Result<()> {
@@ -22,5 +23,12 @@ fn static_view_data() -> io::Result<()> {
 fn static_view() -> io::Result<()> {
     let v: Value<NoEmbedded> = TreeReader::from_bytes(TEST_DATA, false)?;
     assert_eq!(v.deref(), TEST_VIEW.deref());
+    Ok(())
+}
+
+#[test]
+fn static_value() -> io::Result<()> {
+    let v: Value<NoEmbedded> = TreeReader::from_bytes(TEST_DATA, false)?;
+    assert_eq!(v.deref(), TEST_VALUE);
     Ok(())
 }
