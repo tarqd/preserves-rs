@@ -53,10 +53,10 @@ pub fn bench_view_de(c: &mut Criterion) {
     let mut fh = File::open("./tests/samples.bin").unwrap();
     let mut bs = vec![];
     fh.read_to_end(&mut bs).ok();
-    let bs = Arc::new(bs);
+    let bs = Arc::from(bs);
     c.bench_function("view-decode-then-deserialize samples.bin", |b| b.iter_with_large_drop(
         || preserves::serde::from_value::<TestCases>(
-            &IOValue(Value::new(View::new::<_, IOValueDomainDecode>(bs.clone(), None).unwrap())))));
+            &IOValue(Value::new(View::new::<IOValueDomainDecode>(Arc::clone(&bs), None).unwrap())))));
 }
 
 criterion_group!(serde, bench_de, bench_ser);

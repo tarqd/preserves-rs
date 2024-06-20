@@ -4,6 +4,7 @@ pub mod view;
 pub mod writer;
 
 pub use reader::PackedReader;
+pub use view::Packed;
 pub use view::View;
 pub use writer::PackedWriter;
 
@@ -15,17 +16,16 @@ use crate::Value;
 use crate::ValueImpl;
 
 use std::io;
-use std::sync::Arc;
 
-/// Views the binary-encoded value in the given byte vector `bs`.
-pub fn view<D: Domain, Dec: DomainDecode<D>>(
-    bs: &[u8],
+/// Views the binary-encoded value in `bs`.
+pub fn view<D: Domain, P: Packed + 'static, Dec: DomainDecode<D>>(
+    bs: P,
     decode_embedded: Option<&mut Dec>,
 ) -> io::Result<Value<D>> {
-    Ok(View::new(Arc::new(bs.to_vec()), decode_embedded)?.owned_value())
+    Ok(View::new(bs, decode_embedded)?.owned_value())
 }
 
-/// Views the binary-encoded [IOValue] in the given byte vector `bs`.
-pub fn iovalue_view(bs: &[u8]) -> io::Result<IOValue> {
-    Ok(view::<_, IOValueDomainDecode>(bs, None)?.into())
+/// Views the binary-encoded [IOValue] in `bs`.
+pub fn iovalue_view<P: Packed + 'static>(bs: P) -> io::Result<IOValue> {
+    Ok(view::<_, _, IOValueDomainDecode>(bs, None)?.into())
 }

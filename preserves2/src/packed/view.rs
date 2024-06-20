@@ -4,6 +4,7 @@ use std::convert::TryInto;
 use std::fmt::Debug;
 use std::io;
 use std::marker::PhantomData;
+use std::ops::Deref;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -35,14 +36,19 @@ struct Index<D> {
     embedded: Option<Box<[(Range<usize>, D)]>>,
 }
 
+pub trait Packed: Deref<Target = [u8]> + Clone {}
+
+impl Packed for &'static [u8] {}
+impl Packed for Arc<[u8]> {}
+
 #[derive(Debug)]
-struct IndexedRepr<D> {
-    packed: Arc<Vec<u8>>,
+struct IndexedRepr<D, P: Packed> {
+    packed: P,
     index: Index<D>,
 }
 
-pub struct View<D: Domain> {
-    repr: Arc<IndexedRepr<D>>,
+pub struct View<D: Domain, P: Packed> {
+    repr: Arc<IndexedRepr<D, P>>,
     annotation_offset: usize,
     value_range: Range<usize>,
 }
@@ -162,10 +168,10 @@ impl<'de, 'dec, D: Domain, Dec: DomainDecode<D>> Indexer<'de, 'dec, D, Dec> {
     }
 }
 
-impl<D: Domain> IndexedRepr<D> {
-    fn trim(&self, range: Range<usize>) -> Arc<IndexedRepr<D>> {
+impl<D: Domain, P: Packed> IndexedRepr<D, P> {
+    fn trim(&self, range: Range<usize>) -> Arc<IndexedRepr<D, Arc<[u8]>>> {
         Arc::new(IndexedRepr {
-            packed: self.packed[range.clone()].to_vec().into(),
+            packed: self.packed[range.clone()].into(),
             index: Index {
                 embedded: match self.index.embedded.as_ref() {
                     Some(e) => {
@@ -182,14 +188,18 @@ impl<D: Domain> IndexedRepr<D> {
             },
         })
     }
+
+    fn flush_embedded_cache<E: Domain>(&self) -> Arc<IndexedRepr<E, P>> {
+        Arc::new(IndexedRepr { packed: self.packed.clone(), index: Index { embedded: None } })
+    }
 }
 
-impl<D: Domain> View<D> {
-    pub fn new<T: Into<Arc<Vec<u8>>>, Dec: DomainDecode<D>>(packed: T, dec: Option<&mut Dec>) -> io::Result<Self> {
+impl<D: Domain, P: Packed> View<D, P> {
+    pub fn new<Dec: DomainDecode<D>>(packed: P, dec: Option<&mut Dec>) -> io::Result<Self> {
         Self::new_offset(packed, dec, 0)
     }
 
-    pub fn trim(&self) -> View<D> {
+    pub fn trim(&self) -> View<D, Arc<[u8]>> {
         View {
             repr: self.repr.trim(self.annotation_offset .. self.value_range.end),
             annotation_offset: 0,
@@ -198,8 +208,23 @@ impl<D: Domain> View<D> {
         }
     }
 
-    pub fn new_offset<T: Into<Arc<Vec<u8>>>, Dec: DomainDecode<D>>(packed: T, dec: Option<&mut Dec>, offset: usize) -> io::Result<Self> {
-        let packed: Arc<Vec<u8>> = packed.into();
+    /// Drops the cache of parsed embedded values of type `D`; if `E` is not the same as `D`,
+    /// also switches interpretation of embedded values at the same time. This switching
+    /// behaviour is safe because, when no cache is present, if an embedded value is requested,
+    /// the default [DomainDecode] instance for `E` will be used to decode it just-in-time.
+    ///
+    /// If a cache was present, it was produced during [View::new]/[View::new_offset]; however,
+    /// many calls to those methods supply no [DomainDecode] instance, and so build no cache.
+    ///
+    pub fn flush_embedded_cache<E: Domain>(&self) -> View<E, P> {
+        View {
+            repr: self.repr.flush_embedded_cache(),
+            annotation_offset: self.annotation_offset,
+            value_range: self.value_range.clone(),
+        }
+    }
+
+    pub fn new_offset<Dec: DomainDecode<D>>(packed: P, dec: Option<&mut Dec>, offset: usize) -> io::Result<Self> {
         let mut indexer = Indexer {
             packed: &packed[..],
             offset,
@@ -225,7 +250,7 @@ impl<D: Domain> View<D> {
         })
     }
 
-    fn inner_new(repr: Arc<IndexedRepr<D>>, offset: usize) -> io::Result<Self> {
+    fn inner_new(repr: Arc<IndexedRepr<D, P>>, offset: usize) -> io::Result<Self> {
         let mut indexer: Indexer<D, NoEmbeddedDomainCodec> = Indexer {
             packed: repr.packed.as_ref(),
             offset,
@@ -296,12 +321,12 @@ impl<D: Domain> View<D> {
     }
 }
 
-impl<D: Domain> Domain for View<D> {
+impl<D: Domain, P: Packed + 'static> Domain for View<D, P> {
     type Decode = NoEmbeddedDomainCodec;
     type Encode = NoEmbeddedDomainCodec;
 }
 
-impl<D: Domain> Clone for View<D> {
+impl<D: Domain, P: Packed> Clone for View<D, P> {
     fn clone(&self) -> Self {
         View {
             repr: self.repr.clone(),
@@ -311,7 +336,7 @@ impl<D: Domain> Clone for View<D> {
     }
 }
 
-impl<D: Domain> ValueImpl<D> for View<D> {
+impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
     fn write_domain(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
         match w.specialized() {
             Some(("packed", mut w)) => {
@@ -485,7 +510,7 @@ impl<D: Domain> ValueImpl<D> for View<D> {
             None
         } else {
             let repr = Arc::new(IndexedRepr {
-                packed: Arc::clone(&self.repr.packed),
+                packed: self.repr.packed.clone(),
                 index: Index::<IOValue> { embedded: None },
             });
             let anns: Vec<IOValue> =
@@ -503,19 +528,19 @@ impl<D: Domain> ValueImpl<D> for View<D> {
     }
 }
 
-crate::impl_value_methods!({D: Domain}, View<D>);
+crate::impl_value_methods!({D: Domain, P: Packed + 'static}, View<D, P>);
 
-pub struct ViewStream<'dec, D: Domain, Dec: DomainDecode<D> = <D as Domain>::Decode> {
-    buf: Arc<Vec<u8>>,
+pub struct ViewStream<'dec, D: Domain, P: Packed, Dec: DomainDecode<D> = <D as Domain>::Decode> {
+    buf: P,
     dec: Option<&'dec mut Dec>,
     offset: usize,
     phantom: PhantomData<D>,
 }
 
-impl<'dec, D: Domain, Dec: DomainDecode<D>> ViewStream<'dec, D, Dec> {
-    pub fn new<T: Into<Arc<Vec<u8>>>>(buf: T, dec: Option<&'dec mut Dec>) -> Self {
+impl<'dec, D: Domain, P: Packed, Dec: DomainDecode<D>> ViewStream<'dec, D, P, Dec> {
+    pub fn new(buf: P, dec: Option<&'dec mut Dec>) -> Self {
         ViewStream {
-            buf: buf.into(),
+            buf,
             dec,
             offset: 0,
             phantom: PhantomData,
@@ -523,14 +548,14 @@ impl<'dec, D: Domain, Dec: DomainDecode<D>> ViewStream<'dec, D, Dec> {
     }
 }
 
-impl<'dec, D: Domain, Dec: DomainDecode<D>> Iterator for ViewStream<'dec, D, Dec> {
-    type Item = io::Result<View<D>>;
+impl<'dec, D: Domain, P: Packed, Dec: DomainDecode<D>> Iterator for ViewStream<'dec, D, P, Dec> {
+    type Item = io::Result<View<D, P>>;
 
     fn next(&mut self) -> Option<Self::Item> {
         if self.offset >= self.buf.len() {
             None
         } else {
-            match View::new_offset(Arc::clone(&self.buf), self.dec.as_mut().map(|dec| &mut *dec), self.offset) {
+            match View::new_offset(self.buf.clone(), self.dec.as_mut().map(|dec| &mut *dec), self.offset) {
                 Ok(v) => {
                     self.offset = v.value_range.end;
                     Some(Ok(v))
@@ -546,13 +571,13 @@ pub struct ViewIterator<Repr> {
     offset: usize,
 }
 
-impl<D: Domain> ViewIterator<IndexedRepr<D>> {
-    pub fn inner_new(repr: &Arc<IndexedRepr<D>>, offset: usize) -> Self {
+impl<D: Domain, P: Packed> ViewIterator<IndexedRepr<D, P>> {
+    pub fn inner_new(repr: &Arc<IndexedRepr<D, P>>, offset: usize) -> Self {
         ViewIterator { repr: Arc::clone(repr), offset }
     }
 }
 
-impl<D: Domain> Iterator for ViewIterator<IndexedRepr<D>> {
+impl<D: Domain, P: Packed + 'static> Iterator for ViewIterator<IndexedRepr<D, P>> {
     type Item = Value<D>;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -568,7 +593,7 @@ impl<D: Domain> Iterator for ViewIterator<IndexedRepr<D>> {
 
 pub struct DictionaryAdapter<Repr>(pub ViewIterator<Repr>);
 
-impl<D: Domain> Iterator for DictionaryAdapter<IndexedRepr<D>> {
+impl<D: Domain, P: Packed + 'static> Iterator for DictionaryAdapter<IndexedRepr<D, P>> {
     type Item = (Value<D>, Value<D>);
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -580,7 +605,7 @@ impl<D: Domain> Iterator for DictionaryAdapter<IndexedRepr<D>> {
 
 pub struct AnnotationAdapter<Repr>(pub ViewIterator<Repr>);
 
-impl Iterator for AnnotationAdapter<IndexedRepr<IOValue>> {
+impl<P: Packed + 'static> Iterator for AnnotationAdapter<IndexedRepr<IOValue, P>> {
     type Item = IOValue;
 
     fn next(&mut self) -> Option<Self::Item> {

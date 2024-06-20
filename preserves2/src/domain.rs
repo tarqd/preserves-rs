@@ -112,3 +112,11 @@ impl<D: Domain> DomainEncode<D> for NoEmbeddedDomainCodec {
         Err(io::Error::new(io::ErrorKind::Unsupported, "Embedded values not supported here"))
     }
 }
+
+#[derive(Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Clone)]
+pub enum NoEmbedded {}
+
+impl Domain for NoEmbedded {
+    type Decode = NoEmbeddedDomainCodec;
+    type Encode = NoEmbeddedDomainCodec;
+}

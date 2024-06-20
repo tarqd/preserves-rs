@@ -299,8 +299,6 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
     }
 
     fn prime_classification_cache(&mut self) -> io::Result<()> {
-        eprintln!("Cache: {:?}", &self.classification_cache);
-
         if !self.classification_cache.is_empty() {
             return Ok(());
         }

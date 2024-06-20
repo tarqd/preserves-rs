@@ -1,5 +1,6 @@
 use std::io;
 use std::io::Read;
+use std::sync::Arc;
 
 use preserves2::*;
 
@@ -26,7 +27,7 @@ fn read_samples_view() -> io::Result<()> {
     let mut fh = std::fs::File::open("./tests/samples.bin")?;
     let mut contents = Vec::new();
     fh.read_to_end(&mut contents)?;
-    let v = packed::view::View::new::<_, IOValueDomainDecode>(contents, None)?;
+    let v = packed::view::View::new::<IOValueDomainDecode>(Arc::from(contents), None)?;
     println!("{:#?}", IOValue::new(v));
     Ok(())
 }
