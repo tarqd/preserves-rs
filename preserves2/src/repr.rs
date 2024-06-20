@@ -85,7 +85,14 @@ pub trait ValueImpl<D: Domain> {
 
     fn as_embedded(&self) -> Option<Cow<'_, D>> { None }
 
-    // INVARIANT: return Some() *only* when the contained collection is nonempty
+    /// INVARIANT: return Some() *only* when the contained collection is nonempty
+    ///
+    /// Annotations are IOValues because they are not part of the domain, but
+    /// are rather metadata. Imaging rewriting transport-local embedded references
+    /// to internal pointers with reference counting during decoding: if Annotations
+    /// were allowed to be automatically translated in this way, correct maintenance
+    /// of reference counts would be very difficult, not to mention expensive.
+    ///
     fn annotations(&self) -> Option<Cow<'_, [IOValue]>> { None }
 
     fn peeled(self: Arc<Self>) -> Value<D>;

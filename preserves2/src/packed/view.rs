@@ -1,7 +1,6 @@
 use std::borrow::Cow;
 use std::convert::TryFrom;
 use std::convert::TryInto;
-use std::fmt::Debug;
 use std::io;
 use std::marker::PhantomData;
 use std::ops::Deref;
@@ -31,24 +30,16 @@ use crate::write_value;
 
 use super::constants::Tag;
 
-#[derive(Debug)]
-struct Index<D> {
-    embedded: Option<Box<[(Range<usize>, D)]>>,
-}
+type Index<D> = Option<Box<Arc<[(Range<usize>, D)]>>>;
 
 pub trait Packed: Deref<Target = [u8]> + Clone {}
 
 impl Packed for &'static [u8] {}
 impl Packed for Arc<[u8]> {}
 
-#[derive(Debug)]
-struct IndexedRepr<D, P: Packed> {
+pub struct View<D: Domain, P: Packed> {
     packed: P,
     index: Index<D>,
-}
-
-pub struct View<D: Domain, P: Packed> {
-    repr: Arc<IndexedRepr<D, P>>,
     annotation_offset: usize,
     value_range: Range<usize>,
 }
@@ -168,29 +159,16 @@ impl<'de, 'dec, D: Domain, Dec: DomainDecode<D>> Indexer<'de, 'dec, D, Dec> {
     }
 }
 
-impl<D: Domain, P: Packed> IndexedRepr<D, P> {
-    fn trim(&self, range: Range<usize>) -> Arc<IndexedRepr<D, Arc<[u8]>>> {
-        Arc::new(IndexedRepr {
-            packed: self.packed[range.clone()].into(),
-            index: Index {
-                embedded: match self.index.embedded.as_ref() {
-                    Some(e) => {
-                        let lo = e.partition_point(|(r, _)| r.end <= range.start);
-                        let hi = e.partition_point(|(r, _)| r.start < range.end);
-                        if hi > lo {
-                            Some(e[lo..hi].to_vec().into_boxed_slice())
-                        } else {
-                            None
-                        }
-                    }
-                    None => None,
-                }
-            },
-        })
-    }
-
-    fn flush_embedded_cache<E: Domain>(&self) -> Arc<IndexedRepr<E, P>> {
-        Arc::new(IndexedRepr { packed: self.packed.clone(), index: Index { embedded: None } })
+impl<D: Domain> View<D, &'static [u8]> {
+    /// Unsafe: assumes the packed data given to it is valid and well-formed and
+    /// does not immediately start with an annotation.
+    pub const unsafe fn static_unchecked(packed: &'static [u8]) -> Self {
+        View {
+            packed,
+            index: None,
+            annotation_offset: 0,
+            value_range: (0 .. packed.len()),
+        }
     }
 }
 
@@ -201,7 +179,19 @@ impl<D: Domain, P: Packed> View<D, P> {
 
     pub fn trim(&self) -> View<D, Arc<[u8]>> {
         View {
-            repr: self.repr.trim(self.annotation_offset .. self.value_range.end),
+            packed: self.packed[self.annotation_offset .. self.value_range.end].into(),
+            index: match self.index.as_ref() {
+                Some(e) => {
+                    let lo = e.partition_point(|(r, _)| r.end <= self.annotation_offset);
+                    let hi = e.partition_point(|(r, _)| r.start < self.value_range.end);
+                    if hi > lo {
+                        Some(Box::new(Arc::from(e[lo..hi].to_vec())))
+                    } else {
+                        None
+                    }
+                }
+                None => None,
+            },
             annotation_offset: 0,
             value_range: (self.value_range.start - self.annotation_offset
                           .. self.value_range.end - self.annotation_offset),
@@ -218,7 +208,8 @@ impl<D: Domain, P: Packed> View<D, P> {
     ///
     pub fn flush_embedded_cache<E: Domain>(&self) -> View<E, P> {
         View {
-            repr: self.repr.flush_embedded_cache(),
+            packed: self.packed.clone(),
+            index: None,
             annotation_offset: self.annotation_offset,
             value_range: self.value_range.clone(),
         }
@@ -238,21 +229,19 @@ impl<D: Domain, P: Packed> View<D, P> {
         indexer.skip_value()?;
         let value_end = indexer.offset;
         if value_end > packed.len() { Err(io_eof())? }
-        let embedded = indexer.index.and_then(
-            |i| if i.embedded.is_empty() { None } else { Some(i.embedded.into_boxed_slice()) });
+        let index = indexer.index.and_then(
+            |i| if i.embedded.is_empty() { None } else { Some(Box::new(Arc::from(i.embedded))) });
         Ok(View {
-            repr: Arc::new(IndexedRepr {
-                packed,
-                index: Index { embedded },
-            }),
+            packed,
+            index,
             annotation_offset: offset,
             value_range: (value_start .. value_end),
         })
     }
 
-    fn inner_new(repr: Arc<IndexedRepr<D, P>>, offset: usize) -> io::Result<Self> {
+    fn inner_new(&self, offset: usize) -> io::Result<Self> {
         let mut indexer: Indexer<D, NoEmbeddedDomainCodec> = Indexer {
-            packed: repr.packed.as_ref(),
+            packed: &self.packed[..],
             offset,
             index: None,
         };
@@ -261,7 +250,8 @@ impl<D: Domain, P: Packed> View<D, P> {
         indexer.skip_value()?;
         let value_end = indexer.offset;
         Ok(View {
-            repr,
+            packed: self.packed.clone(),
+            index: self.index.clone(),
             annotation_offset: offset,
             value_range: (value_start .. value_end),
         })
@@ -269,17 +259,17 @@ impl<D: Domain, P: Packed> View<D, P> {
 
     #[inline(always)]
     fn tag(&self) -> Tag {
-        tag_at(self.repr.packed.as_ref(), self.value_range.start).unwrap()
+        tag_at(self.packed.as_ref(), self.value_range.start).unwrap()
     }
 
     #[inline(always)]
     fn varint(&self) -> (u64, usize) {
-        varint(self.repr.packed.as_ref(), self.value_range.start + 1).unwrap()
+        varint(self.packed.as_ref(), self.value_range.start + 1).unwrap()
     }
 
     #[inline(always)]
     fn sub(&self, offset: usize, len: usize) -> &[u8] {
-        let packed = self.repr.packed.as_ref();
+        let packed = self.packed.as_ref();
         &packed[offset .. offset + len]
     }
 
@@ -329,10 +319,19 @@ impl<D: Domain, P: Packed + 'static> Domain for View<D, P> {
 impl<D: Domain, P: Packed> Clone for View<D, P> {
     fn clone(&self) -> Self {
         View {
-            repr: self.repr.clone(),
+            packed: self.packed.clone(),
+            index: self.index.clone(),
             annotation_offset: self.annotation_offset,
             value_range: self.value_range.clone()
         }
+    }
+}
+
+impl<D: Domain, P: Packed + 'static> Deref for View<D, P> {
+    type Target = dyn ValueImpl<D>;
+    
+    fn deref(&self) -> &Self::Target {
+        self
     }
 }
 
@@ -340,8 +339,8 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
     fn write_domain(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
         match w.specialized() {
             Some(("packed", mut w)) => {
-                if let Some(embedded) = &self.repr.index.embedded {
-                    let packed = self.repr.packed.as_ref();
+                if let Some(embedded) = &self.index {
+                    let packed = self.packed.as_ref();
                     let mut lo = self.annotation_offset;
                     for (range, d) in embedded.iter() {
                         w.write_all(&packed[lo .. range.start])?;
@@ -350,7 +349,7 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
                     }
                     w.write_all(&packed[lo .. self.value_range.end])
                 } else {
-                    w.write_all(&self.repr.packed.as_ref()[self.annotation_offset .. self.value_range.end])
+                    w.write_all(&self.packed.as_ref()[self.annotation_offset .. self.value_range.end])
                 }
             }
             _ => write_value(w, self, enc)
@@ -433,7 +432,7 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
 
     fn label(&self) -> Value<D> {
         if !self.is_record() { panic!("Not a record") }
-        Value::new(View::inner_new(Arc::clone(&self.repr), self.value_range.start + 1).unwrap())
+        Value::new(self.inner_new(self.value_range.start + 1).unwrap())
     }
 
     fn is_sequence(&self) -> bool {
@@ -453,7 +452,7 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
     }
 
     fn iter(&self) -> Box<dyn Iterator<Item = Value<D>> + '_> {
-        let mut i = ViewIterator::inner_new(&self.repr, self.value_range.start + 1);
+        let mut i = ViewIterator::inner_new(self.clone(), self.value_range.start + 1);
         match self.tag() {
             Tag::Record => { i.next(); () }
             Tag::Sequence => (),
@@ -484,12 +483,12 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
 
     fn entries(&self) -> Box<dyn Iterator<Item = (Value<D>, Value<D>)> + '_> {
         if !self.is_dictionary() { panic!("Not a dictionary") }
-        Box::new(DictionaryAdapter(ViewIterator::inner_new(&self.repr, self.value_range.start + 1)))
+        Box::new(DictionaryAdapter(ViewIterator::inner_new(self.clone(), self.value_range.start + 1)))
     }
 
     fn as_embedded(&self) -> Option<Cow<'_, D>> {
         if self.tag() != Tag::Embedded { return None }
-        match self.repr.index.embedded.as_ref() {
+        match self.index.as_ref() {
             Some(e) => {
                 Some(Cow::Borrowed(e.iter().find_map(|(r, d)| {
                     if r.start == self.value_range.start { Some(d) } else { None }
@@ -497,7 +496,7 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
             }
             None => {
                 let mut r = BytesBinarySource::new(
-                    &self.repr.packed.as_ref()[self.value_range.start + 1 .. self.value_range.end])
+                    &self.packed.as_ref()[self.value_range.start + 1 .. self.value_range.end])
                     .into_packed();
                 let d = D::Decode::default().decode_embedded(&mut r, true).unwrap();
                 Some(Cow::Owned(d))
@@ -509,19 +508,17 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
         if self.value_range.start == self.annotation_offset {
             None
         } else {
-            let repr = Arc::new(IndexedRepr {
-                packed: self.repr.packed.clone(),
-                index: Index::<IOValue> { embedded: None },
-            });
+            let io_container = self.flush_embedded_cache::<IOValue>();
             let anns: Vec<IOValue> =
-                AnnotationAdapter(ViewIterator::inner_new(&repr, self.annotation_offset)).collect();
+                AnnotationAdapter(ViewIterator::inner_new(io_container, self.annotation_offset)).collect();
             Some(Cow::Owned(anns))
         }
     }
 
     fn peeled(self: Arc<Self>) -> Value<D> {
         Value::new(View {
-            repr: self.repr.clone(),
+            packed: self.packed.clone(),
+            index: self.index.clone(),
             annotation_offset: self.value_range.start,
             value_range: self.value_range.clone(),
         })
@@ -566,25 +563,25 @@ impl<'dec, D: Domain, P: Packed, Dec: DomainDecode<D>> Iterator for ViewStream<'
     }
 }
 
-pub struct ViewIterator<Repr> {
-    repr: Arc<Repr>,
+pub struct ViewIterator<V> {
+    container: V,
     offset: usize,
 }
 
-impl<D: Domain, P: Packed> ViewIterator<IndexedRepr<D, P>> {
-    pub fn inner_new(repr: &Arc<IndexedRepr<D, P>>, offset: usize) -> Self {
-        ViewIterator { repr: Arc::clone(repr), offset }
+impl<D: Domain, P: Packed> ViewIterator<View<D, P>> {
+    pub fn inner_new(container: View<D, P>, offset: usize) -> Self {
+        ViewIterator { container, offset }
     }
 }
 
-impl<D: Domain, P: Packed + 'static> Iterator for ViewIterator<IndexedRepr<D, P>> {
+impl<D: Domain, P: Packed + 'static> Iterator for ViewIterator<View<D, P>> {
     type Item = Value<D>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if let Ok(Tag::End) = tag_at(self.repr.packed.as_ref(), self.offset) {
+        if let Ok(Tag::End) = tag_at(self.container.packed.as_ref(), self.offset) {
             None
         } else {
-            let v = View::inner_new(Arc::clone(&self.repr), self.offset).unwrap();
+            let v = View::inner_new(&self.container, self.offset).unwrap();
             self.offset = v.value_range.end;
             Some(Value::new(v))
         }
@@ -593,7 +590,7 @@ impl<D: Domain, P: Packed + 'static> Iterator for ViewIterator<IndexedRepr<D, P>
 
 pub struct DictionaryAdapter<Repr>(pub ViewIterator<Repr>);
 
-impl<D: Domain, P: Packed + 'static> Iterator for DictionaryAdapter<IndexedRepr<D, P>> {
+impl<D: Domain, P: Packed + 'static> Iterator for DictionaryAdapter<View<D, P>> {
     type Item = (Value<D>, Value<D>);
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -605,11 +602,11 @@ impl<D: Domain, P: Packed + 'static> Iterator for DictionaryAdapter<IndexedRepr<
 
 pub struct AnnotationAdapter<Repr>(pub ViewIterator<Repr>);
 
-impl<P: Packed + 'static> Iterator for AnnotationAdapter<IndexedRepr<IOValue, P>> {
+impl<P: Packed + 'static> Iterator for AnnotationAdapter<View<IOValue, P>> {
     type Item = IOValue;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if let Ok(Tag::Annotation) = tag_at(self.0.repr.packed.as_ref(), self.0.offset) {
+        if let Ok(Tag::Annotation) = tag_at(self.0.container.packed.as_ref(), self.0.offset) {
             self.0.offset += 1;
             self.0.next().map(IOValue)
         } else {

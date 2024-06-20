@@ -1,11 +1,12 @@
-use std::io;
+use std::{io, ops::Deref};
 
 use preserves2::*;
 
 const TEST_DATA: &'static [u8] = &[0xb5, 0xb0, 1, 1, 0xb0, 1, 2, 0xb0, 1, 3, 0x84];
+const TEST_VIEW: View<NoEmbedded, &'static [u8]> = unsafe { View::static_unchecked(TEST_DATA) };
 
 #[test]
-fn static_view() -> io::Result<()> {
+fn static_view_data() -> io::Result<()> {
     let v = packed::view::View::new::<IOValueDomainDecode>(TEST_DATA, None)?;
     let v = IOValue::new(v);
     assert!(v.is_sequence());
@@ -14,5 +15,12 @@ fn static_view() -> io::Result<()> {
     assert_eq!(v.index(1), Value::new(2));
     assert_eq!(v.index(2), Value::new(3));
     println!("{:#?}", IOValue::new(v));
+    Ok(())
+}
+
+#[test]
+fn static_view() -> io::Result<()> {
+    let v: Value<NoEmbedded> = TreeReader::from_bytes(TEST_DATA, false)?;
+    assert_eq!(v.deref(), TEST_VIEW.deref());
     Ok(())
 }
