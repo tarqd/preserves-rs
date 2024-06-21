@@ -21,6 +21,7 @@ use crate::SignedInteger;
 use crate::Value;
 use crate::ValueClass;
 use crate::ValueImpl;
+use crate::ValueObject;
 use crate::Writer;
 use crate::error;
 use crate::error::io_eof;
@@ -32,7 +33,7 @@ use super::constants::Tag;
 
 type EmbeddedIndex<D> = Option<Box<Arc<[(Range<usize>, D)]>>>;
 
-pub trait Packed: Deref<Target = [u8]> + Clone {}
+pub trait Packed: Deref<Target = [u8]> + Clone + Sync + Send {}
 
 impl Packed for &'static [u8] {}
 impl Packed for Arc<[u8]> {}
@@ -328,7 +329,7 @@ impl<D: Domain, P: Packed> Clone for View<D, P> {
 }
 
 impl<D: Domain, P: Packed + 'static> Deref for View<D, P> {
-    type Target = dyn ValueImpl<D>;
+    type Target = ValueObject<D>;
     
     fn deref(&self) -> &Self::Target {
         self

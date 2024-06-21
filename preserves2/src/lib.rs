@@ -36,6 +36,7 @@ pub use reader::Reader;
 pub use reader::ValueReader;
 pub use repr::Value;
 pub use repr::ValueImpl;
+pub use repr::ValueObject;
 pub use repr::value_cmp;
 pub use repr::value_deepcopy;
 pub use repr::value_deepcopy_via;
@@ -66,7 +67,7 @@ pub use writer::write_value;
 mod demo {
     use crate::*;
 
-    // fn getit<'a>(d: &'a dyn ValueImpl<NoValue>, k: &str) -> Option<&'a dyn ValueImpl<NoValue>> {
+    // fn getit<'a>(d: &'a ValueObject<NoValue>, k: &str) -> Option<&'a ValueObject<NoValue>> {
     //     d.get(&k)
     // }
 
@@ -82,7 +83,7 @@ mod demo {
         v.insert(IOValue::new(vec![1, 2, 3]), "{a: 1, b: 2}".parse().unwrap());
         v.insert(r2, "bbb".parse().unwrap());
         v.insert(r, "<foo bar zot>".parse().unwrap());
-        let w: &dyn ValueImpl<IOValue> = &v;
+        let w: &ValueObject<IOValue> = &v;
         println!("GETw abc {:?}", w.get(&IOValue::new("abc").into()));
         println!("GETw 123 {:?}", w.get(&IOValue::new(123).into()));
         println!("GETw qqq {:?}", w.get(&IOValue::new("qqq").into()));
@@ -106,9 +107,9 @@ mod demo {
 
     #[test] fn value_size() {
         println!("Value size {}", std::mem::size_of::<Value<IOValue>>());
-        println!("&dyn ValueImpl size {}", std::mem::size_of::<&dyn ValueImpl<IOValue>>());
-        println!("Box dyn ValueImpl size {}", std::mem::size_of::<Box<dyn ValueImpl<IOValue>>>());
-        println!("Arc dyn ValueImpl size {}", std::mem::size_of::<std::sync::Arc<dyn ValueImpl<IOValue>>>());
+        println!("&ValueObject size {}", std::mem::size_of::<&ValueObject<IOValue>>());
+        println!("Box ValueObject size {}", std::mem::size_of::<Box<ValueObject<IOValue>>>());
+        println!("Arc ValueObject size {}", std::mem::size_of::<std::sync::Arc<ValueObject<IOValue>>>());
         println!("View &'static [u8] size {}", std::mem::size_of::<View<NoEmbedded, &'static [u8]>>());
         println!("View Arc<[u8]> size {}", std::mem::size_of::<View<NoEmbedded, std::sync::Arc<[u8]>>>());
     }

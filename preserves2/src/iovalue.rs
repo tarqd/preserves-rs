@@ -49,7 +49,7 @@ impl Debug for IOValue {
 }
 
 impl IOValue {
-    pub fn new<V: ValueImpl<IOValue> + 'static>(v: V) -> IOValue {
+    pub fn new<V: ValueImpl<IOValue> + Sync + Send + 'static>(v: V) -> IOValue {
         IOValue(Value::new(v))
     }
 

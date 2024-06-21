@@ -2,9 +2,9 @@ use std::{io, ops::Deref};
 
 use preserves2::*;
 
-const TEST_DATA: &'static [u8] = &[0xb5, 0xb0, 1, 1, 0xb0, 1, 2, 0xb0, 1, 3, 0x84];
-const TEST_VIEW: View<NoEmbedded, &'static [u8]> = unsafe { View::static_unchecked(TEST_DATA) };
-const TEST_VALUE: &'static dyn ValueImpl<NoEmbedded> = &TEST_VIEW;
+static TEST_DATA: &'static [u8] = &[0xb5, 0xb0, 1, 1, 0xb0, 1, 2, 0xb0, 1, 3, 0x84];
+static TEST_VIEW: View<NoEmbedded, &'static [u8]> = unsafe { View::static_unchecked(TEST_DATA) };
+static TEST_VALUE: &'static ValueObject<NoEmbedded> = &TEST_VIEW;
 
 #[test]
 fn static_view_data() -> io::Result<()> {

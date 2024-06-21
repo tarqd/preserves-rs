@@ -30,7 +30,7 @@ pub enum NextToken {
 }
 
 pub trait ValueReader<D: Domain> {
-    type Impl: ValueImpl<D> + 'static;
+    type Impl: ValueImpl<D> + Sync + Send + 'static;
 
     fn read_impl<'de, R: Reader<'de> + ?Sized, Dec: DomainDecode<D>>(
         r: &mut R,

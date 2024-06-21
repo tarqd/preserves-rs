@@ -135,7 +135,7 @@ impl<T: AsRef<[u8]> + Clone + Debug> Bytes<T> {
     }
 }
 
-impl<T: AsRef<[u8]> + Clone + Debug + 'static, D: Domain> ValueImpl<D> for Bytes<T> {
+impl<T: AsRef<[u8]> + Clone + Debug + Sync + Send + 'static, D: Domain> ValueImpl<D> for Bytes<T> {
     fn owned_value(&self) -> Value<D> { Value::new(Bytes(self.0.as_ref().to_vec())) }
     fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_bytes(self.0.as_ref()) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::ByteString) }
@@ -157,7 +157,7 @@ impl<T: AsRef<str> + Clone + Debug> Symbol<T> {
     }
 }
 
-impl<T: AsRef<str> + Clone + Debug + 'static, D: Domain> ValueImpl<D> for Symbol<T> {
+impl<T: AsRef<str> + Clone + Debug + Sync + Send + 'static, D: Domain> ValueImpl<D> for Symbol<T> {
     fn owned_value(&self) -> Value<D> { Value::new(Symbol(self.0.as_ref().to_string())) }
     fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_symbol(self.0.as_ref()) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::Symbol) }
@@ -212,7 +212,7 @@ impl<D: Domain> ValueImpl<D> for Record<Value<D>> {
     fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
 }
 
-impl<D: Domain, V: ValueImpl<D> + 'static> ValueImpl<D> for Vec<V> {
+impl<D: Domain, V: ValueImpl<D> + Sync + Send + 'static> ValueImpl<D> for Vec<V> {
     fn owned_value(&self) -> Value<D> {
         Value::new(self.iter().map(|v| v.owned_value()).collect::<Vec<_>>())
     }
@@ -240,7 +240,7 @@ impl<D: Domain, V: ValueImpl<D> + 'static> ValueImpl<D> for Vec<V> {
     fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
 }
 
-impl<D: Domain, E: Borrow<Value<D>> + Ord + 'static> ValueImpl<D> for Set<E> {
+impl<D: Domain, E: Borrow<Value<D>> + Ord + Sync + Send + 'static> ValueImpl<D> for Set<E> {
     fn owned_value(&self) -> Value<D> {
         Value::new(ValueImpl::iter(self).collect::<Set<_>>())
     }
@@ -268,7 +268,7 @@ impl<D: Domain, E: Borrow<Value<D>> + Ord + 'static> ValueImpl<D> for Set<E> {
     fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
 }
 
-impl<D: Domain, K: Borrow<Value<D>> + Ord + 'static, V: ValueImpl<D> + 'static> ValueImpl<D> for Map<K, V> {
+impl<D: Domain, K: Borrow<Value<D>> + Ord + Sync + Send + 'static, V: ValueImpl<D> + Sync + Send + 'static> ValueImpl<D> for Map<K, V> {
     fn owned_value(&self) -> Value<D> {
         Value::new(self.entries().collect::<Map<_,_>>())
     }

@@ -3,7 +3,7 @@ use std::io;
 use super::Reader;
 use super::Writer;
 
-pub trait Domain: std::fmt::Debug + Eq + std::hash::Hash + Ord + Clone + 'static {
+pub trait Domain: std::fmt::Debug + Eq + std::hash::Hash + Ord + Clone + Sync + Send + 'static {
     type Decode: DomainDecode<Self> + Default;
     type Encode: DomainEncode<Self> + Default;
 }

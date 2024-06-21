@@ -1,6 +1,6 @@
 use crate::Domain;
 use crate::DomainEncode;
-use crate::ValueImpl;
+use crate::ValueObject;
 use crate::Writer;
 use crate::hex::HexFormatter;
 
@@ -37,7 +37,7 @@ impl TextWriter<&mut Vec<u8>> {
     pub fn fmt_value<D: Domain, Enc: DomainEncode<D>>(
         f: &mut std::fmt::Formatter<'_>,
         enc: &mut Enc,
-        v: &dyn ValueImpl<D>,
+        v: &ValueObject<D>,
     ) -> io::Result<()> {
         let mut buf: Vec<u8> = Vec::new();
         let mut w = TextWriter::new(&mut buf);
@@ -49,7 +49,7 @@ impl TextWriter<&mut Vec<u8>> {
 
     pub fn encode<D: Domain, Enc: DomainEncode<D>>(
         enc: &mut Enc,
-        v: &dyn ValueImpl<D>,
+        v: &ValueObject<D>,
     ) -> io::Result<String> {
         let mut buf: Vec<u8> = Vec::new();
         v.write_domain(&mut TextWriter::new(&mut buf), enc)?;

@@ -4,7 +4,7 @@ use std::convert::TryInto;
 use std::io;
 use std::io::Write;
 use super::constants::Tag;
-use crate::{boundary as B, ValueImpl, DomainEncode, Writer, Domain, DefaultDomainCodec};
+use crate::{boundary as B, DefaultDomainCodec, Domain, DomainEncode, ValueObject, Writer};
 
 struct Buffers<W: io::Write> {
     base: W,
@@ -38,7 +38,7 @@ impl PackedWriter<&mut Vec<u8>> {
     #[inline(always)]
     pub fn encode_domain<D: Domain, Enc: DomainEncode<D>>(
         enc: &mut Enc,
-        v: &dyn ValueImpl<D>,
+        v: &ValueObject<D>,
     ) -> io::Result<Vec<u8>> {
         let mut buf: Vec<u8> = Vec::new();
         v.write_domain(&mut PackedWriter::new(&mut buf), enc)?;
@@ -46,7 +46,7 @@ impl PackedWriter<&mut Vec<u8>> {
     }
 
     #[inline(always)]
-    pub fn encode<D: Domain>(v: &dyn ValueImpl<D>) -> io::Result<Vec<u8>> {
+    pub fn encode<D: Domain>(v: &ValueObject<D>) -> io::Result<Vec<u8>> {
         Self::encode_domain(&mut DefaultDomainCodec, v)
     }
 }

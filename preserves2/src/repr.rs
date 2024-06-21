@@ -34,7 +34,8 @@ use crate::write_value;
 use super::float::{eq_f64, cmp_f64};
 
 #[derive(Clone)]
-pub struct Value<D>(Arc<dyn ValueImpl<D>>);
+pub struct Value<D>(Arc<ValueObject<D>>);
+pub type ValueObject<D> = dyn ValueImpl<D> + Sync + Send;
 
 pub trait ValueImpl<D: Domain> {
     fn write_domain(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
@@ -129,7 +130,7 @@ pub trait ValueImpl<D: Domain> {
 }
 
 impl<D: Domain> Deref for Value<D> {
-    type Target = dyn ValueImpl<D>;
+    type Target = ValueObject<D>;
 
     fn deref(&self) -> &Self::Target {
         self.0.deref()
@@ -145,19 +146,19 @@ impl<Err: Into<io::Error>, D: Domain + FromStr<Err = Err>> FromStr for Value<D> 
 }
 
 impl<D: Domain> Value<D> {
-    pub fn new<V: ValueImpl<D> + 'static>(v: V) -> Self {
+    pub fn new<V: ValueImpl<D> + Sync + Send + 'static>(v: V) -> Self {
         Value(Arc::new(v))
     }
 
-    pub fn from_arc(a: Arc<dyn ValueImpl<D>>) -> Self {
+    pub fn from_arc(a: Arc<ValueObject<D>>) -> Self {
         Value(a)
     }
 
-    pub fn into_arc(self) -> Arc<dyn ValueImpl<D>> {
+    pub fn into_arc(self) -> Arc<ValueObject<D>> {
         self.0
     }
 
-    pub fn as_arc(&self) -> &Arc<dyn ValueImpl<D>> {
+    pub fn as_arc(&self) -> &Arc<ValueObject<D>> {
         &self.0
     }
 }
@@ -428,5 +429,5 @@ macro_rules! impl_value_methods {
     };
 }
 
-impl_value_methods!({ D: Domain }, dyn ValueImpl<D>);
+impl_value_methods!({ D: Domain }, ValueObject<D>);
 impl_value_methods!({ D: Domain }, Value<D>);
