@@ -30,7 +30,7 @@ use crate::write_value;
 
 use super::constants::Tag;
 
-type Index<D> = Option<Box<Arc<[(Range<usize>, D)]>>>;
+type EmbeddedIndex<D> = Option<Box<Arc<[(Range<usize>, D)]>>>;
 
 pub trait Packed: Deref<Target = [u8]> + Clone {}
 
@@ -39,7 +39,7 @@ impl Packed for Arc<[u8]> {}
 
 pub struct View<D: Domain, P: Packed> {
     packed: P,
-    index: Index<D>,
+    embedded: EmbeddedIndex<D>,
     annotation_offset: usize,
     value_range: Range<usize>,
 }
@@ -165,7 +165,7 @@ impl<D: Domain> View<D, &'static [u8]> {
     pub const unsafe fn static_unchecked(packed: &'static [u8]) -> Self {
         View {
             packed,
-            index: None,
+            embedded: None,
             annotation_offset: 0,
             value_range: (0 .. packed.len()),
         }
@@ -180,7 +180,7 @@ impl<D: Domain, P: Packed> View<D, P> {
     pub fn trim(&self) -> View<D, Arc<[u8]>> {
         View {
             packed: self.packed[self.annotation_offset .. self.value_range.end].into(),
-            index: match self.index.as_ref() {
+            embedded: match self.embedded.as_ref() {
                 Some(e) => {
                     let lo = e.partition_point(|(r, _)| r.end <= self.annotation_offset);
                     let hi = e.partition_point(|(r, _)| r.start < self.value_range.end);
@@ -209,7 +209,7 @@ impl<D: Domain, P: Packed> View<D, P> {
     pub fn flush_embedded_cache<E: Domain>(&self) -> View<E, P> {
         View {
             packed: self.packed.clone(),
-            index: None,
+            embedded: None,
             annotation_offset: self.annotation_offset,
             value_range: self.value_range.clone(),
         }
@@ -233,7 +233,7 @@ impl<D: Domain, P: Packed> View<D, P> {
             |i| if i.embedded.is_empty() { None } else { Some(Box::new(Arc::from(i.embedded))) });
         Ok(View {
             packed,
-            index,
+            embedded: index,
             annotation_offset: offset,
             value_range: (value_start .. value_end),
         })
@@ -251,7 +251,7 @@ impl<D: Domain, P: Packed> View<D, P> {
         let value_end = indexer.offset;
         Ok(View {
             packed: self.packed.clone(),
-            index: self.index.clone(),
+            embedded: self.embedded.clone(),
             annotation_offset: offset,
             value_range: (value_start .. value_end),
         })
@@ -320,7 +320,7 @@ impl<D: Domain, P: Packed> Clone for View<D, P> {
     fn clone(&self) -> Self {
         View {
             packed: self.packed.clone(),
-            index: self.index.clone(),
+            embedded: self.embedded.clone(),
             annotation_offset: self.annotation_offset,
             value_range: self.value_range.clone()
         }
@@ -339,7 +339,7 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
     fn write_domain(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
         match w.specialized() {
             Some(("packed", mut w)) => {
-                if let Some(embedded) = &self.index {
+                if let Some(embedded) = &self.embedded {
                     let packed = self.packed.as_ref();
                     let mut lo = self.annotation_offset;
                     for (range, d) in embedded.iter() {
@@ -488,7 +488,7 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
 
     fn as_embedded(&self) -> Option<Cow<'_, D>> {
         if self.tag() != Tag::Embedded { return None }
-        match self.index.as_ref() {
+        match self.embedded.as_ref() {
             Some(e) => {
                 Some(Cow::Borrowed(e.iter().find_map(|(r, d)| {
                     if r.start == self.value_range.start { Some(d) } else { None }
@@ -518,7 +518,7 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
     fn peeled(self: Arc<Self>) -> Value<D> {
         Value::new(View {
             packed: self.packed.clone(),
-            index: self.index.clone(),
+            embedded: self.embedded.clone(),
             annotation_offset: self.value_range.start,
             value_range: self.value_range.clone(),
         })
