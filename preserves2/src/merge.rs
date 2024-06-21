@@ -36,7 +36,7 @@ pub fn merge2<D: Domain>(v: Value<D>, w: Value<D>) -> Option<Value<D>> {
     };
 
     let r = if v == w {
-        Some(v.into_arc().peeled())
+        Some(v.peeled())
     } else {
         match v.value_class() {
             ValueClass::Atomic(_) => None,

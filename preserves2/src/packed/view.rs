@@ -516,13 +516,17 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
         }
     }
 
-    fn peeled(self: Arc<Self>) -> Value<D> {
-        Value::new(View {
-            packed: self.packed.clone(),
-            embedded: self.embedded.clone(),
-            annotation_offset: self.value_range.start,
-            value_range: self.value_range.clone(),
-        })
+    fn inner_peeled(&self) -> Option<Value<D>> {
+        if self.value_range.start == self.annotation_offset {
+            None
+        } else {
+            Some(Value::new(View {
+                packed: self.packed.clone(),
+                embedded: self.embedded.clone(),
+                annotation_offset: self.value_range.start,
+                value_range: self.value_range.clone(),
+            }))
+        }
     }
 }
 

@@ -6,7 +6,6 @@ use std::hash::Hash;
 use std::hash::Hasher;
 use std::io;
 use std::ops::Deref;
-use std::sync::Arc;
 
 use crate::AtomClass;
 use crate::CompoundClass;
@@ -58,7 +57,6 @@ impl<D: Domain> ValueImpl<D> for bool {
     fn write_domain(&self, w: &mut dyn Writer, __enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_bool(*self) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::Boolean) }
     fn as_boolean(&self) -> Option<bool> { Some(*self) }
-    fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
 }
 
 macro_rules! value_impl_integer_type {
@@ -70,7 +68,6 @@ macro_rules! value_impl_integer_type {
             fn as_signed_integer(&self) -> Option<Cow<'_, SignedInteger>> {
                 Some(Cow::Owned(SignedInteger::from(*self)))
             }
-            fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
         }
     }
 }
@@ -94,7 +91,6 @@ impl<D: Domain> ValueImpl<D> for SignedInteger {
     fn as_signed_integer(&self) -> Option<Cow<'_, SignedInteger>> {
         Some(Cow::Borrowed(self))
     }
-    fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
 }
 
 impl<D: Domain> ValueImpl<D> for f64 {
@@ -102,7 +98,6 @@ impl<D: Domain> ValueImpl<D> for f64 {
     fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_f64(*self) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::Double) }
     fn as_double(&self) -> Option<f64> { Some(*self) }
-    fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
 }
 
 impl<D: Domain> ValueImpl<D> for &'static str {
@@ -110,7 +105,6 @@ impl<D: Domain> ValueImpl<D> for &'static str {
     fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_string(self) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::String) }
     fn as_string(&self) -> Option<Cow<'_, str>> { Some(Cow::Borrowed(self)) }
-    fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
 }
 
 impl<D: Domain> ValueImpl<D> for String {
@@ -118,7 +112,6 @@ impl<D: Domain> ValueImpl<D> for String {
     fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_string(self) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::String) }
     fn as_string(&self) -> Option<Cow<'_, str>> { Some(Cow::Borrowed(self)) }
-    fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
 }
 
 impl<T: AsRef<[u8]> + Clone + Debug> Bytes<T> {
@@ -140,7 +133,6 @@ impl<T: AsRef<[u8]> + Clone + Debug + Sync + Send + 'static, D: Domain> ValueImp
     fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_bytes(self.0.as_ref()) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::ByteString) }
     fn as_bytestring(&self) -> Option<Cow<'_, [u8]>> { Some(Cow::Borrowed(self.0.as_ref())) }
-    fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
 }
 
 impl<T: AsRef<str> + Clone + Debug> Symbol<T> {
@@ -162,7 +154,6 @@ impl<T: AsRef<str> + Clone + Debug + Sync + Send + 'static, D: Domain> ValueImpl
     fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_symbol(self.0.as_ref()) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::Symbol) }
     fn as_symbol(&self) -> Option<Cow<'_, str>> { Some(Cow::Borrowed(self.0.as_ref())) }
-    fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
 }
 
 impl<V> Record<V> {
@@ -209,7 +200,6 @@ impl<D: Domain> ValueImpl<D> for Record<Value<D>> {
     fn iter(&self) -> Box<dyn Iterator<Item = Value<D>> + '_> {
         Box::new(self.0[1..].iter().cloned())
     }
-    fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
 }
 
 impl<D: Domain, V: ValueImpl<D> + Sync + Send + 'static> ValueImpl<D> for Vec<V> {
@@ -237,7 +227,6 @@ impl<D: Domain, V: ValueImpl<D> + Sync + Send + 'static> ValueImpl<D> for Vec<V>
     fn iter(&self) -> Box<dyn Iterator<Item = Value<D>> + '_> {
         Box::new(self[..].iter().map(|v| v.owned_value()))
     }
-    fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
 }
 
 impl<D: Domain, E: Borrow<Value<D>> + Ord + Sync + Send + 'static> ValueImpl<D> for Set<E> {
@@ -265,7 +254,6 @@ impl<D: Domain, E: Borrow<Value<D>> + Ord + Sync + Send + 'static> ValueImpl<D> 
     fn iter(&self) -> Box<dyn Iterator<Item = Value<D>> + '_> {
         Box::new(self.iter().map(|v| v.borrow().owned_value()))
     }
-    fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
 }
 
 impl<D: Domain, K: Borrow<Value<D>> + Ord + Sync + Send + 'static, V: ValueImpl<D> + Sync + Send + 'static> ValueImpl<D> for Map<K, V> {
@@ -297,7 +285,6 @@ impl<D: Domain, K: Borrow<Value<D>> + Ord + Sync + Send + 'static, V: ValueImpl<
     fn entries(&self) -> Box<dyn Iterator<Item = (Value<D>, Value<D>)> + '_> {
         Box::new(self.iter().map(|(k,v)| (k.borrow().owned_value(), v.owned_value())))
     }
-    fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
 }
 
 impl<D: Domain> Embedded<D> {
@@ -325,7 +312,6 @@ impl<D: Domain> ValueImpl<D> for Embedded<D> {
 
     fn value_class(&self) -> ValueClass { ValueClass::Embedded }
     fn as_embedded(&self) -> Option<Cow<'_, D>> { Some(Cow::Borrowed(&self.0)) }
-    fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
 }
 
 impl<D: Domain> Annotations<D> {
@@ -381,7 +367,7 @@ impl<D: Domain> ValueImpl<D> for Annotations<D> {
     fn entries(&self) -> Box<dyn Iterator<Item = (Value<D>, Value<D>)> + '_> { self.value().entries() }
     fn as_embedded(&self) -> Option<Cow<'_, D>> { self.value().as_embedded() }
     fn annotations(&self) -> Option<Cow<'_, [IOValue]>> { Some(Cow::Borrowed(&self.1)) }
-    fn peeled(self: Arc<Self>) -> Value<D> { Value::from_arc(self) }
+    fn inner_peeled(&self) -> Option<Value<D>> { Some(self.0.clone()) }
 }
 
 impl<D: Domain> Hash for Annotations<D> {

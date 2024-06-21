@@ -34,7 +34,8 @@ use crate::write_value;
 use super::float::{eq_f64, cmp_f64};
 
 #[derive(Clone)]
-pub struct Value<D>(Arc<ValueObject<D>>);
+#[repr(transparent)]
+pub struct Value<D>(pub Arc<ValueObject<D>>);
 pub type ValueObject<D> = dyn ValueImpl<D> + Sync + Send;
 
 pub trait ValueImpl<D: Domain> {
@@ -96,7 +97,9 @@ pub trait ValueImpl<D: Domain> {
     ///
     fn annotations(&self) -> Option<Cow<'_, [IOValue]>> { None }
 
-    fn peeled(self: Arc<Self>) -> Value<D>;
+    /// Return `None` when `self` already has no immediately-attached annotations;
+    /// otherwise, `Some(v)` when `v` is like `self` but with immediate annotations removed.
+    fn inner_peeled(&self) -> Option<Value<D>> { None }
 
     //---------------------------------------------------------------------------
 
@@ -154,12 +157,11 @@ impl<D: Domain> Value<D> {
         Value(a)
     }
 
-    pub fn into_arc(self) -> Arc<ValueObject<D>> {
-        self.0
-    }
-
-    pub fn as_arc(&self) -> &Arc<ValueObject<D>> {
-        &self.0
+    pub fn peeled(&self) -> Self {
+        match self.inner_peeled() {
+            None => self.clone(),
+            Some(v) => v,
+        }
     }
 }
 
@@ -198,7 +200,7 @@ impl<D: Domain> ValueImpl<D> for Value<D> {
     fn entries(&self) -> Box<dyn Iterator<Item = (Value<D>, Value<D>)> + '_> { self.deref().entries() }
     fn as_embedded(&self) -> Option<Cow<'_, D>> { self.deref().as_embedded() }
     fn annotations(&self) -> Option<Cow<'_, [IOValue]>> { self.deref().annotations() }
-    fn peeled(self: Arc<Self>) -> Value<D> { Arc::clone(&self.0).peeled() }
+    fn inner_peeled(&self) -> Option<Value<D>> { self.deref().inner_peeled() }
 }
 
 pub fn value_hash<D: Domain, V: ValueImpl<D> + ?Sized, H: Hasher>(v: &V, state: &mut H) {

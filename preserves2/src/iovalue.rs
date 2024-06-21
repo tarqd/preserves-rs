@@ -4,7 +4,6 @@ use std::fmt::Debug;
 use std::io;
 use std::marker::PhantomData;
 use std::str::FromStr;
-use std::sync::Arc;
 
 use bytemuck::TransparentWrapper;
 
@@ -194,8 +193,8 @@ impl ValueImpl<IOValue> for IOValue {
         self.value().annotations()
     }
 
-    fn peeled(self: Arc<Self>) -> Value<IOValue> {
-        self.0.clone()
+    fn inner_peeled(&self) -> Option<Value<IOValue>> {
+        self.value().inner_peeled()
     }
 }
 
