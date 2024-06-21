@@ -108,6 +108,9 @@ mod demo {
         println!("Value size {}", std::mem::size_of::<Value<IOValue>>());
         println!("&dyn ValueImpl size {}", std::mem::size_of::<&dyn ValueImpl<IOValue>>());
         println!("Box dyn ValueImpl size {}", std::mem::size_of::<Box<dyn ValueImpl<IOValue>>>());
+        println!("Arc dyn ValueImpl size {}", std::mem::size_of::<std::sync::Arc<dyn ValueImpl<IOValue>>>());
+        println!("View &'static [u8] size {}", std::mem::size_of::<View<NoEmbedded, &'static [u8]>>());
+        println!("View Arc<[u8]> size {}", std::mem::size_of::<View<NoEmbedded, std::sync::Arc<[u8]>>>());
     }
 }
 
