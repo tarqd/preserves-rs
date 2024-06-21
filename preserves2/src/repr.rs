@@ -88,7 +88,7 @@ pub trait ValueImpl<D: Domain> {
     /// INVARIANT: return Some() *only* when the contained collection is nonempty
     ///
     /// Annotations are IOValues because they are not part of the domain, but
-    /// are rather metadata. Imaging rewriting transport-local embedded references
+    /// are rather metadata. Imagine rewriting transport-local embedded references
     /// to internal pointers with reference counting during decoding: if Annotations
     /// were allowed to be automatically translated in this way, correct maintenance
     /// of reference counts would be very difficult, not to mention expensive.
