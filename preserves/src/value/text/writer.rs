@@ -305,10 +305,12 @@ impl<W: io::Write> Writer for TextWriter<W> {
     fn write_symbol(&mut self, v: &str) -> io::Result<()> {
         lazy_static! {
             // FIXME: This regular expression is conservatively correct, but Anglo-chauvinistic.
-            static ref RE: regex::Regex =
+            static ref SYMBOL_OR_NUMBER: regex::Regex =
                 regex::Regex::new("^[-a-zA-Z0-9~!$%^&*?_=+/.]+$").unwrap();
+            static ref NUMBER: regex::Regex =
+                regex::Regex::new(r"^([-+]?\d+)((\.\d+([eE][-+]?\d+)?)|([eE][-+]?\d+))?$").unwrap();
         }
-        if RE.is_match(v) {
+        if SYMBOL_OR_NUMBER.is_match(v) && !NUMBER.is_match(v) {
             write!(self.w, "{}", v)
         } else {
             write!(self.w, "|")?;

@@ -43,6 +43,14 @@ mod formatting_tests {
             "    4\n",
             "]"));
     }
+
+    #[test]
+    fn symbol_and_number_printing() {
+        let v = IOValue::symbol("1e3e4");
+        let w = IOValue::symbol("123e4");
+        assert_eq!(format!("{:?}", &v), "1e3e4");
+        assert_eq!(format!("{:?}", &w), "|123e4|");
+    }
 }
 
 #[cfg(test)]
