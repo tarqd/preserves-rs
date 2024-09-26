@@ -9,11 +9,11 @@ repository = "https://gitlab.com/preserves/preserves-rs"
 license = "Apache-2.0"
 
 [build-dependencies]
-preserves-schema = { path = "../preserves-schema", version = "5.994.0"}
+preserves-schema = { path = "../preserves-schema", version = "5.996.0"}
 
 [dependencies]
 preserves = { path = "../preserves", version = "4.996.0"}
-preserves-schema = { path = "../preserves-schema", version = "5.994.0"}
+preserves-schema = { path = "../preserves-schema", version = "5.996.0"}
 
 num = "0.4"
 regex = "1.5"
