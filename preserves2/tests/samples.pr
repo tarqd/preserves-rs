@@ -14,7 +14,7 @@
   "In each test, let stripped = strip(annotatedValue),"
   "                  encodeBinary(·) produce canonical ordering and no annotations,"
   "                  looseEncodeBinary(·) produce any ordering, but with annotations,"
-  "                  annotatedBinary(·) produce canonical ordering, but with annotations,"
+  "                  annotatedBinary(·) produce “canonical ordering”, but with annotations,"
   "                  decodeBinary(·) include annotations,"
   "                  encodeText(·) include annotations,"
   "                  decodeText(·) include annotations,"
@@ -39,6 +39,10 @@
   }>
   "Implementations may vary in their treatment of the difference between expectations"
   "21/22 and 31/32, depending on how they wish to treat end-of-stream conditions."
+
+  "The idea of canonical-ordering-with-annotations is to encode, say, sets with their elements"
+  "in sorted order of their canonical annotationless binary encoding, but then actually"
+  "*serialized* with the annotations present."
 ]>
 <TestCases {
   annotation1: <Test #x"85 B103616263 B00109" @"abc" 9>
@@ -62,6 +66,10 @@
     <Test #x"85 B100 85 B1066e6f726d616c B000" #
 # normal
 0>
+  annotation12: @"Interpreter-specification annotations"
+    <Test #"\x85\xb4\xb3\x0binterpreter\xb1\x0a/some/path\x84\xb3\x05value"
+     #!/some/path
+     value>
   bytes2: <Test #x"B20568656c6c6f" #"hello">
   bytes2a: <Test @"Internal whitespace is allowed, not including commas" #x"B2 05 68 65 6c 6c 6f" #"hello">
   bytes2b: @"Commas forbidden in internal whitespace" <ParseError "#x\"B2, 05, 68, 65, 6c, 6c, 6f\"">
@@ -88,6 +96,7 @@
   dict2: @"Missing close brace" <ParseShort "{ a: b, c: d ">
   dict2a: @"Missing close brace" <ParseShort "{">
   dict3: @"Duplicate key" <ParseError "{ a: 1, a: 2 }">
+  dict3a: @"Duplicate key" <DecodeError #x"b7 b00101 b00102 b00101 b00103 84">
   dict4: @"Unexpected close brace" <ParseError "}">
   dict5: @"Missing value" <DecodeError #x"b7 b00101 b00102 b00103 84">
   dict6: @"Comma not allowed between key and colon" <ParseError "{ a,: 1, b: 2 }">
@@ -187,6 +196,7 @@
   set2: @"Missing close brace" <ParseShort "#{ 1 2 3 ">
   set2a: @"Missing close brace" <ParseShort "#{">
   set3: @"Duplicate value" <ParseError "#{a a}">
+  set3a: @"Duplicate value" <DecodeError #x"b6 b00101 b00101 84">
   string0: <Test #x"b100" "">
   string3: <Test #x"b10568656c6c6f" "hello">
   string4: <Test #x"b1 14 616263e6b0b4e6b0b45c2f22080c0a0d0978797a" "abc\u6c34\u6C34\\/\"\b\f\n\r\txyz">
@@ -200,14 +210,15 @@
   surrogatepair4str: @"Swapped surrogates" <ParseError "\"blah\\uDD1E\\uD834blah\"">
   surrogatepair5str: @"Two high surrogates" <ParseError "\"blah\\uD834\\uD834blah\"">
   surrogatepair6str: @"Two low surrogates" <ParseError "\"blah\\uDD1E\\uDD1Eblah\"">
-  surrogatepair0sym: @"Unmatched high surrogate" <ParseError "|blah\\uD834|">
-  surrogatepair1sym: @"Unmatched low surrogate" <ParseError "|\\uDD1Eblah|">
-  surrogatepair2sym: @"Unmatched high surrogate" <ParseError "|blah\\uD834blah|">
-  surrogatepair3sym: @"Unmatched low surrogate" <ParseError "|blah\\uDD1Eblah|">
-  surrogatepair4sym: @"Swapped surrogates" <ParseError "|blah\\uDD1E\\uD834blah|">
-  surrogatepair5sym: @"Two high surrogates" <ParseError "|blah\\uD834\\uD834blah|">
-  surrogatepair6sym: @"Two low surrogates" <ParseError "|blah\\uDD1E\\uDD1Eblah|">
-  symbol0: <Test #x"b300" ||>
+  surrogatepair0sym: @"Unmatched high surrogate" <ParseError "'blah\\uD834'">
+  surrogatepair1sym: @"Unmatched low surrogate" <ParseError "'\\uDD1Eblah'">
+  surrogatepair2sym: @"Unmatched high surrogate" <ParseError "'blah\\uD834blah'">
+  surrogatepair3sym: @"Unmatched low surrogate" <ParseError "'blah\\uDD1Eblah'">
+  surrogatepair4sym: @"Swapped surrogates" <ParseError "'blah\\uDD1E\\uD834blah'">
+  surrogatepair5sym: @"Two high surrogates" <ParseError "'blah\\uD834\\uD834blah'">
+  surrogatepair6sym: @"Two low surrogates" <ParseError "'blah\\uDD1E\\uDD1Eblah'">
+  symbol0: <Test #x"b300" ''>
+  symbol1: <Test #x"b3056162206162" 'ab ab'>
   symbol2: <Test #x"b30568656c6c6f" hello>
   symbol3: <Test #x"b305312d322d33" 1-2-3>
   symbol4: <Test #x"b305612d622d63" a-b-c>
@@ -220,7 +231,15 @@
   symbol11: <Test #x"b3042d2d2d61" ---a>
   symbol12: <Test #x"b3042d2d2d31" ---1>
   symbol13: <Test #x"b3042b312e78" +1.x>
-  symbol14: <Test #x"b304f09d849e" |\uD834\uDD1E|>
+  symbol14: <Test #x"b304f09d849e" '\uD834\uDD1E'>
+  symbol15: @"A 130-byte symbol"
+            <Test #x"b3 8201
+                     6161616161616161616161616161616161616161616161616161616161616161
+                     6161616161616161616161616161616161616161616161616161616161616161
+                     6161616161616161616161616161616161616161616161616161616161616161
+                     6161616161616161616161616161616161616161616161616161616161616161
+                     6161"
+             aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>
   tag0: @"Unexpected end tag" <DecodeError #x"84">
   tag1: @"Invalid tag" <DecodeError #x"10">
   tag2: @"Invalid tag" <DecodeError #x"61b10110">

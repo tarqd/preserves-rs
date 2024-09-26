@@ -269,8 +269,8 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
             Some(c) => c,
         };
         Ok(match c {
-            b'(' | b')' | b'{' | b'}' | b'[' | b']' | b'<' | b'>' | b'"' | b';' | b','
-                | b'@' | b'#' | b':' | b'|' | b' ' => true,
+            b'(' | b')' | b'{' | b'}' | b'[' | b']' | b'<' | b'>' | b'"' | b'\'' | b';' | b','
+                | b'@' | b'#' | b':' | b' ' => true,
             _ => false,
         })
     }
@@ -312,7 +312,7 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
 
         let cl = match c {
             b'"' => Classification::Atom(Atom::String(Cow::Owned(self.read_string(b'"')?))),
-            b'|' => Classification::Atom(Atom::Symbol(Cow::Owned(self.read_string(b'|')?))),
+            b'\'' => Classification::Atom(Atom::Symbol(Cow::Owned(self.read_string(b'\'')?))),
             b':' => Err(self.syntax_error("Unexpected key/value separator between items"))?,
             b';' => Err(self.syntax_error("Semicolon is reserved syntax"))?,
             b'@' => Classification::Annotation,

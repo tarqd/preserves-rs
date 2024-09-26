@@ -246,22 +246,22 @@ impl<W: io::Write> Writer for TextWriter<W> {
         lazy_static! {
             // FIXME: This regular expression is conservatively correct, but Anglo-chauvinistic.
             static ref SYMBOL_OR_NUMBER: regex::Regex =
-                regex::Regex::new("^[-a-zA-Z0-9~!$%^&*?_=+/.]+$").unwrap();
+                regex::Regex::new("^[-a-zA-Z0-9~!$%^&*?_=+/.|]+$").unwrap();
             static ref NUMBER: regex::Regex =
                 regex::Regex::new(r"^([-+]?\d+)((\.\d+([eE][-+]?\d+)?)|([eE][-+]?\d+))?$").unwrap();
         }
         if SYMBOL_OR_NUMBER.is_match(v) && !NUMBER.is_match(v) {
             write!(self.w, "{}", v)
         } else {
-            write!(self.w, "|")?;
+            write!(self.w, "'")?;
             for c in v.chars() {
                 match c {
-                    '|' => write!(self.w, "\\|")?,
+                    '\'' => write!(self.w, "\\'")?,
                     ' ' if self.escape_spaces => write!(self.w, "\\u0020")?,
                     _ => self.write_stringlike_char(c)?,
                 }
             }
-            write!(self.w, "|")
+            write!(self.w, "'")
         }
     }
 

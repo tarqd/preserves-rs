@@ -409,8 +409,8 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
             Ok(c) => c,
         };
         Ok(match c {
-            b'(' | b')' | b'{' | b'}' | b'[' | b']' | b'<' | b'>' | b'"' | b';' | b','
-                | b'@' | b'#' | b':' | b'|' | b' ' => true,
+            b'(' | b')' | b'{' | b'}' | b'[' | b']' | b'<' | b'>' | b'"' | b'\'' | b';' | b','
+                | b'@' | b'#' | b':' | b' ' => true,
             _ => false,
         })
     }
@@ -459,9 +459,9 @@ impl<'de, 'src, N: NestedValue, Dec: DomainParse<N::Embedded>, S: BinarySource<'
                     self.skip()?;
                     N::new(self.read_string(b'"')?)
                 }
-                b'|' => {
+                b'\'' => {
                     self.skip()?;
-                    N::symbol(&self.read_string(b'|')?)
+                    N::symbol(&self.read_string(b'\'')?)
                 }
                 b';' => {
                     return Err(io_syntax_error(

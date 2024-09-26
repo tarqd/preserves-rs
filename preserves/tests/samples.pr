@@ -210,14 +210,15 @@
   surrogatepair4str: @"Swapped surrogates" <ParseError "\"blah\\uDD1E\\uD834blah\"">
   surrogatepair5str: @"Two high surrogates" <ParseError "\"blah\\uD834\\uD834blah\"">
   surrogatepair6str: @"Two low surrogates" <ParseError "\"blah\\uDD1E\\uDD1Eblah\"">
-  surrogatepair0sym: @"Unmatched high surrogate" <ParseError "|blah\\uD834|">
-  surrogatepair1sym: @"Unmatched low surrogate" <ParseError "|\\uDD1Eblah|">
-  surrogatepair2sym: @"Unmatched high surrogate" <ParseError "|blah\\uD834blah|">
-  surrogatepair3sym: @"Unmatched low surrogate" <ParseError "|blah\\uDD1Eblah|">
-  surrogatepair4sym: @"Swapped surrogates" <ParseError "|blah\\uDD1E\\uD834blah|">
-  surrogatepair5sym: @"Two high surrogates" <ParseError "|blah\\uD834\\uD834blah|">
-  surrogatepair6sym: @"Two low surrogates" <ParseError "|blah\\uDD1E\\uDD1Eblah|">
-  symbol0: <Test #x"b300" ||>
+  surrogatepair0sym: @"Unmatched high surrogate" <ParseError "'blah\\uD834'">
+  surrogatepair1sym: @"Unmatched low surrogate" <ParseError "'\\uDD1Eblah'">
+  surrogatepair2sym: @"Unmatched high surrogate" <ParseError "'blah\\uD834blah'">
+  surrogatepair3sym: @"Unmatched low surrogate" <ParseError "'blah\\uDD1Eblah'">
+  surrogatepair4sym: @"Swapped surrogates" <ParseError "'blah\\uDD1E\\uD834blah'">
+  surrogatepair5sym: @"Two high surrogates" <ParseError "'blah\\uD834\\uD834blah'">
+  surrogatepair6sym: @"Two low surrogates" <ParseError "'blah\\uDD1E\\uDD1Eblah'">
+  symbol0: <Test #x"b300" ''>
+  symbol1: <Test #x"b3056162206162" 'ab ab'>
   symbol2: <Test #x"b30568656c6c6f" hello>
   symbol3: <Test #x"b305312d322d33" 1-2-3>
   symbol4: <Test #x"b305612d622d63" a-b-c>
@@ -230,7 +231,7 @@
   symbol11: <Test #x"b3042d2d2d61" ---a>
   symbol12: <Test #x"b3042d2d2d31" ---1>
   symbol13: <Test #x"b3042b312e78" +1.x>
-  symbol14: <Test #x"b304f09d849e" |\uD834\uDD1E|>
+  symbol14: <Test #x"b304f09d849e" '\uD834\uDD1E'>
   symbol15: @"A 130-byte symbol"
             <Test #x"b3 8201
                      6161616161616161616161616161616161616161616161616161616161616161
