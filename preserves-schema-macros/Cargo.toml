@@ -1,6 +1,6 @@
 [package]
 name = "preserves-schema-macros"
-version = "0.995.0"
+version = "0.996.0"
 authors = ["Tony Garnock-Jones <tonyg@leastfixedpoint.com>"]
 edition = "2018"
 description = "Implementation of Preserves Schema code generation macros for Rust."
