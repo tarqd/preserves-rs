@@ -1,6 +1,6 @@
 [package]
 name = "preserves-path"
-version = "5.996.0"
+version = "5.996.1"
 authors = ["Tony Garnock-Jones <tonyg@leastfixedpoint.com>"]
 edition = "2018"
 description = "Implementation of preserves-path, a query language for Preserves documents."
