@@ -45,7 +45,7 @@ pub trait ValueReader<D: Domain> {
 
     //---------------------------------------------------------------------------
 
-    fn from_str_domain<Dec: DomainDecode<D>>(
+    fn read_from_str_domain<Dec: DomainDecode<D>>(
         s: &str,
         read_annotations: bool,
         dec: &mut Dec,
@@ -53,18 +53,18 @@ pub trait ValueReader<D: Domain> {
         Ok(Self::read_domain(&mut BytesBinarySource::new(s.as_bytes()).text(), read_annotations, dec)?)
     }
 
-    fn from_str(
+    fn read_from_str(
         s: &str,
         read_annotations: bool,
     ) -> io::Result<Value<D>> {
-        Self::from_str_domain(s, read_annotations, &mut DefaultDomainCodec)
+        Self::read_from_str_domain(s, read_annotations, &mut DefaultDomainCodec)
     }
 
-    fn iovalue_from_str(s: &str) -> io::Result<IOValue> {
+    fn read_iovalue_from_str(s: &str) -> io::Result<IOValue> {
         Ok(Self::read_iovalue(&mut BytesBinarySource::new(s.as_bytes()).text(), true)?)
     }
 
-    fn from_bytes_domain<Dec: DomainDecode<D>>(
+    fn read_from_bytes_domain<Dec: DomainDecode<D>>(
         bs: &[u8],
         read_annotations: bool,
         dec: &mut Dec,
@@ -72,14 +72,14 @@ pub trait ValueReader<D: Domain> {
         Ok(Self::read_domain(&mut BytesBinarySource::new(bs).packed(), read_annotations, dec)?)
     }
 
-    fn from_bytes(
+    fn read_from_bytes(
         bs: &[u8],
         read_annotations: bool,
     ) -> io::Result<Value<D>> {
-        Self::from_bytes_domain(bs, read_annotations, &mut DefaultDomainCodec)
+        Self::read_from_bytes_domain(bs, read_annotations, &mut DefaultDomainCodec)
     }
 
-    fn iovalue_from_bytes(bs: &[u8]) -> io::Result<IOValue> {
+    fn read_iovalue_from_bytes(bs: &[u8]) -> io::Result<IOValue> {
         Ok(Self::read_iovalue(&mut BytesBinarySource::new(bs).packed(), true)?)
     }
 

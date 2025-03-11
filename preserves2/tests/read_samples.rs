@@ -9,7 +9,7 @@ fn read_samples_text() -> io::Result<()> {
     let mut fh = std::fs::File::open("./tests/samples.pr")?;
     let mut contents = String::new();
     fh.read_to_string(&mut contents)?;
-    println!("{:#?}", IOValue::from_str(&contents, true)?);
+    println!("{:#?}", IOValue::read_from_str(&contents, true)?);
     Ok(())
 }
 
@@ -18,7 +18,7 @@ fn read_samples_bin() -> io::Result<()> {
     let mut fh = std::fs::File::open("./tests/samples.bin")?;
     let mut contents = Vec::new();
     fh.read_to_end(&mut contents)?;
-    println!("{:#?}", IOValue::from_bytes(&contents, true)?);
+    println!("{:#?}", IOValue::read_from_bytes(&contents, true)?);
     Ok(())
 }
 

@@ -39,7 +39,7 @@ pub fn bench_decoder_de(c: &mut Criterion) {
     fh.read_to_end(&mut bs).ok();
     c.bench_function("decode-then-deserialize samples.bin", |b| b.iter_with_large_drop(
         || preserves::serde::from_value::<TestCases>(
-            &IOValue::iovalue_from_bytes(&bs[..]).unwrap()).unwrap()));
+            &IOValue::read_iovalue_from_bytes(&bs[..]).unwrap()).unwrap()));
 }
 
 pub fn bench_ser_encoder(c: &mut Criterion) {

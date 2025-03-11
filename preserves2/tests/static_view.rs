@@ -21,14 +21,14 @@ fn static_view_data() -> io::Result<()> {
 
 #[test]
 fn static_view() -> io::Result<()> {
-    let v: Value<NoEmbedded> = TreeReader::from_bytes(TEST_DATA, false)?;
+    let v: Value<NoEmbedded> = TreeReader::read_from_bytes(TEST_DATA, false)?;
     assert_eq!(v.deref(), TEST_VIEW.deref());
     Ok(())
 }
 
 #[test]
 fn static_value() -> io::Result<()> {
-    let v: Value<NoEmbedded> = TreeReader::from_bytes(TEST_DATA, false)?;
+    let v: Value<NoEmbedded> = TreeReader::read_from_bytes(TEST_DATA, false)?;
     assert_eq!(v.deref(), TEST_VALUE);
     Ok(())
 }

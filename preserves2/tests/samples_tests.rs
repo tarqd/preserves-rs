@@ -29,7 +29,7 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
         let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
         let mut contents = String::new();
         fh.read_to_string(&mut contents)?;
-        IOValue::iovalue_from_str(&contents)?
+        IOValue::read_iovalue_from_str(&contents)?
     };
     let from_packed = {
         let mut fh = std::fs::File::open("./tests/samples.bin").unwrap();
@@ -63,14 +63,14 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
         let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
         let mut contents = String::new();
         fh.read_to_string(&mut contents)?;
-        IOValue::iovalue_from_str(&contents)?
+        IOValue::read_iovalue_from_str(&contents)?
     };
     let roundtripped = {
         let mut bs = Vec::new();
         let mut w = TextWriter::new(&mut bs);
         preserves::serde::to_writer(&mut w, &from_text)?;
         let s = String::from_utf8(bs).unwrap();
-        IOValue::iovalue_from_str(&s)?
+        IOValue::read_iovalue_from_str(&s)?
     };
     let roundtripped_indented = {
         let mut bs = Vec::new();
@@ -78,7 +78,7 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
         w.indentation = 4;
         preserves::serde::to_writer(&mut w, &from_text)?;
         let s = String::from_utf8(bs).unwrap();
-        IOValue::iovalue_from_str(&s)?
+        IOValue::read_iovalue_from_str(&s)?
     };
     assert_eq!(from_text, roundtripped);
     assert_eq!(from_text, roundtripped_indented);

@@ -36,14 +36,14 @@ mod decoder_tests {
     }
 
     #[test] fn skip_annotations_noskip() {
-        let v: IOValue = IOValue::from_bytes(b"\x85\xb0\x01\x02\xb0\x01\x01", true).unwrap().into();
+        let v: IOValue = IOValue::read_from_bytes(b"\x85\xb0\x01\x02\xb0\x01\x01", true).unwrap().into();
         assert_eq!(v.annotations().unwrap().len(), 1);
         assert_eq!(v.annotations().unwrap()[0], IOValue::new(2));
         assert_eq!(v, IOValue::new(1));
     }
 
     #[test] fn skip_annotations_skip() {
-        let v: IOValue = IOValue::from_bytes(b"\x85\xb0\x01\x02\xb0\x01\x01", false).unwrap().into();
+        let v: IOValue = IOValue::read_from_bytes(b"\x85\xb0\x01\x02\xb0\x01\x01", false).unwrap().into();
         assert!(v.annotations().is_none());
         assert_eq!(v, IOValue::new(1));
     }

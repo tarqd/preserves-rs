@@ -76,7 +76,7 @@ impl FromStr for IOValue {
     type Err = io::Error;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        IOValue::iovalue_from_str(s)
+        IOValue::read_iovalue_from_str(s)
     }
 }
 

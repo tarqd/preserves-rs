@@ -144,7 +144,7 @@ impl<Err: Into<io::Error>, D: Domain + FromStr<Err = Err>> FromStr for Value<D> 
     type Err = io::Error;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        TreeReader::from_str(s, true)
+        TreeReader::read_from_str(s, true)
     }
 }
 

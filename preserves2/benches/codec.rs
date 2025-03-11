@@ -25,7 +25,7 @@ pub fn bench_decoder_bytes(c: &mut Criterion) {
     let mut bs = vec![];
     fh.read_to_end(&mut bs).ok();
     c.bench_function("(oo) decode samples.bin via bytes", |b| b.iter_with_large_drop(
-        || IOValue::from_bytes(&bs[..], true).unwrap()));
+        || IOValue::read_from_bytes(&bs[..], true).unwrap()));
 }
 
 pub fn bench_decoder_bytes_view(c: &mut Criterion) {
