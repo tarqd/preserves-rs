@@ -199,22 +199,14 @@ impl ValueImpl<IOValue> for IOValue {
 }
 
 impl DomainDecode<IOValue> for IOValueDomainDecode {
-    fn decode_embedded<'de, R: Reader<'de> + ?Sized>(
-        &mut self,
-        r: &mut R,
-        read_annotations: bool,
-    ) -> io::Result<IOValue> {
-        Ok(IOValue::read_iovalue(r, read_annotations)?)
+    fn decode_value(&mut self, v: Value<IOValue>) -> io::Result<IOValue> {
+        Ok(v.into())
     }
 }
 
 impl DomainEncode<IOValue> for IOValueDomainEncode {
-    fn encode_embedded(
-        &mut self,
-        w: &mut dyn Writer,
-        d: &IOValue,
-    ) -> io::Result<()> {
-        (&*d.0).write_domain(w, self)
+    fn encode_value(&mut self, d: &IOValue) -> io::Result<Value<IOValue>> {
+        Ok(d.clone().into())
     }
 }
 
@@ -255,20 +247,18 @@ impl<'de, R: Reader<'de>> Iterator for IOValues<'de, R> {
 }
 
 impl ValueReader<IOValue> for IOValue {
-    type Impl = IOValue;
-
     fn read_impl<'de, R: Reader<'de> + ?Sized, Dec: DomainDecode<IOValue>>(
         r: &mut R,
         read_annotations: bool,
         dec: &mut Dec,
-    ) -> Result<Self::Impl, crate::error::ReadError> {
-        Ok(IOValue(read(r, read_annotations, dec)?))
+    ) -> Result<Value<IOValue>, crate::error::ReadError> {
+        Ok(IOValue(read(r, read_annotations, dec)?).into())
     }
 
     fn read_iovalue<'de, R: Reader<'de> + ?Sized>(
         r: &mut R,
         read_annotations: bool,
     ) -> Result<IOValue, crate::error::ReadError> {
-        Self::read_impl(r, read_annotations, &mut IOValueDomainDecode::default())
+        Ok(Self::read_impl(r, read_annotations, &mut IOValueDomainDecode::default())?.into())
     }
 }

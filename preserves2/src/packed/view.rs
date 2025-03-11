@@ -7,21 +7,24 @@ use std::ops::Deref;
 use std::ops::Range;
 use std::sync::Arc;
 
-use num_bigint::BigInt;
-
 use crate::BinarySource;
 use crate::BytesBinarySource;
 use crate::Domain;
 use crate::DomainDecode;
 use crate::DomainEncode;
 use crate::IOValue;
+use crate::IOValueDomainDecode;
 use crate::NoEmbeddedDomainCodec;
+use crate::PackedReader;
 use crate::PackedWriter;
+use crate::Reader;
 use crate::SignedInteger;
+use crate::TreeReader;
 use crate::Value;
 use crate::ValueClass;
 use crate::ValueImpl;
 use crate::ValueObject;
+use crate::ValueReader;
 use crate::Writer;
 use crate::error;
 use crate::error::io_eof;
@@ -30,6 +33,7 @@ use crate::value_eq;
 use crate::write_value;
 
 use super::constants::Tag;
+use super::reader::signed_integer_from_slice;
 
 type EmbeddedIndex<D> = Option<Box<Arc<[(Range<usize>, D)]>>>;
 
@@ -38,6 +42,7 @@ pub trait Packed: Deref<Target = [u8]> + Clone + Sync + Send {}
 impl Packed for &'static [u8] {}
 impl Packed for Arc<[u8]> {}
 
+#[derive(Clone)]
 pub struct View<D: Domain, P: Packed> {
     packed: P,
     embedded: EmbeddedIndex<D>,
@@ -286,45 +291,7 @@ impl<D: Domain, P: Packed> View<D, P> {
             return 0.into();
         }
         let bs = self.sub(offset, len);
-        if (bs[0] & 0x80) == 0 {
-            // Positive or zero.
-            let mut i = 0;
-            while i < len && bs[i] == 0 { i += 1; }
-            if len - i <= 16 {
-                let mut v: u128 = 0;
-                for b in &bs[i..] { v = v << 8 | (*b as u128); }
-                SignedInteger::from(v)
-            } else {
-                SignedInteger::from(Cow::Owned(BigInt::from_bytes_be(num_bigint::Sign::Plus, &bs[i..])))
-            }
-        } else {
-            // Negative.
-            let mut i = 0;
-            while i < len && bs[i] == 0xff { i += 1; }
-            if len - i <= 16 {
-                let mut v: i128 = -1;
-                for b in &bs[i..] { v = v << 8 | (*b as i128); }
-                SignedInteger::from(v)
-            } else {
-                SignedInteger::from(Cow::Owned(BigInt::from_signed_bytes_be(&bs)))
-            }
-        }
-    }
-}
-
-impl<D: Domain, P: Packed + 'static> Domain for View<D, P> {
-    type Decode = NoEmbeddedDomainCodec;
-    type Encode = NoEmbeddedDomainCodec;
-}
-
-impl<D: Domain, P: Packed> Clone for View<D, P> {
-    fn clone(&self) -> Self {
-        View {
-            packed: self.packed.clone(),
-            embedded: self.embedded.clone(),
-            annotation_offset: self.annotation_offset,
-            value_range: self.value_range.clone()
-        }
+        signed_integer_from_slice(bs)
     }
 }
 
@@ -617,5 +584,37 @@ impl<P: Packed + 'static> Iterator for AnnotationAdapter<View<IOValue, P>> {
         } else {
             None
         }
+    }
+}
+
+pub struct ViewValueReader;
+
+impl<D: Domain> ValueReader<D> for ViewValueReader {
+    fn read_impl<'de, R: crate::Reader<'de> + ?Sized, Dec: DomainDecode<D>>(
+        r: &mut R,
+        read_annotations: bool,
+        dec: &mut Dec,
+    ) -> Result<Value<D>, error::ReadError> {
+        match r.specialized() {
+            Some(("packed", mut source)) => {
+                let start = source.mark()?;
+                let mut inner = PackedReader::new(&mut source);
+                inner.skip_value()?;
+                let end = source.mark()?;
+                let count = (end - start) as u64;
+                source.restore(start)?;
+                let bs = source.readbytes(count)?;
+                source.restore(end)?;
+                Ok(Value::new(View::new(Arc::from(bs), Some(dec))?))
+            }
+            _ => TreeReader::read_impl(r, read_annotations, dec),
+        }
+    }
+
+    fn read_iovalue<'de, R: crate::Reader<'de> + ?Sized>(
+        r: &mut R,
+        read_annotations: bool,
+    ) -> Result<IOValue, error::ReadError> {
+        Ok(ViewValueReader::read_impl(r, read_annotations, &mut IOValueDomainDecode)?.into())
     }
 }

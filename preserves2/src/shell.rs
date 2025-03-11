@@ -149,6 +149,18 @@ impl<T: AsRef<str> + Clone + Debug> Symbol<T> {
     }
 }
 
+impl<T: AsRef<str> + Clone + Debug> From<T> for Symbol<T> {
+    fn from(value: T) -> Self {
+        Symbol(value)
+    }
+}
+
+impl<'a> From<&'a str> for Symbol<String> {
+    fn from(value: &'a str) -> Self {
+        Symbol(value.to_string())
+    }
+}
+
 impl<T: AsRef<str> + Clone + Debug + Sync + Send + 'static, D: Domain> ValueImpl<D> for Symbol<T> {
     fn owned_value(&self) -> Value<D> { Value::new(Symbol(self.0.as_ref().to_string())) }
     fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_symbol(self.0.as_ref()) }
@@ -476,13 +488,11 @@ pub fn read<'de, R: Reader<'de> + ?Sized, D: Domain, Dec: DomainDecode<D>>(
 }
 
 impl<D: Domain> ValueReader<D> for TreeReader {
-    type Impl = Value<D>;
-
     fn read_impl<'de, R: Reader<'de> + ?Sized, Dec: DomainDecode<D>>(
         r: &mut R,
         read_annotations: bool,
         dec: &mut Dec,
-    ) -> Result<Self::Impl, ReadError> {
+    ) -> Result<Value<D>, ReadError> {
         Ok(read(r, read_annotations, dec)?)
     }
 

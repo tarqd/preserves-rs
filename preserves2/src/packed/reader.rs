@@ -1,3 +1,4 @@
+use crate::Domain;
 use crate::ValueClass;
 use crate::AtomClass;
 use crate::Atom;
@@ -26,6 +27,7 @@ use super::super::{
     signed_integer::SignedInteger,
     source::BinarySource,
 };
+use super::view::ViewValueReader;
 
 pub struct PackedReader<'de, S: BinarySource<'de>> {
     pub source: S,
@@ -73,6 +75,38 @@ impl<'de, S: BinarySource<'de>> BinarySource<'de> for PackedReader<'de, S> {
 
 fn out_of_range<I: Into<BigInt>>(i: I) -> error::Error {
     error::Error::NumberOutOfRange(i.into())
+}
+
+pub fn signed_integer_from_slice(bs: &[u8]) -> SignedInteger {
+    let len = bs.len();
+
+    if len == 0 {
+        return 0.into();
+    }
+
+    if (bs[0] & 0x80) == 0 {
+        // Positive or zero.
+        let mut i = 0;
+        while i < len && bs[i] == 0 { i += 1; }
+        if len - i <= 16 {
+            let mut v: u128 = 0;
+            for b in &bs[i..] { v = v << 8 | (*b as u128); }
+            SignedInteger::from(v)
+        } else {
+            SignedInteger::from(Cow::Owned(BigInt::from_bytes_be(num_bigint::Sign::Plus, &bs[i..])))
+        }
+    } else {
+        // Negative.
+        let mut i = 0;
+        while i < len && bs[i] == 0xff { i += 1; }
+        if len - i <= 16 {
+            let mut v: i128 = -1;
+            for b in &bs[i..] { v = v << 8 | (*b as i128); }
+            SignedInteger::from(v)
+        } else {
+            SignedInteger::from(Cow::Owned(BigInt::from_signed_bytes_be(&bs)))
+        }
+    }
 }
 
 impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
@@ -152,25 +186,7 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
 
         if count > 16 {
             let bs = self.readbytes(count_u64)?;
-            if (bs[0] & 0x80) == 0 {
-                // Positive or zero.
-                let mut i = 0;
-                while i < count && bs[i] == 0 { i += 1; }
-                if count - i <= 16 {
-                    Ok(SignedInteger::from(u128::from_be_bytes(bs[bs.len() - 16..].try_into().unwrap())))
-                } else {
-                    Ok(SignedInteger::from(Cow::Owned(BigInt::from_bytes_be(num_bigint::Sign::Plus, &bs[i..]))))
-                }
-            } else {
-                // Negative.
-                let mut i = 0;
-                while i < count && bs[i] == 0xff { i += 1; }
-                if count - i <= 16 {
-                    Ok(SignedInteger::from(i128::from_be_bytes(bs[bs.len() - 16..].try_into().unwrap())))
-                } else {
-                    Ok(SignedInteger::from(Cow::Owned(BigInt::from_signed_bytes_be(&bs))))
-                }
-            }
+            Ok(signed_integer_from_slice(&bs))
         } else {
             let first_byte = self.read()?;
             let prefix_byte = if (first_byte & 0x80) == 0 { 0x00 } else { 0xff };
@@ -251,6 +267,8 @@ impl From<Tag> for Option<NextToken> {
 }
 
 impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
+    type ValueReader<D: Domain> = ViewValueReader;
+
     fn peek_class(&mut self) -> io::Result<Option<NextToken>> {
         let tag = Tag::try_from(match self.peek()? {
             None => return Ok(None),

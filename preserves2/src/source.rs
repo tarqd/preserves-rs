@@ -50,7 +50,7 @@ pub trait BinarySource<'de> {
     }
 }
 
-impl<'de, 'a, T: BinarySource<'de>> BinarySource<'de> for &'a mut T {
+impl<'de, 'a, T: BinarySource<'de> + ?Sized> BinarySource<'de> for &'a mut T {
     fn mark(&mut self) -> io::Result<usize> { (*self).mark() }
     fn restore(&mut self, mark: usize) -> io::Result<()> { (*self).restore(mark) }
     fn input_position(&mut self) -> Option<usize> { (*self).input_position() }

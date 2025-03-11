@@ -145,13 +145,8 @@ mod test_domain {
     struct DomCodec;
 
     impl DomainDecode<Dom> for DomCodec {
-        fn decode_embedded<'de, R: Reader<'de> + ?Sized>(
-            &mut self,
-            r: &mut R,
-            _read_annotations: bool,
-        ) -> io::Result<Dom> {
-            let v = IOValue::read_iovalue(r, false)?;
-            if v.value().as_bytestring().is_some() {
+        fn decode_value(&mut self, v: Value<Dom>) -> io::Result<Dom> {
+            if v.as_bytestring().is_some() {
                 Ok(Dom::One)
             } else {
                 Ok(Dom::Two)
@@ -160,15 +155,11 @@ mod test_domain {
     }
 
     impl DomainEncode<Dom> for DomCodec {
-        fn encode_embedded(
-            &mut self,
-            w: &mut dyn Writer,
-            d: &Dom,
-        ) -> io::Result<()> {
-            match d {
-                Dom::One => IOValue::new(Bytes::new(vec![255, 255, 255, 255])).write(w),
-                Dom::Two => IOValue::new(Symbol::new(format!("Dom::{:?}", d))).write(w),
-            }
+        fn encode_value(&mut self, d: &Dom) -> io::Result<Value<Dom>> {
+            Ok(match d {
+                Dom::One => Value::new(Bytes::new(vec![255, 255, 255, 255])),
+                Dom::Two => Value::new(Symbol::new(format!("Dom::{:?}", d))),
+            })
         }
     }
 

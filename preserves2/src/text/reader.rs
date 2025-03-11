@@ -1,4 +1,6 @@
 use crate::Atom;
+use crate::Domain;
+use crate::TreeReader;
 use crate::ValueClass;
 use crate::error::Error;
 use crate::error::ExpectedKind;
@@ -380,6 +382,8 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
 
 impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
 {
+    type ValueReader<D: Domain> = TreeReader;
+
     fn peek_class(&mut self) -> io::Result<Option<NextToken>> {
         self.prime_classification_cache()?;
         match self.classification_cache.front() {

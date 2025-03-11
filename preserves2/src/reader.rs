@@ -14,7 +14,6 @@ use crate::IOValue;
 use crate::SignedInteger;
 use crate::Value;
 use crate::ValueClass;
-use crate::ValueImpl;
 use crate::boundary as B;
 use crate::error::Error;
 use crate::error::ExpectedKind;
@@ -30,13 +29,11 @@ pub enum NextToken {
 }
 
 pub trait ValueReader<D: Domain> {
-    type Impl: ValueImpl<D> + Sync + Send + 'static;
-
     fn read_impl<'de, R: Reader<'de> + ?Sized, Dec: DomainDecode<D>>(
         r: &mut R,
         read_annotations: bool,
         dec: &mut Dec,
-    ) -> Result<Self::Impl, ReadError>;
+    ) -> Result<Value<D>, ReadError>;
 
     fn read_iovalue<'de, R: Reader<'de> + ?Sized>(
         r: &mut R,
@@ -117,6 +114,8 @@ pub trait ValueReader<D: Domain> {
 }
 
 pub trait Reader<'de> {
+    type ValueReader<D: Domain>: ValueReader<D>;
+
     fn peek_class(&mut self) -> io::Result<Option<NextToken>>;
 
     fn next_atom(&mut self) -> ReaderResult<Atom<'de>>;
