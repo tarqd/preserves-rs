@@ -344,7 +344,7 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
                     let packed = self.packed.as_ref();
                     let mut lo = self.annotation_offset;
                     for (range, d) in embedded.iter() {
-                        w.write_all(&packed[lo .. range.start])?;
+                        w.write_all(&packed[lo .. range.start + 1 /* get the Tag::Embedded too */])?;
                         lo = range.end;
                         enc.encode_embedded(&mut PackedWriter::new(&mut w), d)?;
                     }
