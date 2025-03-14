@@ -1,0 +1,61 @@
+version 1 .
+
+AlternationPrefixMatching =
+/ @more <a @n int @b int @c int @ds int ...>
+/ @two <a @n int @m int>
+/ @one <a @n int>
+/ @zero <a>
+/ @bad any
+.
+
+Tuple = [@x double, @y double] .
+TuplePrefix = [@x double, @y double, @zs double ...] .
+
+AllAtoms = <a-record @bool bool @double double @signedInteger int @string string @bytes bytes @symbol symbol> .
+
+Merge = @ab AB & @cd CD .
+AB = { a: int, b: string } .
+CD = { c: bool, d: double } .
+
+Set = #{int} .
+SetOfList = #{[int ...]} .
+SetOfTuplePrefix = #{StringAndInts} .
+StringAndInts = [@s string @ints int ...] .
+
+RecordOfStringAndInts = <r @s string @ints int ...> .
+AnotherRecordOfStringAndInts = <<rec> =r @v StringAndInts> .
+
+RefAlternation = AB / CD .
+
+LiteralBool = #t .
+LiteralDouble = 3.14159 .
+LiteralInt = 3 .
+LiteralString = "hello" .
+LiteralBytes = #"hello" .
+LiteralSymbol = =hello .
+AnEmbedded = #:any .
+
+ListOfInts = @cons [@value int @more ListOfInts] / @nil [] .
+ListOfInts2 = <nil> / <cons @value int @more ListOfInts2> .
+
+AnyBool = bool .
+AnyDouble = double .
+AnyInt = int .
+AnyString = string .
+AnyBytes = bytes .
+AnySymbol = symbol .
+
+RecordWithIntLabel = <<rec> @label int @fields [any ...]> .
+RecordWithSymbolLabell = <<rec> @label symbol @fields any> .
+UnparseableRecord = <<rec> =bogus @fields string> .
+
+# These are weird - because of extensibility, they'll match, but will lose any actual data on a roundtrip!
+AnyDictionary = {} .
+AnyList = [] .
+AnyRecord = <<rec> @label any []> .
+
+# Sets don't work like the others, their extensibility is different.
+AnyishSet = #{any} .
+
+# Just a general information-preserving record
+AnyishRecord = <<rec> @label any @fields [any ...]> .

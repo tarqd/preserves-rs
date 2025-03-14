@@ -1,0 +1,13 @@
+[package]
+name = "preserves-schema-integration-tests"
+publish = false
+edition = "2024"
+
+[dependencies]
+lazy_static = "1"
+preserves = { path = "../preserves" }
+preserves-schema = { path = "../preserves-schema" }
+preserves-schema-macros = { path = "../preserves-schema-macros" }
+
+[build-dependencies]
+preserves-schema = { path = "../preserves-schema" }

@@ -1,0 +1,242 @@
+use std::default::Default;
+
+use preserves::value::IOValue;
+
+#[cfg(test)]
+use preserves::value::BinarySource;
+#[cfg(test)]
+use preserves::value::Reader;
+#[cfg(test)]
+use preserves_schema::support::Deserialize;
+#[cfg(test)]
+use preserves_schema::support::Parse;
+#[cfg(test)]
+use preserves_schema::support::ParseError;
+
+mod schemas {
+    include!(concat!(env!("OUT_DIR"), "/src/test_schema/schemas/mod.rs"));
+}
+
+preserves_schema::define_language!(language(): Language<IOValue> {
+    test: crate::test_schema::schemas::Language,
+});
+
+#[cfg(test)]
+use schemas::test_schema::*;
+
+#[cfg(test)]
+fn expect_parse<
+    'a,
+    T: Parse<&'a Language<IOValue>, IOValue> +
+        Deserialize<IOValue> +
+        std::fmt::Debug +
+        std::cmp::PartialEq,
+>(
+    input: &str,
+    expected: Result<T, ParseError>,
+) {
+    let text_value = input.parse::<IOValue>().expect("Did not parse as Preserves");
+
+    let cmp_result = move |r: Result<T, ParseError>| {
+        match r {
+            Ok(actual) => match &expected {
+                Ok(expected) => assert_eq!(&actual, expected),
+                Err(e) => panic!("Parse succeeded ({:?}) but was expected to fail ({:?})",
+                                 actual,
+                                 e),
+            },
+            Err(actual) => match &expected {
+                Ok(v) => panic!("Parse failed ({:?}) but was expected to succeed ({:?})",
+                                actual,
+                                v),
+                Err(expected) => match (&actual, expected) {
+                    (ParseError::ConformanceError(_), ParseError::ConformanceError(_)) => (),
+                    _ => assert_eq!(format!("{:?}", actual), format!("{:?}", expected)),
+                },
+            }
+        };
+    };
+
+    cmp_result(T::parse(language(), (&text_value).into()));
+
+    let binary = preserves::value::PackedWriter::encode_iovalue(&text_value).expect("Did not encode to binary");
+    let binary_value = preserves::value::BytesBinarySource::new(&binary).packed_iovalues().next(true).expect("Did not decode from binary");
+    assert_eq!(binary_value, text_value.into());
+
+    cmp_result(T::deserialize(&mut preserves::value::BytesBinarySource::new(&binary).packed_iovalues()));
+    cmp_result(T::deserialize(&mut preserves::value::BytesBinarySource::new(input.as_bytes()).text_iovalues()));
+}
+
+#[test]
+fn alternation_prefix_matching() {
+    expect_parse("<a 1 2 3 4 5>", Ok(AlternationPrefixMatching::More { n: 1.into(), b: 2.into(), c: 3.into(), ds: vec![4.into(), 5.into()] }));
+    expect_parse("<a 1 2 3>", Ok(AlternationPrefixMatching::More { n: 1.into(), b: 2.into(), c: 3.into(), ds: vec![] }));
+    expect_parse("<a 1 2>", Ok(AlternationPrefixMatching::Two { n: 1.into(), m: 2.into() }));
+    expect_parse("<a 1>", Ok(AlternationPrefixMatching::One { n: 1.into() }));
+    expect_parse("<a>", Ok(AlternationPrefixMatching::Zero));
+
+    expect_parse("<a 1 viewed-as-an-extension-of-one>", Ok(AlternationPrefixMatching::One { n: 1.into() }));
+    expect_parse("<x>", Ok(AlternationPrefixMatching::Bad("<x>".parse().unwrap())));
+}
+
+#[test]
+fn tuple_matching() {
+    expect_parse::<Tuple>("[]", Err(ParseError::conformance_error("test-schema.Tuple")));
+    expect_parse::<Tuple>("[1.2]", Err(ParseError::conformance_error("test-schema.Tuple")));
+    expect_parse("[1.2, 3.4]", Ok(Tuple { x: (1.2).into(), y: (3.4).into() }));
+    expect_parse("[1.2, 3.4, 5.6]", Ok(Tuple { x: (1.2).into(), y: (3.4).into() }));
+}
+
+#[test]
+fn tuple_prefix_matching() {
+    expect_parse::<TuplePrefix>("[]", Err(ParseError::conformance_error("test-schema.TuplePrefix")));
+    expect_parse::<TuplePrefix>("[1.2]", Err(ParseError::conformance_error("test-schema.TuplePrefix")));
+    expect_parse("[1.2, 3.4]", Ok(TuplePrefix { x: (1.2).into(), y: (3.4).into(), zs: vec![] }));
+    expect_parse("[1.2, 3.4, 5.6]", Ok(TuplePrefix { x: (1.2).into(), y: (3.4).into(), zs: vec![(5.6).into()] }));
+}
+
+#[test]
+fn all_atoms_matching() {
+    expect_parse("<a-record #t 3.4 123 \"hi\" #\"hi\" hi>", Ok(AllAtoms {
+        bool: true,
+        double: (3.4).into(),
+        signed_integer: 123.into(),
+        string: "hi".into(),
+        bytes: b"hi".into(),
+        symbol: "hi".into(),
+    }));
+}
+
+#[test]
+fn merge_matching1() {
+    expect_parse("{ a: 1, b: \"hi\", c: #f, d: 3.4 }", Ok(Merge {
+        ab: Ab { a: 1.into(), b: "hi".into() },
+        cd: Cd { c: false, d: (3.4).into() },
+    }));
+}
+
+#[test]
+fn merge_matching2() {
+    expect_parse::<Merge>(
+        "{ a: 1, b: \"hi\", c: #f, d: zot }",
+        Err(ParseError::conformance_error("preserves2::error::ExpectedKind")));
+}
+
+#[test]
+fn merge_matching3() {
+    expect_parse::<Merge>(
+        "{ a: 1, b: \"hi\", c: #f }",
+        Err(ParseError::conformance_error("test-schema.CD")));
+}
+
+#[test]
+fn merge_matching4() {
+    expect_parse::<Merge>(
+        "{ a: 1, c: #f, d: 3.4 }",
+        Err(ParseError::conformance_error("test-schema.AB")));
+}
+
+#[test]
+fn set_matching() {
+    expect_parse("#{}", Ok(Set(Default::default())));
+    expect_parse("#{1}", Ok(Set(vec![1.into()].into_iter().collect())));
+    expect_parse("#{1 2 3}", Ok(Set(vec![3.into(), 2.into(), 1.into()].into_iter().collect())));
+    expect_parse::<Set>("[1 2 3]", Err(ParseError::conformance_error("preserves2::error::ExpectedKind")));
+}
+
+#[test]
+fn set_of_list_matching() {
+    expect_parse("#{}", Ok(SetOfList(Default::default())));
+    expect_parse("#{[1]}", Ok(SetOfList(vec![vec![1.into()]].into_iter().collect())));
+    expect_parse("#{[1 2] [3]}", Ok(SetOfList(vec![vec![3.into()], vec![1.into(), 2.into()]].into_iter().collect())));
+    expect_parse::<SetOfList>("[[1 2] [3]]", Err(ParseError::conformance_error("preserves2::error::ExpectedKind")));
+}
+
+#[test]
+fn set_of_tuple_prefix_matching() {
+    expect_parse("#{}", Ok(SetOfTuplePrefix(Default::default())));
+    expect_parse("#{[\"hi\" 1]}", Ok(SetOfTuplePrefix(vec![StringAndInts { s: "hi".into(), ints: vec![1.into()] }].into_iter().collect())));
+    expect_parse("#{[\"a\" 1 2] [\"b\" 3]}", Ok(SetOfTuplePrefix(vec![
+        StringAndInts { s: "a".into(), ints: vec![1.into(), 2.into()] },
+        StringAndInts { s: "b".into(), ints: vec![3.into()] },
+    ].into_iter().collect())));
+    expect_parse::<SetOfTuplePrefix>("#{[\"a\" 1 2] [b 3]}", Err(ParseError::conformance_error("preserves2::error::ExpectedKind")));
+}
+
+#[test]
+fn record_of_string_and_ints_matching() {
+    expect_parse("<r \"hi\" 1 2 3>", Ok(RecordOfStringAndInts {
+        s: "hi".into(),
+        ints: vec![1.into(), 2.into(), 3.into()],
+    }));
+    expect_parse("<r \"hi\">", Ok(RecordOfStringAndInts {
+        s: "hi".into(),
+        ints: vec![],
+    }));
+    expect_parse::<RecordOfStringAndInts>(
+        "<r \"hi\" 1 2.0 3>",
+        Err(ParseError::conformance_error("preserves2::error::ExpectedKind")));
+}
+
+#[test]
+fn another_record_of_string_and_ints_matching() {
+    expect_parse("<r \"hi\" 1 2 3>", Ok(AnotherRecordOfStringAndInts {
+        v: StringAndInts {
+            s: "hi".into(),
+            ints: vec![1.into(), 2.into(), 3.into()],
+        }
+    }));
+    expect_parse("<r \"hi\">", Ok(AnotherRecordOfStringAndInts {
+        v: StringAndInts {
+            s: "hi".into(),
+            ints: vec![],
+        }
+    }));
+    expect_parse::<AnotherRecordOfStringAndInts>(
+        "<r \"hi\" 1 2.0 3>",
+        Err(ParseError::conformance_error("preserves2::error::ExpectedKind")));
+}
+
+#[test]
+fn ref_alternation_matching() {
+    expect_parse("{ a: 1, b: \"hi\" }", Ok(RefAlternation::Ab(Box::new(Ab {
+        a: 1.into(),
+        b: "hi".into(),
+    }))));
+    expect_parse("{ c: #t, d: 5.6 }", Ok(RefAlternation::Cd(Box::new(Cd {
+        c: true,
+        d: (5.6).into(),
+    }))));
+    expect_parse::<RefAlternation>(
+        "{ a: 1, c: #t }",
+        Err(ParseError::conformance_error("test-schema.RefAlternation")));
+}
+
+#[test]
+fn literal_atoms_matching() {
+    expect_parse("#t", Ok(LiteralBool));
+    expect_parse::<LiteralDouble>("1.2", Err(ParseError::conformance_error("test-schema.LiteralDouble")));
+    expect_parse("3.14159", Ok(LiteralDouble));
+    expect_parse::<LiteralInt>("4", Err(ParseError::conformance_error("test-schema.LiteralInt")));
+    expect_parse("3", Ok(LiteralInt));
+    expect_parse("\"hello\"", Ok(LiteralString));
+    expect_parse("#\"hello\"", Ok(LiteralBytes));
+    expect_parse("hello", Ok(LiteralSymbol));
+    expect_parse("#:123", Ok(AnEmbedded(preserves::value::Value::from(123).wrap())));
+}
+
+#[test]
+fn list_of_ints_matching() {
+    expect_parse("[1 [2 [3 []]]]", Ok(ListOfInts::Cons {
+        value: 1.into(),
+        more: Box::new(ListOfInts::Cons {
+            value: 2.into(),
+            more: Box::new(ListOfInts::Cons {
+                value: 3.into(),
+                more: Box::new(ListOfInts::Nil),
+            }),
+        }),
+    }));
+    expect_parse("[x [2 [3 []]]]", Ok(ListOfInts::Nil)); // extensibility!
+    expect_parse::<ListOfInts>("x", Err(ParseError::conformance_error("test-schema.ListOfInts")));
+}

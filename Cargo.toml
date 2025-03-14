@@ -8,9 +8,12 @@ members = [
   "preserves2",
   "preserves-path",
   "preserves-schema",
+  "preserves-schema-integration-tests",
   "preserves-schema-macros",
   "preserves-tools",
   ]
+
+resolver = "3"
 
 [profile.release]
 strip = true
