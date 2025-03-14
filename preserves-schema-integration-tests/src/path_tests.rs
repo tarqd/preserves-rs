@@ -1,4 +1,4 @@
-use preserves::value::IOValue;
+use preserves2::IOValue;
 use preserves_schema_macros::compile_preserves_schemas;
 
 compile_preserves_schemas!(
@@ -13,17 +13,17 @@ preserves_schema::define_language!(language(): Language<IOValue> {
 #[test]
 fn main() {
     use crate::path_tests::schemas::path::*;
-    use preserves::value::NestedValue;
-    use preserves_schema::support::Parse;
-    use preserves_schema::support::Unparse;
+    use preserves2::Value;
+    use preserves_schema::support2::Parse;
+    use preserves_schema::support2::Unparse;
 
     let f = Filter::Compare {
         op: Box::new(Comparison::Eq),
-        literal: IOValue::new(123),
+        literal: Value::new(123),
     };
     let v = f.unparse(language());
     let f2 = Filter::parse(language(), &v).unwrap();
-    let v2 = "<compare eq 123>".parse::<IOValue>().unwrap();
+    let v2 = "<compare eq 123>".parse::<Value<IOValue>>().unwrap();
 
     println!("Hello, world! {:?}", v);
     println!("{:?}", f2);

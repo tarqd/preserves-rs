@@ -5,6 +5,6 @@ edition = "2021"
 
 [dependencies]
 lazy_static = "1"
-preserves = { path = "../../preserves" }
+preserves2 = { path = "../../preserves2" }
 preserves-schema = { path = "../../preserves-schema" }
 preserves-schema-macros = { path = "../../preserves-schema-macros" }

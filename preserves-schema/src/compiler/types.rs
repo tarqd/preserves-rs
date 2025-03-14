@@ -66,7 +66,7 @@ impl compiler::Plugin for TypePlugin {
                         ";"
                     ],
                     seq!["pub type _Ptr = std::sync::Arc<_Dom>;"],
-                    seq!["pub type _Any = preserves::value::ArcValue<_Ptr>;"]
+                    seq!["pub type _Any = preserves2::Value<_Ptr>;"]
                 ],
             )));
         }
@@ -76,14 +76,6 @@ impl compiler::Plugin for TypePlugin {
         if let ModuleContextMode::TargetGeneric = m.mode {
             let ty = definition_type(&m.module_path, Purpose::Codegen, n, d);
             m.define_type(item(ty.render(m, n)));
-            m.define_type(item(seq![
-                "impl",
-                ty.generic_decl(m),
-                " preserves::value::Domain for ",
-                names::render_constructor(n),
-                ty.generic_arg(m),
-                " {}"
-            ]));
         }
     }
 }
@@ -213,9 +205,9 @@ pub fn field_type(p: &SimplePattern) -> TField {
         SimplePattern::Any => TField::Any,
         SimplePattern::Atom { atom_kind: k } => match **k {
             AtomKind::Boolean => TField::Base("bool".to_owned()),
-            AtomKind::Double => TField::Base("preserves::value::Double".to_owned()),
+            AtomKind::Double => TField::Base("preserves2::Double".to_owned()),
             AtomKind::SignedInteger => {
-                TField::Base("preserves::value::signed_integer::SignedInteger".to_owned())
+                TField::Base("preserves2::SignedInteger".to_owned())
             }
             AtomKind::String => TField::Base("std::string::String".to_owned()),
             AtomKind::ByteString => TField::Base("std::vec::Vec<u8>".to_owned()),
@@ -239,11 +231,11 @@ impl TField {
         match self {
             TField::Unit => seq!["()"],
             TField::Any => seq![ctxt.any_type()],
-            TField::Embedded => seq![ctxt.any_type(), "::Embedded"],
+            TField::Embedded => seq![ctxt.dom_type()],
             TField::Array(t) => seq!["std::vec::Vec<", t.render(ctxt, false), ">"],
-            TField::Set(t) => seq!["preserves::value::Set<", t.render(ctxt, false), ">"],
+            TField::Set(t) => seq!["preserves2::Set<", t.render(ctxt, false), ">"],
             TField::Map(k, v) => seq![
-                "preserves::value::Map",
+                "preserves2::Map",
                 anglebrackets![k.render(ctxt, false), v.render(ctxt, false)]
             ],
             TField::Ref(r) => {
@@ -368,8 +360,8 @@ impl TDefinition {
     pub fn generic_decl(&self, ctxt: &ModuleContext) -> Item {
         if self.has_embedded(ctxt.bundle) {
             item(anglebrackets![seq![
-                ctxt.any_type(),
-                ": preserves::value::NestedValue"
+                ctxt.dom_type(),
+                ": preserves2::Domain"
             ]])
         } else {
             item("")
@@ -379,11 +371,11 @@ impl TDefinition {
     pub fn generic_decl_with_defaults(&self, ctxt: &ModuleContext) -> Item {
         if self.has_embedded(ctxt.bundle) {
             item(anglebrackets![seq![
-                ctxt.any_type(),
-                ": preserves::value::NestedValue = ",
+                ctxt.dom_type(),
+                ": preserves2::Domain = ",
                 match ctxt.schema.embedded_type {
-                    EmbeddedTypeName::False => "preserves::value::IOValue",
-                    EmbeddedTypeName::Ref(_) => "_Any",
+                    EmbeddedTypeName::False => "preserves2::IOValue",
+                    EmbeddedTypeName::Ref(_) => "_Ptr",
                 }
             ]])
         } else {
@@ -393,7 +385,7 @@ impl TDefinition {
 
     pub fn generic_arg(&self, ctxt: &ModuleContext) -> Item {
         if self.has_embedded(ctxt.bundle) {
-            item(anglebrackets![ctxt.any_type()])
+            item(anglebrackets![ctxt.dom_type()])
         } else {
             item("")
         }

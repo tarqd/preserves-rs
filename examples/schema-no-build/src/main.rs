@@ -1,4 +1,5 @@
-use preserves::value::IOValue;
+use preserves2::IOValue;
+use preserves2::Value;
 use preserves_schema_macros::compile_preserves_schemas;
 
 compile_preserves_schemas!(
@@ -8,7 +9,7 @@ compile_preserves_schemas!(
 );
 
 pub mod demo_entity_ref {
-    use preserves::value::IOValue;
+    use preserves2::IOValue;
     pub type Cap = IOValue;
 }
 
@@ -18,10 +19,17 @@ preserves_schema::define_language!(language(): Language<IOValue> {
 
 fn main() {
     use crate::schemas::path::*;
-    use preserves::value::NestedValue;
-    use preserves_schema::support::Unparse;
-    println!("Hello, world! {:?}", (Filter::Compare {
+    use preserves_schema::support2::Parse;
+    use preserves_schema::support2::Unparse;
+
+    let f = Filter::Compare {
         op: Box::new(Comparison::Eq),
-        literal: IOValue::new(123),
-    }).unparse(language()));
+        literal: Value::new(123),
+    };
+    let v = f.unparse(language());
+    let fv = Filter::parse(language(), &v).unwrap();
+
+    println!("Hello, world! {:?}", v);
+    println!("{:?}", fv);
+    println!("{:?}", fv == f);
 }

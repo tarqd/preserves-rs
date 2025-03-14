@@ -1,17 +1,15 @@
 use std::default::Default;
 
-use preserves::value::IOValue;
+use preserves2::IOValue;
 
 #[cfg(test)]
-use preserves::value::BinarySource;
+use preserves2::BinarySource;
 #[cfg(test)]
-use preserves::value::Reader;
+use preserves_schema::support2::Deserialize;
 #[cfg(test)]
-use preserves_schema::support::Deserialize;
+use preserves_schema::support2::Parse;
 #[cfg(test)]
-use preserves_schema::support::Parse;
-#[cfg(test)]
-use preserves_schema::support::ParseError;
+use preserves_schema::support2::ParseError;
 
 mod schemas {
     include!(concat!(env!("OUT_DIR"), "/src/test_schema/schemas/mod.rs"));
@@ -28,7 +26,7 @@ use schemas::test_schema::*;
 fn expect_parse<
     'a,
     T: Parse<&'a Language<IOValue>, IOValue> +
-        Deserialize<IOValue> +
+        Deserialize +
         std::fmt::Debug +
         std::cmp::PartialEq,
 >(
@@ -59,12 +57,14 @@ fn expect_parse<
 
     cmp_result(T::parse(language(), (&text_value).into()));
 
-    let binary = preserves::value::PackedWriter::encode_iovalue(&text_value).expect("Did not encode to binary");
-    let binary_value = preserves::value::BytesBinarySource::new(&binary).packed_iovalues().next(true).expect("Did not decode from binary");
+    let binary = preserves2::PackedWriter::encode(&text_value).expect("Did not encode to binary");
+    let binary_value = preserves2::packed::view(
+        std::sync::Arc::from(binary.clone().into_boxed_slice()),
+        Some(&mut preserves2::IOValueDomainDecode)).expect("Did not decode from binary");
     assert_eq!(binary_value, text_value.into());
 
-    cmp_result(T::deserialize(&mut preserves::value::BytesBinarySource::new(&binary).packed_iovalues()));
-    cmp_result(T::deserialize(&mut preserves::value::BytesBinarySource::new(input.as_bytes()).text_iovalues()));
+    cmp_result(T::deserialize(&mut preserves2::BytesBinarySource::new(&binary).into_packed()));
+    cmp_result(T::deserialize(&mut preserves2::BytesBinarySource::new(input.as_bytes()).into_text()));
 }
 
 #[test]
@@ -222,7 +222,7 @@ fn literal_atoms_matching() {
     expect_parse("\"hello\"", Ok(LiteralString));
     expect_parse("#\"hello\"", Ok(LiteralBytes));
     expect_parse("hello", Ok(LiteralSymbol));
-    expect_parse("#:123", Ok(AnEmbedded(preserves::value::Value::from(123).wrap())));
+    expect_parse("#:123", Ok(AnEmbedded(IOValue::new(123))));
 }
 
 #[test]

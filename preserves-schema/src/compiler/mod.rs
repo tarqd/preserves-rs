@@ -493,13 +493,13 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
             seq![
                 "",
                 "use std::convert::TryFrom;",
-                format!("use {}::support as _support;", &config.support_crate),
+                format!("use {}::support2 as _support;", &config.support_crate),
                 "use _support::Deserialize;",
                 "use _support::Parse;",
                 "use _support::Unparse;",
-                "use _support::preserves;",
-                "use preserves::value::Domain;",
-                "use preserves::value::NestedValue;",
+                "use _support::preserves2;",
+                "use preserves2::Domain;",
+                "use preserves2::ValueImpl;",
                 ""
             ],
         )));
@@ -546,24 +546,24 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
         }
 
         lines.push(format!(
-            "use {}::support as _support;",
+            "use {}::support2 as _support;",
             &config.support_crate
         ));
-        lines.push("use _support::preserves;".to_owned());
+        lines.push("use _support::preserves2;".to_owned());
         lines.push("".to_owned());
 
         lines.push("#[allow(non_snake_case)]".to_owned());
         lines.push(Formatter::to_string(item(seq![
             "pub struct ",
             b.language_struct_name(),
-            anglebrackets!["N: preserves::value::NestedValue"],
+            anglebrackets!["D: preserves2::Domain"],
             " ",
             vertical(
                 false,
                 braces(
                     b.literals
                         .iter()
-                        .map(|(value, name)| item(format!("pub {}: N /* {:?} */", name, value)))
+                        .map(|(value, name)| item(format!("pub {}: preserves2::Value<D> /* {:?} */", name, value)))
                         .collect()
                 )
             )
@@ -571,10 +571,10 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
         lines.push("".to_owned());
         lines.push(Formatter::to_string(item(seq![
             "impl",
-            anglebrackets!["N: preserves::value::NestedValue"],
+            anglebrackets!["D: preserves2::Domain"],
             " Default for ",
             b.language_struct_name(),
-            "<N> ",
+            "<D> ",
             codeblock![seq![
                 "fn default() -> Self ",
                 codeblock![seq![
@@ -589,7 +589,7 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
                                     let bs = preserves::value::PackedWriter::encode_iovalue(&value)
                                         .unwrap();
                                     item(format!(
-                                        "{}: /* {:?} */ _support::decode_lit(&{:?}).unwrap()",
+                                        "{}: /* {:?} */ _support::decode_lit(&{:?}[..]).unwrap()",
                                         name, value, bs
                                     ))
                                 })

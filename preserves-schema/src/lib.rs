@@ -9,6 +9,7 @@ pub mod compiler;
 /// Auto-generated Preserves Schema Metaschema types, parsers, and unparsers.
 pub mod gen;
 pub mod support;
+pub mod support2;
 pub mod syntax;
 
 pub use support::Codec;
@@ -61,37 +62,37 @@ mod tests {
 
 #[macro_export]
 macro_rules! define_language {
-    ($fname:ident () : $lang:ident < $default_value:ty > { $($field:ident : $($type:ident)::+ ,)* }) => {
-        pub struct $lang<N: $crate::support::preserves::value::NestedValue> {
-            $(pub $field: std::sync::Arc<$($type)::*<N>>),*
+    ($fname:ident () : $lang:ident < $default_domain:ty > { $($field:ident : $($type:ident)::+ ,)* }) => {
+        pub struct $lang<D: $crate::support2::preserves2::Domain> {
+            $(pub $field: std::sync::Arc<$($type)::*<D>>),*
         }
 
-        $(impl<'a, N: $crate::support::preserves::value::NestedValue> From<&'a $lang<N>> for &'a $($type)::*<N> {
-            fn from(v: &'a $lang<N>) -> Self {
+        $(impl<'a, D: $crate::support2::preserves2::Domain> From<&'a $lang<D>> for &'a $($type)::*<D> {
+            fn from(v: &'a $lang<D>) -> Self {
                 &v.$field
             }
         })*
 
-        impl<N: $crate::support::preserves::value::NestedValue> $crate::support::NestedValueCodec
-            for $lang<N> {}
+        impl<D: $crate::support2::preserves2::Domain> $crate::support2::ValueCodec
+            for $lang<D> {}
 
         mod $fname {
             use super::*;
             lazy_static::lazy_static! {
-                pub static ref GLOBAL_LANG: std::sync::Arc<$lang<$default_value>> =
+                pub static ref GLOBAL_LANG: std::sync::Arc<$lang<$default_domain>> =
                     std::sync::Arc::new($lang {
                         $($field: std::sync::Arc::new($($type)::*::default())),*
                     });
             }
         }
 
-        impl $lang<$default_value> {
-            pub fn arc() -> &'static std::sync::Arc<$lang<$default_value>> {
+        impl $lang<$default_domain> {
+            pub fn arc() -> &'static std::sync::Arc<$lang<$default_domain>> {
                 &*$fname::GLOBAL_LANG
             }
         }
 
-        pub fn $fname() -> &'static $lang<$default_value> {
+        pub fn $fname() -> &'static $lang<$default_domain> {
             &*$fname::GLOBAL_LANG
         }
     };

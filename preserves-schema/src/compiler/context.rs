@@ -77,8 +77,12 @@ impl<'b> BundleContext<'b> {
         }
     }
 
+    pub fn dom_type(&self) -> &'static str {
+        "_D"
+    }
+
     pub fn any_type(&self) -> &'static str {
-        "_Value"
+        "preserves2::Value<_D>"
     }
 
     pub fn lookup_definition(&self, r: &Ref) -> Option<(&Definition, Purpose)> {
@@ -157,7 +161,7 @@ impl<'b> BundleContext<'b> {
     }
 
     pub fn language_type(&self) -> String {
-        format!("{}<{}>", self.language_type_base(), self.any_type())
+        format!("{}<{}>", self.language_type_base(), self.dom_type())
     }
 }
 
@@ -176,6 +180,10 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
             functiondefs: Vec::new(),
             mode,
         }
+    }
+
+    pub fn dom_type(&self) -> &'static str {
+        self.bundle.dom_type()
     }
 
     pub fn any_type(&self) -> &'static str {
@@ -230,7 +238,7 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
             RefRenderStyle::Bare => base,
             RefRenderStyle::Qualified => {
                 if q {
-                    item(seq![base, anglebrackets![self.any_type()]])
+                    item(seq![base, anglebrackets![self.dom_type()]])
                 } else {
                     base
                 }
@@ -259,7 +267,7 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
                     .map(|t| item(seq![" + Into<&'a ", t, ">"]))
                     .collect())
             ],
-            seq![self.any_type(), ": preserves::value::NestedValue + 'a"]
+            seq![self.dom_type(), ": preserves2::Domain + 'a"]
         ])
     }
 

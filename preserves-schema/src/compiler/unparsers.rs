@@ -129,7 +129,7 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 );
                 body.push(item(seq!["let ", patpat, " = self;"]));
                 body.push(item(seq![
-                    "preserves::value::merge(vec!",
+                    "preserves2::merge(vec!",
                     brackets(
                         ps.iter()
                             .map(|p| named_pattern_unparser(&mut ctxt, p, &vc))
@@ -157,15 +157,13 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
             "impl",
             ctxt.m.parse_unparse_generic_decls(&ty),
             " _support::Unparse",
-            anglebrackets!["_L", ctxt.m.any_type()],
+            anglebrackets!["_L", ctxt.m.dom_type()],
             " for ",
             names::render_constructor(n),
             ty.generic_arg(ctxt.m),
             " ",
             codeblock![seq![
-                "fn unparse(&self, _ctxt: _L) -> ",
-                ctxt.m.any_type(),
-                " ",
+                "fn unparse(&self, _ctxt: _L) -> preserves2::Value<", ctxt.m.dom_type(), "> ",
                 codeblock(body)
             ]]
         ])
@@ -219,25 +217,25 @@ fn simple_pattern_unparser(
         SimplePattern::Any => item(seq![src.as_ref().unwrap().to_owned(), ".clone()"]),
         SimplePattern::Atom { atom_kind: k } => match &**k {
             AtomKind::Symbol => item(seq![
-                "preserves::value::Value::symbol(",
+                "preserves2::Value::new(preserves2::Symbol::new(",
                 src.as_ref().unwrap().to_owned(),
-                ").wrap()"
+                ".clone()))"
             ]),
             AtomKind::ByteString => item(seq![
-                "preserves::value::Value::ByteString(",
+                "preserves2::Value::new(preserves2::Bytes::new(",
                 src.as_ref().unwrap().to_owned(),
-                ".clone()).wrap()"
+                ".clone()))"
             ]),
             _ => item(seq![
-                "preserves::value::Value::from(",
+                "preserves2::Value::new(",
                 src.as_ref().unwrap().to_owned(),
-                ").wrap()"
+                ".clone())"
             ]),
         },
         SimplePattern::Embedded { .. } => item(seq![
-            "preserves::value::Value::Embedded(",
+            "preserves2::Value::new(preserves2::Embedded::new(",
             src.as_ref().unwrap().to_owned(),
-            ".clone()).wrap()"
+            ".clone()))"
         ]),
         SimplePattern::Lit { value } => {
             item(seq![parens![ctxt.m.define_literal(value)], ".clone()"])
@@ -263,20 +261,20 @@ fn simple_pattern_unparser(
         SimplePattern::Setof { pattern } => {
             let tmp = ctxt.gentempname();
             item(seq![
-                "preserves::value::Value::Set(",
+                "preserves2::Value::new(",
                 src.as_ref().unwrap().to_owned(),
                 ".iter().map(|",
                 tmp.to_owned(),
                 "| ",
                 simple_pattern_unparser(ctxt, pattern, &normal_src(tmp, true)),
-                ").collect()).wrap()"
+                ").collect::<preserves2::Set<_>>())"
             ])
         }
         SimplePattern::Dictof { key, value } => {
             let tmp_key = ctxt.gentempname();
             let tmp_value = ctxt.gentempname();
             item(seq![
-                "preserves::value::Value::Dictionary(",
+                "preserves2::Value::new(",
                 src.as_ref().unwrap().to_owned(),
                 ".iter().map(|(",
                 tmp_key.to_owned(),
@@ -287,7 +285,7 @@ fn simple_pattern_unparser(
                     simple_pattern_unparser(ctxt, key, &normal_src(tmp_key, true)),
                     simple_pattern_unparser(ctxt, value, &normal_src(tmp_value, true))
                 ],
-                ").collect()).wrap()"
+                ").collect::<preserves2::Map<_,_>>())"
             ])
         }
         SimplePattern::Ref(_r) => item(seq![
@@ -328,7 +326,7 @@ fn pattern_unparser(ctxt: &mut FunctionContext, p: &Pattern, vc: &ValueContext) 
                 let rtmp = ctxt.gentempname();
                 let mut body = Vec::new();
                 let init_expr = item(seq![
-                    "preserves::value::Record(vec![",
+                    "preserves2::Record::_from_vec(vec![",
                     named_pattern_unparser(ctxt, label, &normal_none(vc.is_struct)),
                     "])"
                 ]);
@@ -339,8 +337,8 @@ fn pattern_unparser(ctxt: &mut FunctionContext, p: &Pattern, vc: &ValueContext) 
                     &ValueContext {
                         src: None,
                         sink: ValueSink::Fields(Rc::new(Cell::new(Some(FieldsSink {
-                            finish: item(seq![rtmp.clone(), ".finish().wrap()"]),
-                            vec_expr: item(seq![rtmp.clone(), ".fields_vec_mut()"]),
+                            finish: item(seq!["preserves2::Value::new(", rtmp.clone(), ")"]),
+                            vec_expr: item(seq![rtmp.clone(), "._vec_mut()"]),
                             body,
                         })))),
                         is_struct: vc.is_struct,
@@ -368,7 +366,8 @@ fn pattern_unparser(ctxt: &mut FunctionContext, p: &Pattern, vc: &ValueContext) 
             CompoundPattern::Dict { entries } => {
                 let dtmp = ctxt.gentempname();
                 let mut body = Vec::new();
-                ctxt.declare_compound(&mut body, &dtmp, item("preserves::value::Map::new()"));
+                ctxt.declare_compound(&mut body, &dtmp, item(seq![
+                    "preserves2::Map::<", ctxt.m.any_type(), ",", ctxt.m.any_type(), ">::new()"]));
                 for (key_lit, value_pat) in entries.0.iter() {
                     body.push(item(seq![
                         dtmp.clone(),
@@ -384,11 +383,7 @@ fn pattern_unparser(ctxt: &mut FunctionContext, p: &Pattern, vc: &ValueContext) 
                         ";"
                     ]));
                 }
-                body.push(item(seq![
-                    "preserves::value::Value::Dictionary(",
-                    dtmp,
-                    ").wrap()"
-                ]));
+                body.push(item(seq!["preserves2::Value::new(", dtmp, ")"]));
                 item(codeblock(body))
             }
         },
@@ -404,13 +399,10 @@ fn sequenceify<'a>(ctxt: &mut FunctionContext, vc: &'a ValueContext) -> FieldsSi
         _ => {
             let rtmp = ctxt.gentempname();
             let mut body = Vec::new();
-            ctxt.declare_compound(&mut body, &rtmp, item("std::vec::Vec::new()"));
+            ctxt.declare_compound(&mut body, &rtmp, item(seq![
+                "std::vec::Vec::<", ctxt.m.any_type(), ">::new()"]));
             FieldsSink {
-                finish: item(seq![
-                    "preserves::value::Value::Sequence",
-                    parens![rtmp.clone()],
-                    ".wrap()"
-                ]),
+                finish: item(seq!["preserves2::Value::new", parens![rtmp.clone()]]),
                 vec_expr: item(rtmp),
                 body,
             }
