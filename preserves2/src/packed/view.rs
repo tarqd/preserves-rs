@@ -330,9 +330,9 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
 
     fn value_class(&self) -> ValueClass {
         match self.tag().into() {
-            Some(NextToken::Annotation) => unreachable!(),
-            Some(NextToken::Value(v)) => v,
-            None => unreachable!(),
+            NextToken::Annotation => unreachable!(),
+            NextToken::Value(v) => v,
+            NextToken::End => unreachable!(),
         }
     }
 
@@ -497,7 +497,7 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
     }
 }
 
-crate::impl_value_methods!({D: Domain, P: Packed + 'static}, View<D, P>);
+crate::impl_value_methods!(D, {D: Domain, P: Packed + 'static}, View<D, P>);
 
 pub struct ViewStream<'dec, D: Domain, P: Packed, Dec: DomainDecode<D> = <D as Domain>::Decode> {
     buf: P,

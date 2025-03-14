@@ -20,6 +20,7 @@ use crate::Embedded;
 use crate::ExpectedKind;
 use crate::IOValue;
 use crate::Map;
+use crate::NoEmbedded;
 use crate::Record;
 use crate::Set;
 use crate::SignedInteger;
@@ -109,6 +110,32 @@ pub trait ValueImpl<D: Domain> {
     fn to_str/*ing*/(&self) -> Result<Cow<'_, str>, ExpectedKind> { self.as_string().ok_or(ExpectedKind::String) }
     fn to_bytestring(&self) -> Result<Cow<'_, [u8]>, ExpectedKind> { self.as_bytestring().ok_or(ExpectedKind::ByteString) }
     fn to_symbol(&self) -> Result<Cow<'_, str>, ExpectedKind> { self.as_symbol().ok_or(ExpectedKind::Symbol) }
+
+    fn to_sequence(&self) -> Result<Box<dyn Iterator<Item = Value<D>> + '_>, ExpectedKind> {
+        if self.is_sequence() {
+            Ok(self.iter())
+        } else {
+            Err(ExpectedKind::Sequence)
+        }
+    }
+
+    fn to_set(&self) -> Result<Box<dyn Iterator<Item = Value<D>> + '_>, ExpectedKind> {
+        if self.is_set() {
+            Ok(self.iter())
+        } else {
+            Err(ExpectedKind::Sequence)
+        }
+    }
+
+    fn to_dictionary(&self) -> Result<Box<dyn Iterator<Item = (Value<D>, Value<D>)> + '_>, ExpectedKind> {
+        if self.is_dictionary() {
+            Ok(self.entries())
+        } else {
+            Err(ExpectedKind::Dictionary)
+        }
+    }
+
+    fn to_embedded(&self) -> Result<Cow<'_, D>, ExpectedKind> { self.as_embedded().ok_or(ExpectedKind::Embedded) }
 
     fn to_i8(&self) -> Result<Result<i8, OutOfRange>, ExpectedKind> { self.as_i8().ok_or(ExpectedKind::SignedInteger) }
     fn to_u8(&self) -> Result<Result<u8, OutOfRange>, ExpectedKind> { self.as_u8().ok_or(ExpectedKind::SignedInteger) }
@@ -394,17 +421,17 @@ where
 
 #[macro_export]
 macro_rules! impl_value_methods {
-    ({ $($gdecls:tt)* }, $t:ty) => {
+    ( $d:ident, { $($gdecls:tt)* }, $t:ty) => {
         impl< $($gdecls)* > std::fmt::Debug for $t {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                crate::TextWriter::fmt_value(f, &mut crate::DefaultDomainCodec, self)
+                crate::TextWriter::fmt_value::<$d, _>(f, &mut crate::DefaultDomainCodec, self)
                     .map_err(|_| std::fmt::Error)
             }
         }
 
         impl< $($gdecls)* > PartialEq for $t {
             fn eq(&self, other: &Self) -> bool {
-                crate::value_eq(self, other)
+                crate::value_eq::<$d, _, _>(self, other)
             }
         }
 
@@ -412,24 +439,25 @@ macro_rules! impl_value_methods {
 
         impl< $($gdecls)* > PartialOrd for $t {
             fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-                Some(crate::value_cmp(self, other))
+                Some(crate::value_cmp::<$d, _, _>(self, other))
             }
         }
 
         impl< $($gdecls)* > Ord for $t {
             fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-                crate::value_cmp(self, other)
+                crate::value_cmp::<$d, _, _>(self, other)
             }
         }
 
         impl< $($gdecls)* > std::hash::Hash for $t {
             fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-                crate::value_hash(self, state)
+                crate::value_hash::<$d, _, _>(self, state)
             }
         }
 
     };
 }
 
-impl_value_methods!({ D: Domain }, ValueObject<D>);
-impl_value_methods!({ D: Domain }, Value<D>);
+impl_value_methods!(D, { D: Domain }, ValueObject<D>);
+impl_value_methods!(D, { D: Domain }, Value<D>);
+impl_value_methods!(NoEmbedded, { }, super::shell::Double);

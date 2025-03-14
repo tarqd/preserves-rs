@@ -35,14 +35,14 @@ enum Classification {
     EndCompound,
 }
 
-impl<'r> From<&'r Classification> for Option<NextToken> {
+impl<'r> From<&'r Classification> for NextToken {
     fn from(c: &'r Classification) -> Self {
         match c {
-            Classification::Atom(a) => Some(NextToken::Value(ValueClass::Atomic(a.into()))),
-            Classification::Compound(c) => Some(NextToken::Value(ValueClass::Compound(c.clone()))),
-            Classification::Embedded => Some(NextToken::Value(ValueClass::Embedded)),
-            Classification::Annotation => Some(NextToken::Annotation),
-            Classification::EndCompound => None,
+            Classification::Atom(a) => NextToken::Value(ValueClass::Atomic(a.into())),
+            Classification::Compound(c) => NextToken::Value(ValueClass::Compound(c.clone())),
+            Classification::Embedded => NextToken::Value(ValueClass::Embedded),
+            Classification::Annotation => NextToken::Annotation,
+            Classification::EndCompound => NextToken::End,
         }
     }
 }
@@ -386,13 +386,11 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
 
     fn peek_class(&mut self) -> io::Result<Option<NextToken>> {
         self.prime_classification_cache()?;
-        match self.classification_cache.front() {
-            Some(a) => match a.into() {
-                Some(t) => Ok(Some(t)),
-                None => Err(self.syntax_error("Unexpected end-compound token")),
-            },
-            None => Ok(None),
-        }
+        Ok(self.classification_cache.front().map(|a| a.into()))
+    }
+
+    fn unexpected_end_token_error(&mut self) -> io::Error {
+        self.syntax_error("Unexpected end-compound token")
     }
 
     fn next_atom(&mut self) -> ReaderResult<Atom<'de>> {

@@ -93,6 +93,29 @@ impl<D: Domain> ValueImpl<D> for SignedInteger {
     }
 }
 
+#[derive(Clone, Copy)]
+#[repr(transparent)]
+pub struct Double(pub f64);
+
+impl From<f64> for Double {
+    fn from(value: f64) -> Self {
+        Double(value)
+    }
+}
+
+impl From<Double> for f64 {
+    fn from(value: Double) -> Self {
+        value.0
+    }
+}
+
+impl<D: Domain> ValueImpl<D> for Double {
+    fn owned_value(&self) -> Value<D> { Value::new(self.0) }
+    fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_f64(self.0) }
+    fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::Double) }
+    fn as_double(&self) -> Option<f64> { Some(self.0) }
+}
+
 impl<D: Domain> ValueImpl<D> for f64 {
     fn owned_value(&self) -> Value<D> { Value::new(*self) }
     fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_f64(*self) }
@@ -181,6 +204,10 @@ impl<V> Record<V> {
 
     pub fn _vec(&self) -> &Vec<V> {
         &self.0
+    }
+
+    pub fn _vec_mut(&mut self) -> &mut Vec<V> {
+        &mut self.0
     }
 }
 

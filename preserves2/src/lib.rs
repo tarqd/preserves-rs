@@ -45,6 +45,7 @@ pub use repr::value_hash;
 pub use repr::value_map_embedded;
 pub use shell::Annotations;
 pub use shell::Bytes;
+pub use shell::Double;
 pub use shell::Embedded;
 pub use shell::Map;
 pub use shell::Record;

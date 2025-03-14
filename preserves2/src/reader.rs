@@ -26,6 +26,14 @@ pub type ReaderResult<T> = std::result::Result<T, Error>;
 pub enum NextToken {
     Annotation,
     Value(ValueClass),
+    End,
+}
+
+pub enum FullToken<'de> {
+    Embedded,
+    Atom(Atom<'de>),
+    Compound(CompoundClass),
+    End,
 }
 
 pub trait ValueReader<D: Domain> {
@@ -107,6 +115,7 @@ pub trait ValueReader<D: Domain> {
                     r.close_annotation()?;
                 }
                 Some(NextToken::Value(v)) => return Ok(Some((anns, v))),
+                Some(NextToken::End) => return Err(r.unexpected_end_token_error()),
                 None => return Ok(None),
             }
         }
@@ -140,7 +149,18 @@ pub trait Reader<'de> {
     fn mark(&mut self) -> io::Result<usize>;
     fn restore(&mut self, mark: usize) -> io::Result<()>;
 
+    fn unexpected_end_token_error(&mut self) -> io::Error;
+
     //---------------------------------------------------------------------------
+
+    fn next_full_token(&mut self) -> io::Result<FullToken<'de>> {
+        match self.skip_annotations()? {
+            Some(ValueClass::Atomic(_)) => Ok(FullToken::Atom(self.next_atom()?)),
+            Some(ValueClass::Compound(c)) => Ok(FullToken::Compound(c)),
+            Some(ValueClass::Embedded) => Ok(FullToken::Embedded),
+            None => Ok(FullToken::End),
+        }
+    }
 
     fn skip_atom(&mut self) -> io::Result<()> {
         let _ = self.next_atom()?;
@@ -156,6 +176,7 @@ pub trait Reader<'de> {
                     self.close_annotation()?;
                 }
                 Some(NextToken::Value(v)) => return Ok(Some(v)),
+                Some(NextToken::End) => return Err(self.unexpected_end_token_error()),
                 None => return Ok(None),
             }
         }

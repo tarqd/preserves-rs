@@ -244,24 +244,24 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
     }
 }
 
-impl From<Tag> for Option<NextToken> {
+impl From<Tag> for NextToken {
     #[inline(always)]
     fn from(tag: Tag) -> Self {
         match tag {
-            Tag::False => Some(NextToken::Value(ValueClass::Atomic(AtomClass::Boolean))),
-            Tag::True => Some(NextToken::Value(ValueClass::Atomic(AtomClass::Boolean))),
-            Tag::Annotation => Some(NextToken::Annotation),
-            Tag::Embedded => Some(NextToken::Value(ValueClass::Embedded)),
-            Tag::Ieee754 => Some(NextToken::Value(ValueClass::Atomic(AtomClass::Double))),
-            Tag::SignedInteger => Some(NextToken::Value(ValueClass::Atomic(AtomClass::SignedInteger))),
-            Tag::String => Some(NextToken::Value(ValueClass::Atomic(AtomClass::String))),
-            Tag::ByteString => Some(NextToken::Value(ValueClass::Atomic(AtomClass::ByteString))),
-            Tag::Symbol => Some(NextToken::Value(ValueClass::Atomic(AtomClass::Symbol))),
-            Tag::Record => Some(NextToken::Value(ValueClass::Compound(CompoundClass::Record))),
-            Tag::Sequence => Some(NextToken::Value(ValueClass::Compound(CompoundClass::Sequence))),
-            Tag::Set => Some(NextToken::Value(ValueClass::Compound(CompoundClass::Set))),
-            Tag::Dictionary => Some(NextToken::Value(ValueClass::Compound(CompoundClass::Dictionary))),
-            Tag::End => None,
+            Tag::False => NextToken::Value(ValueClass::Atomic(AtomClass::Boolean)),
+            Tag::True => NextToken::Value(ValueClass::Atomic(AtomClass::Boolean)),
+            Tag::Annotation => NextToken::Annotation,
+            Tag::Embedded => NextToken::Value(ValueClass::Embedded),
+            Tag::Ieee754 => NextToken::Value(ValueClass::Atomic(AtomClass::Double)),
+            Tag::SignedInteger => NextToken::Value(ValueClass::Atomic(AtomClass::SignedInteger)),
+            Tag::String => NextToken::Value(ValueClass::Atomic(AtomClass::String)),
+            Tag::ByteString => NextToken::Value(ValueClass::Atomic(AtomClass::ByteString)),
+            Tag::Symbol => NextToken::Value(ValueClass::Atomic(AtomClass::Symbol)),
+            Tag::Record => NextToken::Value(ValueClass::Compound(CompoundClass::Record)),
+            Tag::Sequence => NextToken::Value(ValueClass::Compound(CompoundClass::Sequence)),
+            Tag::Set => NextToken::Value(ValueClass::Compound(CompoundClass::Set)),
+            Tag::Dictionary => NextToken::Value(ValueClass::Compound(CompoundClass::Dictionary)),
+            Tag::End => NextToken::End,
         }
     }
 }
@@ -274,10 +274,11 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
             None => return Ok(None),
             Some(b) => b,
         })?;
-        match tag.into() {
-            Some(n) => Ok(Some(n)),
-            None => Err(self.syntax_error("Unexpected tag")),
-        }
+        Ok(Some(tag.into()))
+    }
+
+    fn unexpected_end_token_error(&mut self) -> io::Error {
+        self.syntax_error("Unexpected end-compound token")
     }
 
     fn next_atom(&mut self) -> ReaderResult<Atom<'de>> {

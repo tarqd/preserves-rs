@@ -11,8 +11,8 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
     let val = IOValue::new(View::new(Arc::from(bin.clone()), Some(&mut IOValueDomainDecode))?);
     assert_eq!(
         val,
-        IOValue::new(preserves2::shell::Embedded::new(
-            IOValue::new(preserves2::shell::Embedded::new(
+        IOValue::new(preserves2::Embedded::new(
+            IOValue::new(preserves2::Embedded::new(
                 IOValue::new(0))))));
 
     let encoded = PackedWriter::encode(&val)?;
