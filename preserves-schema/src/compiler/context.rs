@@ -107,6 +107,14 @@ impl<'b> BundleContext<'b> {
     }
 
     pub fn define_literal(&mut self, v: &IOValue) -> String {
+        format!("&<_L as Into<&'a {}>>::into(_ctxt).{}", self.language_type(), self.literal_id(v))
+    }
+
+    pub fn iovalue_literal(&mut self, v: &IOValue) -> String {
+        format!("{}::_literals::{}", self.config.fully_qualified_module_prefix, self.literal_id(v))
+    }
+
+    pub fn literal_id(&mut self, v: &IOValue) -> &str {
         let prefix = format!("LIT_{}", self.literals.len());
         let next_id = match v.value() {
             Value::Boolean(b) => prefix + "_" + &b.to_string(),
@@ -128,11 +136,7 @@ impl<'b> BundleContext<'b> {
             _ => prefix,
         };
         let next_id = next_id.to_case(Case::UpperSnake);
-        format!(
-            "&<_L as Into<&'a {}>>::into(_ctxt).{}",
-            self.language_type(),
-            self.literals.entry(v.clone()).or_insert(next_id)
-        )
+        self.literals.entry(v.clone()).or_insert(next_id)
     }
 
     pub fn generate_module<F: FnOnce(&mut ModuleContext)>(

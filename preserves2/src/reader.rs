@@ -160,11 +160,14 @@ pub trait Reader<'de> {
     //---------------------------------------------------------------------------
 
     fn next_full_token(&mut self) -> ReaderResult<FullToken<'de>> {
-        match self.skip_annotations()? {
-            Some(ValueClass::Atomic(_)) => Ok(FullToken::Atom(self.next_atom()?)),
-            Some(ValueClass::Compound(c)) => Ok(FullToken::Compound(c)),
-            Some(ValueClass::Embedded) => Ok(FullToken::Embedded),
-            None => Ok(FullToken::End),
+        match self.skip_annotations() {
+            Ok(Some(ValueClass::Atomic(_))) => Ok(FullToken::Atom(self.next_atom()?)),
+            Ok(Some(ValueClass::Compound(c))) => Ok(FullToken::Compound(c)),
+            Ok(Some(ValueClass::Embedded)) => Ok(FullToken::Embedded),
+            Ok(None) => Ok(FullToken::End),
+            Err(Error::SyntaxError { detail: SyntaxError::Unexpected(UnexpectedKind::CloseDelimiter), .. }) =>
+                Ok(FullToken::End),
+            Err(e) => Err(e),
         }
     }
 

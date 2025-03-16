@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use crate::gen::schema::*;
 use crate::syntax::block::constructors::*;
 use crate::syntax::block::escape_bytes;
@@ -88,6 +90,17 @@ impl BoundaryTracker {
             "? ",
             codeblock(inner)
         ]))
+    }
+
+    fn emit_end(&self, body: &mut Vec<Item>) {
+        body.push(item(seq![
+            "r.ensure_complete",
+            parens![
+                self.tracker_name.clone(),
+                seq!["&", self.item_expr]
+            ],
+            "?;"
+        ]));
     }
 }
 
@@ -293,12 +306,20 @@ where
 type LiteralContinuation = Box<dyn FnOnce(&mut FunctionContext, &mut Vec<Item>) -> ()>;
 type LiteralCases = Vec<(IOValue, LiteralContinuation)>;
 type LiteralSeqCases = Vec<(Vec<IOValue>, LiteralContinuation)>;
+type LiteralFailureContinuationFn = dyn Fn(&mut FunctionContext, &mut Vec<Item>) -> ();
+
+#[derive(Clone)]
+enum LiteralFailureContinuation {
+    JustFail,
+    Handler(Rc<LiteralFailureContinuationFn>),
+}
 
 fn read_expected_literal_seqs(
     ctxt: &mut FunctionContext,
     body: &mut Vec<Item>,
     possibilities: LiteralSeqCases,
-    failure_k: &Item,
+    failure_k: &LiteralFailureContinuation,
+    boundary_tracker: &BoundaryTracker,
 ) {
     let grouped = group_by(possibilities, |(vs, _f)| {
         if vs.is_empty() {
@@ -309,15 +330,18 @@ fn read_expected_literal_seqs(
     });
     let mut cases = Vec::new();
     let mut nested: LiteralCases = Vec::new();
+    let mut end_handled = false;
     for (head, group) in grouped.into_iter() {
         match head {
             None => {
                 let mut inner = Vec::new();
+                boundary_tracker.emit_end(&mut inner);
                 group.into_iter().next().unwrap().1(ctxt, &mut inner);
                 cases.push(item(seq![
                     "preserves2::reader::FullToken::End => ",
                     codeblock(inner)
                 ]));
+                end_handled = true;
             }
             Some(h) => {
                 let tails = group
@@ -328,90 +352,153 @@ fn read_expected_literal_seqs(
                     })
                     .collect();
                 let failure_k = failure_k.clone();
+                let boundary_tracker = boundary_tracker.clone();
                 nested.push((
                     h,
                     Box::new(move |ctxt: &mut FunctionContext, b: &'_ mut Vec<Item>| {
-                        read_expected_literal_seqs(ctxt, b, tails, &failure_k)
+                        boundary_tracker.emit_boundary(b);
+                        read_expected_literal_seqs(ctxt, b, tails, &failure_k, &boundary_tracker)
                     }),
                 ));
             }
         }
     }
-    cases.extend(read_expected_literals_cases(ctxt, nested, failure_k));
+    cases.extend(read_expected_literals_cases(ctxt, end_handled, nested, failure_k));
     body.push(item(seq!["match r.next_full_token()? ", codeblock(cases)]));
+}
+
+impl LiteralFailureContinuation {
+    fn invoke(&self, ctxt: &mut FunctionContext, body: &mut Vec<Item>) {
+        match self {
+            LiteralFailureContinuation::JustFail => {
+                body.push(item(seq!["return ", ctxt.err_code()]));
+            }
+            LiteralFailureContinuation::Handler(f) => {
+                f(ctxt, body);
+            }
+        }
+    }
 }
 
 fn read_expected_literals_cases(
     ctxt: &mut FunctionContext,
+    end_handled: bool,
     possibilities: LiteralCases,
-    failure_k: &Item,
+    failure_k: &LiteralFailureContinuation,
 ) -> Vec<Item> {
-    let grouped = group_by(possibilities, |(v, _f)| v.value_class());
-    let mut cases = grouped.into_iter().map(|(n, group)| {
+    let mut cases = Vec::new();
+    let mut fallback_compound_possibilities = Vec::new();
+    for (n, group) in group_by(possibilities, |(v, _f)| v.value_class()).into_iter() {
         match n {
-            ValueClass::Atomic(cls) => {
-                let mut subcases = Vec::new();
-                for p in group {
-                    let mut inner = Vec::new();
-                    p.1(ctxt, &mut inner);
-                    subcases.push(item(seq![
-                        format!("preserves2::Atom::{:?}(w)", cls),
-                        match cls {
-                            AtomClass::Boolean => match p.0.value().to_boolean().unwrap() {
-                                true => " if w".to_owned(),
-                                false => " if !w".to_owned(),
-                            },
-                            AtomClass::Double =>
-                                format!(" if w == {:?}", p.0),
-                            AtomClass::SignedInteger =>
-                                format!(" if *w == ({:?}).into()", p.0),
-                            AtomClass::String =>
-                                format!(" if w == {}", escape_string(p.0.value().to_string().unwrap())),
-                            AtomClass::ByteString =>
-                                format!(" if w.as_ref() == {}", escape_bytes(p.0.value().to_bytestring().unwrap())),
-                            AtomClass::Symbol =>
-                                format!(" if w == {}", escape_string(p.0.value().to_symbol().unwrap())),
+            ValueClass::Atomic(cls) => for p in group {
+                let mut inner = Vec::new();
+                p.1(ctxt, &mut inner);
+                cases.push(item(seq![
+                    format!("preserves2::reader::FullToken::Atom(preserves2::Atom::{:?}(w))", cls),
+                    match cls {
+                        AtomClass::Boolean => match p.0.value().to_boolean().unwrap() {
+                            true => " if w".to_owned(),
+                            false => " if !w".to_owned(),
                         },
-                        " => ",
-                        codeblock(inner)]));
-                }
-                // subcases.push(item(seq!["_ => return ", ctxt.err_code(), "?,"]));
-                subcases.push(item(seq!["_ => {", failure_k.clone(), "}"]));
-                item(seq!["preserves2::reader::FullToken::Atom(v) => match v ", codeblock(subcases)])
+                        AtomClass::Double =>
+                            format!(" if w == {:?}", p.0),
+                        AtomClass::SignedInteger =>
+                            format!(" if *w == ({:?}).into()", p.0),
+                        AtomClass::String =>
+                            format!(" if w == {}", escape_string(p.0.value().to_string().unwrap())),
+                        AtomClass::ByteString =>
+                            format!(" if w.as_ref() == {}", escape_bytes(p.0.value().to_bytestring().unwrap())),
+                        AtomClass::Symbol =>
+                            format!(" if w == {}", escape_string(p.0.value().to_symbol().unwrap())),
+                    },
+                    " => ",
+                    codeblock(inner)]));
             }
             ValueClass::Compound(CompoundClass::Record) => {
                 let mut subcases = Vec::new();
+                let mut boundary_tracker = BoundaryTracker::new(
+                    ctxt,
+                    &mut subcases,
+                    "r.open_record()?",
+                    "_support::B::Item::RecordLabel");
+                boundary_tracker.emit_boundary(&mut subcases);
+                boundary_tracker.item_expr = "_support::B::Item::RecordField";
                 read_expected_literal_seqs(ctxt, &mut subcases, group.into_iter().map(|(v, f)| {
                     let r = v.value().to_record(None).unwrap();
                     (r.0.clone(), f)
-                }).collect(), failure_k);
-                item(seq![
+                }).collect(), failure_k, &boundary_tracker);
+                cases.push(item(seq![
                     "preserves2::reader::FullToken::Compound(preserves2::types::CompoundClass::Record) => ",
-                    codeblock(subcases)])
+                    codeblock(subcases)]));
             }
             ValueClass::Compound(CompoundClass::Sequence) => {
                 let mut subcases = Vec::new();
+                let boundary_tracker = BoundaryTracker::new(
+                    ctxt,
+                    &mut subcases,
+                    "r.open_sequence()?",
+                    "_support::B::Item::SequenceValue");
+                boundary_tracker.emit_boundary(&mut subcases);
                 read_expected_literal_seqs(ctxt, &mut subcases, group.into_iter().map(|(v, f)| {
                     let s = v.value().to_sequence().unwrap().clone();
                     (s, f)
-                }).collect(), failure_k);
-                item(seq![
+                }).collect(), failure_k, &boundary_tracker);
+                cases.push(item(seq![
                     "preserves2::reader::FullToken::Compound(preserves2::types::CompoundClass::Sequence) => ",
-                    codeblock(subcases)])
+                    codeblock(subcases)]));
             }
             ValueClass::Compound(CompoundClass::Set) => {
-                panic!("Sets in literal constants in Schema not yet supported");
+                fallback_compound_possibilities.extend(group);
             }
             ValueClass::Compound(CompoundClass::Dictionary) => {
-                panic!("Dictionaries in literal constants in Schema not yet supported");
+                fallback_compound_possibilities.extend(group);
             }
             ValueClass::Embedded => {
                 panic!("Embedded values in literal constants in Schema not yet supported");
             }
         }
-    }).collect::<Vec<_>>();
-    // cases.push(item(seq!["_ => return ", ctxt.err_code(), "?,"]));
-    cases.push(item(seq!["_ => {", failure_k.clone(), "}"]));
+    }
+    if matches!(failure_k, LiteralFailureContinuation::JustFail) && fallback_compound_possibilities.is_empty() {
+        let mut inner = Vec::new();
+        failure_k.invoke(ctxt, &mut inner);
+        cases.push(item(seq!["_ => ", codeblock(inner)]));
+    } else {
+        {
+            let mut inner = Vec::new();
+            failure_k.invoke(ctxt, &mut inner);
+            cases.push(item(seq!["preserves2::reader::FullToken::Atom(_) => ", codeblock(inner)]));
+        }
+        {
+            let mut inner = Vec::new();
+            if fallback_compound_possibilities.is_empty() {
+                inner.push(item("r.skip_value()?;"));
+                failure_k.invoke(ctxt, &mut inner);
+            } else {
+                let vtmp = ctxt.gentempname();
+                ctxt.define_atom(&mut inner, &vtmp, item("<R::IOValueReader as _support::preserves2::IOValueReader>::read_iovalue(r, false)?"));
+                for (expected, continuation) in fallback_compound_possibilities.into_iter() {
+                    let mut innerinner = Vec::new();
+                    continuation(ctxt, &mut innerinner);
+                    inner.push(item(seq![
+                        "if std::ops::Deref::deref(", vtmp.clone(), ".value()) == ", ctxt.m.bundle.iovalue_literal(&expected), " ",
+                        codeblock(innerinner),
+                        " else"]));
+                }
+                {
+                    let mut innerinner = Vec::new();
+                    failure_k.invoke(ctxt, &mut innerinner);
+                    inner.push(item(codeblock(innerinner)));
+                }
+            }
+            cases.push(item(seq![
+                "preserves2::reader::FullToken::Embedded | preserves2::reader::FullToken::Compound(_) => ",
+                codeblock(inner)]));
+        }
+        if !end_handled {
+            cases.push(item(seq![
+                "preserves2::reader::FullToken::End => return ", ctxt.err_code()]));
+        }
+    }
     cases
 }
 
@@ -419,9 +506,9 @@ fn read_expected_literals(
     ctxt: &mut FunctionContext,
     body: &mut Vec<Item>,
     possibilities: LiteralCases,
-    failure_k: &Item,
+    failure_k: &LiteralFailureContinuation,
 ) {
-    let cases = read_expected_literals_cases(ctxt, possibilities, failure_k);
+    let cases = read_expected_literals_cases(ctxt, false, possibilities, failure_k);
     body.push(item(seq!["match r.next_full_token()? ", codeblock(cases)]));
 }
 
@@ -459,8 +546,7 @@ fn simple_pattern_reader(
         }
         SimplePattern::Lit { value } => {
             let f = Box::new(|_ctxt: &mut FunctionContext, _: &'_ mut Vec<Item>| ());
-            read_expected_literals(ctxt, body, vec![(value.clone(), f)],
-                                   &item(seq!["return ", ctxt.err_code()]));
+            read_expected_literals(ctxt, body, vec![(value.clone(), f)], &LiteralFailureContinuation::JustFail);
             ctxt.define_atom(body, &dest, item("()"));
             dest
         }
@@ -635,6 +721,14 @@ fn pattern_reader(
                     let mut val_boundary_tracker = boundary_tracker.clone();
                     val_boundary_tracker.item_expr = "_support::B::Item::DictionaryValue";
                     body.extend(ctxt.with_indefinite_mode(|ctxt| {
+                        let fk: Box<LiteralFailureContinuationFn> = {
+                            let val_boundary_tracker = val_boundary_tracker.clone();
+                            Box::new(move |_ctxt, match_failure_body| {
+                                val_boundary_tracker.emit_boundary(match_failure_body);
+                                match_failure_body.push(item("r.skip_value()?;"));
+                                match_failure_body.push(item("continue;"));
+                            })
+                        };
                         read_expected_literals(ctxt, &mut inner, entries.0.iter().map(move |(key_lit, value_pat)| {
                             let value_pat = value_pat.clone();
                             let val_boundary_tracker = val_boundary_tracker.clone();
@@ -645,7 +739,7 @@ fn pattern_reader(
                                     innerinner.push(item("continue;"));
                                 });
                             (key_lit.clone(), f)
-                        }).collect(), &item("()"));
+                        }).collect(), &LiteralFailureContinuation::Handler(fk.into()));
                     }));
                     boundary_tracker.emit_loop(body, inner);
                 }

@@ -552,6 +552,28 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
         lines.push("use _support::preserves2;".to_owned());
         lines.push("".to_owned());
 
+        let mut literals_mod = Vec::new();
+        literals_mod.push(item("#![allow(dead_code)]"));
+        literals_mod.push(item(format!("use {}::support2 as _support;", &config.support_crate)));
+        for (value, name) in b.literals.iter() {
+            literals_mod.push(item(format!(
+                "pub static _DATA_{}: &'static [u8] = &{:?};",
+                name,
+                preserves::value::PackedWriter::encode_iovalue(&value).unwrap())));
+            literals_mod.push(item(format!(
+                "pub static _VIEW_{}: _support::preserves2::View<_support::preserves2::IOValue, &'static [u8]> = unsafe {{ _support::preserves2::View::static_unchecked(_DATA_{}) }};",
+                name,
+                name)));
+            literals_mod.push(item(format!(
+                "pub static {}: &'static _support::preserves2::ValueObject<_support::preserves2::IOValue> = &_VIEW_{};",
+                name,
+                name)));
+        }
+        lines.push(Formatter::to_string(item(seq![
+            "pub mod _literals ",
+            codeblock(literals_mod)])));
+        lines.push("".to_owned());
+
         lines.push("#[allow(non_snake_case)]".to_owned());
         lines.push(Formatter::to_string(item(seq![
             "pub struct ",

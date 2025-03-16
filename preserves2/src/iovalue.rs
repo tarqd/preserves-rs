@@ -75,6 +75,14 @@ impl Borrow<IOValueImpl> for IOValue {
     }
 }
 
+impl std::ops::Deref for IOValue {
+    type Target = crate::ValueObject<IOValue>;
+
+    fn deref(&self) -> &Self::Target {
+        self.value()
+    }
+}
+
 impl FromStr for IOValue {
     type Err = Error;
 

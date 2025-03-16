@@ -23,7 +23,12 @@ SetOfTuplePrefix = #{StringAndInts} .
 StringAndInts = [@s string @ints int ...] .
 
 RecordOfStringAndInts = <r @s string @ints int ...> .
+
+# Bug in Rust codegen means this does not deserialize properly, though it *does* parse properly:
 AnotherRecordOfStringAndInts = <<rec> =r @v StringAndInts> .
+
+# # Bug in preserves-schemac parses this dropping the name "ints":
+# RecordOfInts = <r @ints int ...> .
 
 RefAlternation = AB / CD .
 
@@ -35,8 +40,18 @@ LiteralBytes = #"hello" .
 LiteralSymbol = =hello .
 AnEmbedded = #:any .
 
-LiteralRecord = <a =b =c> .
-LiteralDictionary = {a: =b, c: =d} .
+LiteralRecord1 = <a =b =c> .
+LiteralRecord2 = <<lit> <a b c>> .
+
+LiteralDictionary1 = {a: =b, 123: <<lit> [456.789, [[#t]]]>} .
+LiteralDictionary2 = {a: =b, 123: @c LiteralDictionary2Aux} .
+LiteralDictionary2Aux = [456.789, [[#t]]] .
+LiteralDictionary3 = <<lit> {a: b, 123: [456.789, [[#t]]]}> .
+
+LiteralSet = <<lit> #{1 2}> .
+
+LiteralSequence1 = [1 2] .
+LiteralSequence2 = <<lit> [1 2]> .
 
 ListOfInts = @cons [@value int @more ListOfInts] / @nil [] .
 ListOfInts2 = <nil> / <cons @value int @more ListOfInts2> .
