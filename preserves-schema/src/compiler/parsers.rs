@@ -265,7 +265,7 @@ fn simple_pattern_parser(
                 "if ",
                 src_val,
                 " != ",
-                ctxt.m.define_literal(value),
+                ctxt.m.define_literal(value.into()),
                 " { return ",
                 ctxt.err_code(),
                 "; }"
@@ -451,7 +451,7 @@ fn pattern_parser(
                             "&",
                             dtmp.to_owned(),
                             ".get",
-                            parens![ctxt.m.define_literal(key_lit)],
+                            parens![ctxt.m.define_literal(key_lit.into())],
                             ".ok_or_else(|| ",
                             ctxt.syntax_err_code(),
                             ")?"

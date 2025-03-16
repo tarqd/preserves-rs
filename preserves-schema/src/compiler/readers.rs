@@ -7,11 +7,11 @@ use crate::syntax::block::escape_string;
 use crate::syntax::block::Item;
 use crate::*;
 
-use preserves::value::AtomClass;
-use preserves::value::CompoundClass;
-use preserves::value::IOValue;
-use preserves::value::NestedValue;
-use preserves::value::ValueClass;
+use preserves2::AtomClass;
+use preserves2::CompoundClass;
+use preserves2::IOValue;
+use preserves2::ValueClass;
+use preserves2::ValueImpl;
 
 use super::context::FunctionContext;
 use super::context::ModuleContext;
@@ -405,11 +405,11 @@ fn read_expected_literals_cases(
                         AtomClass::SignedInteger =>
                             format!(" if *w == ({:?}).into()", p.0),
                         AtomClass::String =>
-                            format!(" if w == {}", escape_string(p.0.value().to_string().unwrap())),
+                            format!(" if w == {}", escape_string(&p.0.value().as_string().unwrap())),
                         AtomClass::ByteString =>
-                            format!(" if w.as_ref() == {}", escape_bytes(p.0.value().to_bytestring().unwrap())),
+                            format!(" if w.as_ref() == {}", escape_bytes(&p.0.value().as_bytestring().unwrap())),
                         AtomClass::Symbol =>
-                            format!(" if w == {}", escape_string(p.0.value().to_symbol().unwrap())),
+                            format!(" if w == {}", escape_string(&p.0.value().as_symbol().unwrap())),
                     },
                     " => ",
                     codeblock(inner)]));
@@ -424,8 +424,10 @@ fn read_expected_literals_cases(
                 boundary_tracker.emit_boundary(&mut subcases);
                 boundary_tracker.item_expr = "_support::B::Item::RecordField";
                 read_expected_literal_seqs(ctxt, &mut subcases, group.into_iter().map(|(v, f)| {
-                    let r = v.value().to_record(None).unwrap();
-                    (r.0.clone(), f)
+                    let mut rv = Vec::new();
+                    rv.push(v.value().label().into());
+                    rv.extend(v.iter().map(|v| v.into()));
+                    (rv, f)
                 }).collect(), failure_k, &boundary_tracker);
                 cases.push(item(seq![
                     "preserves2::reader::FullToken::Compound(preserves2::types::CompoundClass::Record) => ",
@@ -440,7 +442,7 @@ fn read_expected_literals_cases(
                     "_support::B::Item::SequenceValue");
                 boundary_tracker.emit_boundary(&mut subcases);
                 read_expected_literal_seqs(ctxt, &mut subcases, group.into_iter().map(|(v, f)| {
-                    let s = v.value().to_sequence().unwrap().clone();
+                    let s = v.value().to_sequence().unwrap().map(|v| v.into()).collect();
                     (s, f)
                 }).collect(), failure_k, &boundary_tracker);
                 cases.push(item(seq![
@@ -546,7 +548,7 @@ fn simple_pattern_reader(
         }
         SimplePattern::Lit { value } => {
             let f = Box::new(|_ctxt: &mut FunctionContext, _: &'_ mut Vec<Item>| ());
-            read_expected_literals(ctxt, body, vec![(value.clone(), f)], &LiteralFailureContinuation::JustFail);
+            read_expected_literals(ctxt, body, vec![(value.clone().into(), f)], &LiteralFailureContinuation::JustFail);
             ctxt.define_atom(body, &dest, item("()"));
             dest
         }
@@ -743,7 +745,7 @@ fn pattern_reader(
                                     innerinner.push(item(seq![successvar, " = true;"]));
                                     innerinner.push(item("continue;"));
                                 });
-                            possibilities.push((key_lit.clone(), f));
+                            possibilities.push((key_lit.clone().into(), f));
                         }
                         read_expected_literals(ctxt,
                                                &mut inner,

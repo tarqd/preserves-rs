@@ -8,20 +8,19 @@
 pub mod compiler;
 /// Auto-generated Preserves Schema Metaschema types, parsers, and unparsers.
 pub mod gen;
-pub mod support;
+//pub mod support;
 pub mod support2;
 pub mod syntax;
 
-pub use support::Codec;
-pub use support::Deserialize;
-pub use support::ParseError;
+pub use support2::Codec;
+pub use support2::Deserialize;
 
 #[cfg(test)]
 mod tests {
     #[test]
     fn can_access_preserves_core() {
-        use preserves::value::*;
-        assert_eq!(format!("{:?}", UnwrappedIOValue::from(3 + 4)), "7");
+        use preserves2::*;
+        assert_eq!(format!("{:?}", IOValue::new(3 + 4)), "7");
     }
 
     #[test]
@@ -45,17 +44,16 @@ mod tests {
     #[test]
     fn metaschema_parsing() -> Result<(), std::io::Error> {
         use crate::gen::schema::*;
-        use crate::support::Parse;
-        use crate::support::Unparse;
-        use preserves::value::{BinarySource, IOBinarySource, Reader};
+        use crate::support2::Parse;
+        use crate::support2::Unparse;
+        use preserves2::{BinarySource, IOBinarySource, IOValues};
 
         let mut f = std::fs::File::open("./schema.bin")?;
-        let mut src = IOBinarySource::new(&mut f);
-        let mut reader = src.packed_iovalues();
-        let schema = reader.demand_next(false)?;
+        let mut i = IOValues::new(IOBinarySource::new(&mut f).into_packed());
+        let schema = i.next().expect("eof").expect("ok");
         let language = crate::gen::Language::default();
-        let parsed = Schema::parse(&language, &schema).expect("successful parse");
-        assert_eq!(schema, parsed.unparse(&language));
+        let parsed = Schema::parse(&language, (&schema).into()).expect("successful parse");
+        assert_eq!(schema, parsed.unparse(&language).into());
         Ok(())
     }
 }

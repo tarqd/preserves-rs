@@ -11,7 +11,7 @@ pub use preserves2::Reader;
 pub use preserves2::ReaderResult;
 pub use preserves2::SyntaxError;
 
-pub use crate::support::interpret; // TODO: move this when switching over to preserves2 and support2
+pub mod interpret;
 
 use preserves2::Domain;
 use preserves2::ExpectedKind;

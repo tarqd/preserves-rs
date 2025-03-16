@@ -53,11 +53,12 @@ use crate::syntax::block::{Formatter, Item};
 use crate::*;
 
 use glob::glob;
-use preserves::value::BinarySource;
-use preserves::value::BytesBinarySource;
-use preserves::value::Map;
-use preserves::value::Reader;
-use preserves::value::Set;
+use preserves2::BinarySource;
+use preserves2::BytesBinarySource;
+use preserves2::Map;
+use preserves2::Reader;
+use preserves2::ReaderResult;
+use preserves2::Set;
 
 use std::fs::DirBuilder;
 use std::fs::File;
@@ -200,7 +201,7 @@ pub fn load_schema_or_bundle_with_purpose(
     bundle: &mut Map<ModulePath, (Schema, Purpose)>,
     i: &PathBuf,
     purpose: Purpose,
-) -> io::Result<()> {
+) -> ReaderResult<()> {
     let mut inserted = Map::<ModulePath, Schema>::new();
     load_schema_or_bundle(&mut inserted, i)?;
     for (k, v) in inserted.into_iter() {
@@ -219,7 +220,7 @@ pub fn load_schema_or_bundle_bin_with_purpose(
     prefix: &str,
     input: &[u8],
     purpose: Purpose,
-) -> io::Result<()> {
+) -> ReaderResult<()> {
     let mut inserted = Map::<ModulePath, Schema>::new();
     load_schema_or_bundle_bin(&mut inserted, prefix, input)?;
     for (k, v) in inserted.into_iter() {
@@ -251,7 +252,7 @@ fn bundle_prefix(i: &PathBuf) -> io::Result<&str> {
 /// the schema in `bundle`.
 ///
 /// Returns true if it was a schema, false if it was a bundle.
-pub fn load_schema_or_bundle(bundle: &mut Map<ModulePath, Schema>, i: &PathBuf) -> io::Result<bool> {
+pub fn load_schema_or_bundle(bundle: &mut Map<ModulePath, Schema>, i: &PathBuf) -> ReaderResult<bool> {
     let mut f = File::open(&i)?;
     let mut bs = vec![];
     f.read_to_end(&mut bs)?;
@@ -268,10 +269,8 @@ pub fn load_schema_or_bundle_bin(
     bundle: &mut Map<ModulePath, Schema>,
     prefix: &str,
     input: &[u8],
-) -> io::Result<bool> {
-    let mut src = BytesBinarySource::new(input);
-    let mut reader = src.packed_iovalues();
-    let blob = reader.demand_next(false)?;
+) -> ReaderResult<bool> {
+    let blob = BytesBinarySource::new(input).into_packed().next(false)?;
     let language = Language::default();
 
     if let Ok(s) = language.parse(&blob) {
@@ -283,10 +282,7 @@ pub fn load_schema_or_bundle_bin(
         }
         Ok(false)
     } else {
-        Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("Invalid schema binary blob {:?}", prefix),
-        ))
+        Err(preserves2::SyntaxError::new(None, &format!("Invalid schema binary blob {:?}", prefix)))
     }
 }
 
@@ -320,7 +316,7 @@ impl CompilerConfig {
         &mut self,
         inputs: &Vec<PathBuf>,
         xrefs: &Vec<PathBuf>,
-    ) -> io::Result<()> {
+    ) -> ReaderResult<()> {
         for i in inputs {
             load_schema_or_bundle_with_purpose(&mut self.bundle, i, Purpose::Codegen)?;
         }
@@ -330,7 +326,7 @@ impl CompilerConfig {
         Ok(())
     }
 
-    pub fn load_xref_bin(&mut self, prefix: &str, bundle_or_schema: &[u8]) -> io::Result<()> {
+    pub fn load_xref_bin(&mut self, prefix: &str, bundle_or_schema: &[u8]) -> ReaderResult<()> {
         load_schema_or_bundle_bin_with_purpose(
             &mut self.bundle,
             prefix,
@@ -559,7 +555,7 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
             literals_mod.push(item(format!(
                 "pub static _DATA_{}: &'static [u8] = &{:?};",
                 name,
-                preserves::value::PackedWriter::encode_iovalue(&value).unwrap())));
+                preserves2::PackedWriter::encode(value).unwrap())));
             literals_mod.push(item(format!(
                 "pub static _VIEW_{}: _support::preserves2::View<_support::preserves2::IOValue, &'static [u8]> = unsafe {{ _support::preserves2::View::static_unchecked(_DATA_{}) }};",
                 name,
@@ -608,8 +604,7 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
                             b.literals
                                 .iter()
                                 .map(|(value, name)| {
-                                    let bs = preserves::value::PackedWriter::encode_iovalue(&value)
-                                        .unwrap();
+                                    let bs = preserves2::PackedWriter::encode(value).unwrap();
                                     item(format!(
                                         "{}: /* {:?} */ _support::decode_lit(&{:?}[..]).unwrap()",
                                         name, value, bs
@@ -634,7 +629,7 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
                 }
             }
             let b_value = Language::default().unparse(&b);
-            let b_bin = preserves::value::PackedWriter::encode_iovalue(&b_value).unwrap();
+            let b_bin = preserves2::PackedWriter::encode(&b_value).unwrap();
             let mut hex_encoded_bundle = String::new();
             let mut count = 0;
             for b in b_bin {

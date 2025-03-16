@@ -238,7 +238,7 @@ fn simple_pattern_unparser(
             ".clone()))"
         ]),
         SimplePattern::Lit { value } => {
-            item(seq![parens![ctxt.m.define_literal(value)], ".clone()"])
+            item(seq![parens![ctxt.m.define_literal(value.into())], ".clone()"])
         }
         SimplePattern::Seqof { pattern } => {
             let mut fields_sink = sequenceify(ctxt, vc);
@@ -373,7 +373,7 @@ fn pattern_unparser(ctxt: &mut FunctionContext, p: &Pattern, vc: &ValueContext) 
                         dtmp.clone(),
                         ".insert",
                         parens![
-                            seq![parens![ctxt.m.define_literal(key_lit)], ".clone()"],
+                            seq![parens![ctxt.m.define_literal(key_lit.into())], ".clone()"],
                             named_pattern_unparser(
                                 ctxt,
                                 &promote(value_pat),

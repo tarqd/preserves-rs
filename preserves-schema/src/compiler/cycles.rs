@@ -1,4 +1,4 @@
-use preserves::value::Set;
+use preserves2::Set;
 
 use crate::gen::schema::ModulePath;
 use crate::gen::schema::Ref;

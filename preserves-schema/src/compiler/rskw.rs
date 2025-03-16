@@ -1,7 +1,7 @@
 // Rust keywords.
 
 use lazy_static::lazy_static;
-use preserves::value::Set;
+use preserves2::Set;
 
 lazy_static! {
     /// All Rust keywords.

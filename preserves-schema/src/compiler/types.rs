@@ -3,7 +3,7 @@ use crate::syntax::block::constructors::*;
 use crate::syntax::block::{Emittable, Item};
 use crate::*;
 
-use preserves::value::Set;
+use preserves2::Set;
 
 use super::context::BundleContext;
 use super::context::ModuleContext;

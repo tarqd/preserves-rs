@@ -8,10 +8,11 @@ use convert_case::{Case, Casing};
 
 use lazy_static::lazy_static;
 
-use preserves::value::IOValue;
-use preserves::value::Map;
-use preserves::value::NestedValue;
-use preserves::value::Value;
+use preserves2::AtomClass;
+use preserves2::IOValue;
+use preserves2::Map;
+use preserves2::ValueClass;
+use preserves2::ValueImpl;
 
 use super::names;
 use super::types;
@@ -116,23 +117,29 @@ impl<'b> BundleContext<'b> {
 
     pub fn literal_id(&mut self, v: &IOValue) -> &str {
         let prefix = format!("LIT_{}", self.literals.len());
-        let next_id = match v.value() {
-            Value::Boolean(b) => prefix + "_" + &b.to_string(),
-            Value::Symbol(s) => {
+        let next_id = match v.value_class() {
+            ValueClass::Atomic(AtomClass::Boolean) =>
+                prefix + "_" + &v.as_boolean().unwrap().to_string(),
+            ValueClass::Atomic(AtomClass::Symbol) => {
+                let s = v.as_symbol().unwrap();
                 if ID_RE.is_match(&s) {
-                    prefix + "_" + s
+                    prefix + "_" + &s
                 } else {
                     prefix
                 }
             }
-            Value::String(s) => {
+            ValueClass::Atomic(AtomClass::String) => {
+                let s = v.as_string().unwrap();
                 if ID_RE.is_match(&s) {
-                    prefix + "_" + s
+                    prefix + "_" + &s
                 } else {
                     prefix
                 }
             }
-            Value::SignedInteger(n) => prefix + "_" + &n.to_string(),
+            ValueClass::Atomic(AtomClass::SignedInteger) => {
+                let n = v.as_signed_integer().unwrap();
+                prefix + "_" + &n.to_string()
+            }
             _ => prefix,
         };
         let next_id = next_id.to_case(Case::UpperSnake);

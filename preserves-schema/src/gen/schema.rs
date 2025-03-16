@@ -3,13 +3,13 @@
 #![cfg_attr(rustfmt, rustfmt_skip)]
 
 use std::convert::TryFrom;
-use crate::support as _support;
+use crate::support2 as _support;
 use _support::Deserialize;
 use _support::Parse;
 use _support::Unparse;
-use _support::preserves;
-use preserves::value::Domain;
-use preserves::value::NestedValue;
+use _support::preserves2;
+use preserves2::Domain;
+use preserves2::ValueImpl;
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub enum AtomKind {
@@ -21,627 +21,535 @@ pub enum AtomKind {
     Symbol
 }
 
-impl preserves::value::Domain for AtomKind {}
-
-fn read_atom_kind_boolean<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<AtomKind, _support::ParseError> {
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "Boolean" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.AtomKind::Boolean"))?,
+fn read_atom_kind_boolean<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<AtomKind> {
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "Boolean" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.AtomKind::Boolean"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.AtomKind::Boolean"))?,
     }
     let _tmp0 = ();
     Ok(AtomKind::Boolean)
 }
 
-fn read_atom_kind_double<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<AtomKind, _support::ParseError> {
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "Double" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.AtomKind::Double"))?,
+fn read_atom_kind_double<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<AtomKind> {
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "Double" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.AtomKind::Double"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.AtomKind::Double"))?,
     }
     let _tmp0 = ();
     Ok(AtomKind::Double)
 }
 
-fn read_atom_kind_signed_integer<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<AtomKind, _support::ParseError> {
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "SignedInteger" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.AtomKind::SignedInteger"))?,
+fn read_atom_kind_signed_integer<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<AtomKind> {
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "SignedInteger" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.AtomKind::SignedInteger"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.AtomKind::SignedInteger"))?,
     }
     let _tmp0 = ();
     Ok(AtomKind::SignedInteger)
 }
 
-fn read_atom_kind_string<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<AtomKind, _support::ParseError> {
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "String" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.AtomKind::String"))?,
+fn read_atom_kind_string<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<AtomKind> {
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "String" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.AtomKind::String"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.AtomKind::String"))?,
     }
     let _tmp0 = ();
     Ok(AtomKind::String)
 }
 
-fn read_atom_kind_byte_string<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<AtomKind, _support::ParseError> {
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "ByteString" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.AtomKind::ByteString"))?,
+fn read_atom_kind_byte_string<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<AtomKind> {
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "ByteString" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.AtomKind::ByteString"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.AtomKind::ByteString"))?,
     }
     let _tmp0 = ();
     Ok(AtomKind::ByteString)
 }
 
-fn read_atom_kind_symbol<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<AtomKind, _support::ParseError> {
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "Symbol" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.AtomKind::Symbol"))?,
+fn read_atom_kind_symbol<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<AtomKind> {
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "Symbol" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.AtomKind::Symbol"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.AtomKind::Symbol"))?,
     }
     let _tmp0 = ();
     Ok(AtomKind::Symbol)
 }
 
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for AtomKind {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
+impl _support::Deserialize for AtomKind {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
         let _mark = r.mark()?;
-        match read_atom_kind_boolean(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_atom_kind_double(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_atom_kind_signed_integer(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_atom_kind_string(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_atom_kind_byte_string(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_atom_kind_symbol(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        Err(_support::ParseError::conformance_error("schema.AtomKind"))
+        match read_atom_kind_boolean(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_atom_kind_double(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_atom_kind_signed_integer(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_atom_kind_string(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_atom_kind_byte_string(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_atom_kind_symbol(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        Err(_support::SyntaxError::new(None, "schema.AtomKind"))
     }
 }
 
-fn parse_atom_kind_boolean<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<AtomKind, _support::ParseError> {
-    if value != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_0_BOOLEAN { return Err(_support::ParseError::conformance_error("schema.AtomKind::Boolean")); }
+fn parse_atom_kind_boolean<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<AtomKind> {
+    if value != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_0_BOOLEAN { return Err(_support::SyntaxError::new(None, "schema.AtomKind::Boolean")); }
     let _tmp0 = ();
     Ok(AtomKind::Boolean)
 }
 
-fn parse_atom_kind_double<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<AtomKind, _support::ParseError> {
-    if value != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_1_DOUBLE { return Err(_support::ParseError::conformance_error("schema.AtomKind::Double")); }
+fn parse_atom_kind_double<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<AtomKind> {
+    if value != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_1_DOUBLE { return Err(_support::SyntaxError::new(None, "schema.AtomKind::Double")); }
     let _tmp0 = ();
     Ok(AtomKind::Double)
 }
 
-fn parse_atom_kind_signed_integer<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<AtomKind, _support::ParseError> {
-    if value != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_2_SIGNED_INTEGER { return Err(_support::ParseError::conformance_error("schema.AtomKind::SignedInteger")); }
+fn parse_atom_kind_signed_integer<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<AtomKind> {
+    if value != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_2_SIGNED_INTEGER { return Err(_support::SyntaxError::new(None, "schema.AtomKind::SignedInteger")); }
     let _tmp0 = ();
     Ok(AtomKind::SignedInteger)
 }
 
-fn parse_atom_kind_string<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<AtomKind, _support::ParseError> {
-    if value != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_3_STRING { return Err(_support::ParseError::conformance_error("schema.AtomKind::String")); }
+fn parse_atom_kind_string<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<AtomKind> {
+    if value != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_3_STRING { return Err(_support::SyntaxError::new(None, "schema.AtomKind::String")); }
     let _tmp0 = ();
     Ok(AtomKind::String)
 }
 
-fn parse_atom_kind_byte_string<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<AtomKind, _support::ParseError> {
-    if value != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_4_BYTE_STRING { return Err(_support::ParseError::conformance_error("schema.AtomKind::ByteString")); }
+fn parse_atom_kind_byte_string<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<AtomKind> {
+    if value != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_4_BYTE_STRING { return Err(_support::SyntaxError::new(None, "schema.AtomKind::ByteString")); }
     let _tmp0 = ();
     Ok(AtomKind::ByteString)
 }
 
-fn parse_atom_kind_symbol<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<AtomKind, _support::ParseError> {
-    if value != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_5_SYMBOL { return Err(_support::ParseError::conformance_error("schema.AtomKind::Symbol")); }
+fn parse_atom_kind_symbol<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<AtomKind> {
+    if value != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_5_SYMBOL { return Err(_support::SyntaxError::new(None, "schema.AtomKind::Symbol")); }
     let _tmp0 = ();
     Ok(AtomKind::Symbol)
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for AtomKind {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for AtomKind {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
         if let Ok(r) = parse_atom_kind_boolean(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_atom_kind_double(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_atom_kind_signed_integer(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_atom_kind_string(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_atom_kind_byte_string(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_atom_kind_symbol(_ctxt, value) { return Ok(r); }
-        Err(_support::ParseError::conformance_error("schema.AtomKind"))
+        Err(_support::SyntaxError::new(None, "schema.AtomKind"))
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for AtomKind {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for AtomKind {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         match self {
-            AtomKind::Boolean => (&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_0_BOOLEAN).clone(),
-            AtomKind::Double => (&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_1_DOUBLE).clone(),
-            AtomKind::SignedInteger => (
-                &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_2_SIGNED_INTEGER
-            ).clone(),
-            AtomKind::String => (&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_3_STRING).clone(),
-            AtomKind::ByteString => (&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_4_BYTE_STRING).clone(),
-            AtomKind::Symbol => (&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_5_SYMBOL).clone(),
+            AtomKind::Boolean => (&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_0_BOOLEAN).clone(),
+            AtomKind::Double => (&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_1_DOUBLE).clone(),
+            AtomKind::SignedInteger => (&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_2_SIGNED_INTEGER).clone(),
+            AtomKind::String => (&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_3_STRING).clone(),
+            AtomKind::ByteString => (&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_4_BYTE_STRING).clone(),
+            AtomKind::Symbol => (&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_5_SYMBOL).clone(),
         }
     }
 }
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
-pub struct Binding<_Value: preserves::value::NestedValue = preserves::value::IOValue> {
+pub struct Binding<_D: preserves2::Domain = preserves2::IOValue> {
     pub name: std::string::String,
-    pub pattern: SimplePattern<_Value>
+    pub pattern: SimplePattern<_D>
 }
 
-impl<_Value: preserves::value::NestedValue> preserves::value::Domain for Binding<_Value> {}
-
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Binding<_Value> {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
-        r.open_record(None)?;
+impl<_D: preserves2::Domain> _support::Deserialize for Binding<_D> {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
+        r.open_record()?;
         let mut _tmp0 = _support::B::Type::default();
-        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {return Err(_support::ParseError::conformance_error("schema.Binding"));}
-        match r.next_token(true)? {
-            preserves::value::Token::Atom(v) => match v.value() {
-                preserves::value::Value::Symbol(w) if w == "named" => {}
-                _ => return Err(_support::ParseError::conformance_error("schema.Binding"))?,
+        _tmp0.shift(Some(_support::B::Item::RecordLabel));
+        r.boundary(&_tmp0)?;
+        match r.next_full_token()? {
+            preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "named" => {}
+            _ => {
+                return Err(_support::SyntaxError::new(None, "schema.Binding"))
             }
-            _ => return Err(_support::ParseError::conformance_error("schema.Binding"))?,
         }
         let _tmp1 = ();
-        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Binding"));}
+        _tmp0.shift(Some(_support::B::Item::RecordField));
+        r.boundary(&_tmp0)?;
         let _tmp2 = r.next_symbol()?.into_owned();
-        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Binding"));}
+        _tmp0.shift(Some(_support::B::Item::RecordField));
+        r.boundary(&_tmp0)?;
         let _tmp3 = SimplePattern::deserialize(r)?;
-        r.ensure_complete(_tmp0)?;
+        r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
         Ok(Binding {name: _tmp2, pattern: _tmp3})
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for Binding<_Value> {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
-        let _tmp0 = value.value().to_record(None)?;
-        if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_6_NAMED { return Err(_support::ParseError::conformance_error("schema.Binding")); }
-        let _tmp1 = ();
-        if _tmp0.fields().len() < 2 { return Err(_support::ParseError::conformance_error("schema.Binding")); }
-        let _tmp2 = (&_tmp0.fields()[0]).value().to_symbol()?;
-        let _tmp3 = SimplePattern::parse(_ctxt, (&_tmp0.fields()[1]))?;
-        Ok(Binding {name: _tmp2.clone(), pattern: _tmp3})
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for Binding<_D> {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
+        if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.Binding"))?}
+        let _tmp0 = &value.label();
+        let mut _tmp1 = value.iter();
+        if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_6_NAMED { return Err(_support::SyntaxError::new(None, "schema.Binding")); }
+        let _tmp2 = ();
+        let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.Binding"))?;
+        let _tmp4 = _support::_expect(_tmp3.to_symbol())?.into_owned();
+        let _tmp5 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.Binding"))?;
+        let _tmp6 = SimplePattern::parse(_ctxt, &_tmp5)?;
+        Ok(Binding {name: _tmp4, pattern: _tmp6})
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for Binding<_Value> {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for Binding<_D> {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         let Binding {name: _tmp0, pattern: _tmp1} = self;
         {
-            let mut _tmp2 = preserves::value::Record(vec![(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_6_NAMED).clone()]);
-            _tmp2.fields_vec_mut().push(preserves::value::Value::symbol(_tmp0).wrap());
-            _tmp2.fields_vec_mut().push(_tmp1.unparse(_ctxt));
-            _tmp2.finish().wrap()
+            let mut _tmp2 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_6_NAMED).clone()]);
+            _tmp2._vec_mut().push(preserves2::Value::new(preserves2::Symbol::new(_tmp0.clone())));
+            _tmp2._vec_mut().push(_tmp1.unparse(_ctxt));
+            preserves2::Value::new(_tmp2)
         }
     }
 }
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
-pub struct Bundle<_Value: preserves::value::NestedValue = preserves::value::IOValue> {
-    pub modules: Modules<_Value>
+pub struct Bundle<_D: preserves2::Domain = preserves2::IOValue> {
+    pub modules: Modules<_D>
 }
 
-impl<_Value: preserves::value::NestedValue> preserves::value::Domain for Bundle<_Value> {}
-
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Bundle<_Value> {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
-        r.open_record(None)?;
+impl<_D: preserves2::Domain> _support::Deserialize for Bundle<_D> {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
+        r.open_record()?;
         let mut _tmp0 = _support::B::Type::default();
-        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {return Err(_support::ParseError::conformance_error("schema.Bundle"));}
-        match r.next_token(true)? {
-            preserves::value::Token::Atom(v) => match v.value() {
-                preserves::value::Value::Symbol(w) if w == "bundle" => {}
-                _ => return Err(_support::ParseError::conformance_error("schema.Bundle"))?,
+        _tmp0.shift(Some(_support::B::Item::RecordLabel));
+        r.boundary(&_tmp0)?;
+        match r.next_full_token()? {
+            preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "bundle" => {}
+            _ => {
+                return Err(_support::SyntaxError::new(None, "schema.Bundle"))
             }
-            _ => return Err(_support::ParseError::conformance_error("schema.Bundle"))?,
         }
         let _tmp1 = ();
-        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Bundle"));}
+        _tmp0.shift(Some(_support::B::Item::RecordField));
+        r.boundary(&_tmp0)?;
         let _tmp2 = Modules::deserialize(r)?;
-        r.ensure_complete(_tmp0)?;
+        r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
         Ok(Bundle {modules: _tmp2})
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for Bundle<_Value> {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
-        let _tmp0 = value.value().to_record(None)?;
-        if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_7_BUNDLE { return Err(_support::ParseError::conformance_error("schema.Bundle")); }
-        let _tmp1 = ();
-        if _tmp0.fields().len() < 1 { return Err(_support::ParseError::conformance_error("schema.Bundle")); }
-        let _tmp2 = Modules::parse(_ctxt, (&_tmp0.fields()[0]))?;
-        Ok(Bundle {modules: _tmp2})
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for Bundle<_D> {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
+        if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.Bundle"))?}
+        let _tmp0 = &value.label();
+        let mut _tmp1 = value.iter();
+        if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_7_BUNDLE { return Err(_support::SyntaxError::new(None, "schema.Bundle")); }
+        let _tmp2 = ();
+        let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.Bundle"))?;
+        let _tmp4 = Modules::parse(_ctxt, &_tmp3)?;
+        Ok(Bundle {modules: _tmp4})
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for Bundle<_Value> {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for Bundle<_D> {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         let Bundle {modules: _tmp0} = self;
         {
-            let mut _tmp1 = preserves::value::Record(vec![(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_7_BUNDLE).clone()]);
-            _tmp1.fields_vec_mut().push(_tmp0.unparse(_ctxt));
-            _tmp1.finish().wrap()
+            let mut _tmp1 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_7_BUNDLE).clone()]);
+            _tmp1._vec_mut().push(_tmp0.unparse(_ctxt));
+            preserves2::Value::new(_tmp1)
         }
     }
 }
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
-pub enum CompoundPattern<_Value: preserves::value::NestedValue = preserves::value::IOValue> {
+pub enum CompoundPattern<_D: preserves2::Domain = preserves2::IOValue> {
     Rec {
-        label: std::boxed::Box<NamedPattern<_Value>>,
-        fields: std::boxed::Box<NamedPattern<_Value>>
+        label: std::boxed::Box<NamedPattern<_D>>,
+        fields: std::boxed::Box<NamedPattern<_D>>
     },
     Tuple {
-        patterns: std::vec::Vec<NamedPattern<_Value>>
+        patterns: std::vec::Vec<NamedPattern<_D>>
     },
     TuplePrefix {
-        fixed: std::vec::Vec<NamedPattern<_Value>>,
-        variable: std::boxed::Box<NamedSimplePattern<_Value>>
+        fixed: std::vec::Vec<NamedPattern<_D>>,
+        variable: std::boxed::Box<NamedSimplePattern<_D>>
     },
     Dict {
-        entries: std::boxed::Box<DictionaryEntries<_Value>>
+        entries: std::boxed::Box<DictionaryEntries<_D>>
     }
 }
 
-impl<_Value: preserves::value::NestedValue> preserves::value::Domain for CompoundPattern<_Value> {}
-
-fn read_compound_pattern_rec<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<CompoundPattern<_Value>, _support::ParseError> {
-    r.open_record(None)?;
+fn read_compound_pattern_rec<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<CompoundPattern<_D>> {
+    r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
-        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::rec"));
-    }
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "rec" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.CompoundPattern::rec"))?,
+    _tmp0.shift(Some(_support::B::Item::RecordLabel));
+    r.boundary(&_tmp0)?;
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "rec" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.CompoundPattern::rec"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.CompoundPattern::rec"))?,
     }
     let _tmp1 = ();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
-        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::rec"));
-    }
+    _tmp0.shift(Some(_support::B::Item::RecordField));
+    r.boundary(&_tmp0)?;
     let _tmp2 = NamedPattern::deserialize(r)?;
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
-        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::rec"));
-    }
+    _tmp0.shift(Some(_support::B::Item::RecordField));
+    r.boundary(&_tmp0)?;
     let _tmp3 = NamedPattern::deserialize(r)?;
-    r.ensure_complete(_tmp0)?;
+    r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(CompoundPattern::Rec {label: std::boxed::Box::new(_tmp2), fields: std::boxed::Box::new(_tmp3)})
 }
 
-fn read_compound_pattern_tuple<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<CompoundPattern<_Value>, _support::ParseError> {
-    r.open_record(None)?;
+fn read_compound_pattern_tuple<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<CompoundPattern<_D>> {
+    r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
-        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuple"));
-    }
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "tuple" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuple"))?,
+    _tmp0.shift(Some(_support::B::Item::RecordLabel));
+    r.boundary(&_tmp0)?;
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "tuple" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.CompoundPattern::tuple"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuple"))?,
     }
     let _tmp1 = ();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
-        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuple"));
-    }
+    _tmp0.shift(Some(_support::B::Item::RecordField));
+    r.boundary(&_tmp0)?;
     r.open_sequence()?;
     let mut _tmp4 = _support::B::Type::default();
     let mut _tmp3 = std::vec::Vec::new();
-    while !r.close_compound(&mut _tmp4)? {
-        if !r.expect_boundary(&mut _tmp4, &_support::B::Item::SequenceValue)? {
-            return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuple"));
-        }
+    while !r.close_compound(&mut _tmp4, &_support::B::Item::SequenceValue)? {
         let _tmp5 = NamedPattern::deserialize(r)?;
         _tmp3.push(_tmp5);
     }
     let _tmp2 = _tmp3;
-    r.ensure_complete(_tmp0)?;
+    r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(CompoundPattern::Tuple {patterns: _tmp2})
 }
 
-fn read_compound_pattern_tuple_prefix<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<CompoundPattern<_Value>, _support::ParseError> {
-    r.open_record(None)?;
+fn read_compound_pattern_tuple_prefix<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<CompoundPattern<_D>> {
+    r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
-        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuplePrefix"));
-    }
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "tuplePrefix" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuplePrefix"))?,
+    _tmp0.shift(Some(_support::B::Item::RecordLabel));
+    r.boundary(&_tmp0)?;
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "tuplePrefix" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.CompoundPattern::tuplePrefix"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuplePrefix"))?,
     }
     let _tmp1 = ();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
-        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuplePrefix"));
-    }
+    _tmp0.shift(Some(_support::B::Item::RecordField));
+    r.boundary(&_tmp0)?;
     r.open_sequence()?;
     let mut _tmp4 = _support::B::Type::default();
     let mut _tmp3 = std::vec::Vec::new();
-    while !r.close_compound(&mut _tmp4)? {
-        if !r.expect_boundary(&mut _tmp4, &_support::B::Item::SequenceValue)? {
-            return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuplePrefix"));
-        }
+    while !r.close_compound(&mut _tmp4, &_support::B::Item::SequenceValue)? {
         let _tmp5 = NamedPattern::deserialize(r)?;
         _tmp3.push(_tmp5);
     }
     let _tmp2 = _tmp3;
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
-        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuplePrefix"));
-    }
+    _tmp0.shift(Some(_support::B::Item::RecordField));
+    r.boundary(&_tmp0)?;
     let _tmp6 = NamedSimplePattern::deserialize(r)?;
-    r.ensure_complete(_tmp0)?;
+    r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(CompoundPattern::TuplePrefix {fixed: _tmp2, variable: std::boxed::Box::new(_tmp6)})
 }
 
-fn read_compound_pattern_dict<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<CompoundPattern<_Value>, _support::ParseError> {
-    r.open_record(None)?;
+fn read_compound_pattern_dict<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<CompoundPattern<_D>> {
+    r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
-        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::dict"));
-    }
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "dict" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.CompoundPattern::dict"))?,
+    _tmp0.shift(Some(_support::B::Item::RecordLabel));
+    r.boundary(&_tmp0)?;
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "dict" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.CompoundPattern::dict"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.CompoundPattern::dict"))?,
     }
     let _tmp1 = ();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
-        return Err(_support::ParseError::conformance_error("schema.CompoundPattern::dict"));
-    }
+    _tmp0.shift(Some(_support::B::Item::RecordField));
+    r.boundary(&_tmp0)?;
     let _tmp2 = DictionaryEntries::deserialize(r)?;
-    r.ensure_complete(_tmp0)?;
+    r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(CompoundPattern::Dict {entries: std::boxed::Box::new(_tmp2)})
 }
 
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for CompoundPattern<_Value> {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
+impl<_D: preserves2::Domain> _support::Deserialize for CompoundPattern<_D> {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
         let _mark = r.mark()?;
-        match read_compound_pattern_rec(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_compound_pattern_tuple(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_compound_pattern_tuple_prefix(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_compound_pattern_dict(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        Err(_support::ParseError::conformance_error("schema.CompoundPattern"))
+        match read_compound_pattern_rec(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_compound_pattern_tuple(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_compound_pattern_tuple_prefix(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_compound_pattern_dict(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        Err(_support::SyntaxError::new(None, "schema.CompoundPattern"))
     }
 }
 
-fn parse_compound_pattern_rec<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<CompoundPattern<_Value>, _support::ParseError> {
-    let _tmp0 = value.value().to_record(None)?;
-    if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_8_REC { return Err(_support::ParseError::conformance_error("schema.CompoundPattern::rec")); }
-    let _tmp1 = ();
-    if _tmp0.fields().len() < 2 { return Err(_support::ParseError::conformance_error("schema.CompoundPattern::rec")); }
-    let _tmp2 = NamedPattern::parse(_ctxt, (&_tmp0.fields()[0]))?;
-    let _tmp3 = NamedPattern::parse(_ctxt, (&_tmp0.fields()[1]))?;
-    Ok(CompoundPattern::Rec {label: std::boxed::Box::new(_tmp2), fields: std::boxed::Box::new(_tmp3)})
+fn parse_compound_pattern_rec<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<CompoundPattern<_D>> {
+    if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.CompoundPattern::rec"))?}
+    let _tmp0 = &value.label();
+    let mut _tmp1 = value.iter();
+    if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_8_REC { return Err(_support::SyntaxError::new(None, "schema.CompoundPattern::rec")); }
+    let _tmp2 = ();
+    let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.CompoundPattern::rec"))?;
+    let _tmp4 = NamedPattern::parse(_ctxt, &_tmp3)?;
+    let _tmp5 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.CompoundPattern::rec"))?;
+    let _tmp6 = NamedPattern::parse(_ctxt, &_tmp5)?;
+    Ok(CompoundPattern::Rec {label: std::boxed::Box::new(_tmp4), fields: std::boxed::Box::new(_tmp6)})
 }
 
-fn parse_compound_pattern_tuple<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<CompoundPattern<_Value>, _support::ParseError> {
-    let _tmp0 = value.value().to_record(None)?;
-    if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_9_TUPLE { return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuple")); }
-    let _tmp1 = ();
-    if _tmp0.fields().len() < 1 { return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuple")); }
-    let _tmp3 = (&_tmp0.fields()[0]).value().to_sequence()?;
-    let mut _tmp2 = std::vec::Vec::new();
-    for _tmp4 in &_tmp3[0..] {
-        let _tmp5 = NamedPattern::parse(_ctxt, _tmp4)?;
-        _tmp2.push(_tmp5);
+fn parse_compound_pattern_tuple<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<CompoundPattern<_D>> {
+    if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.CompoundPattern::tuple"))?}
+    let _tmp0 = &value.label();
+    let mut _tmp1 = value.iter();
+    if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_9_TUPLE { return Err(_support::SyntaxError::new(None, "schema.CompoundPattern::tuple")); }
+    let _tmp2 = ();
+    let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.CompoundPattern::tuple"))?;
+    let mut _tmp5 = _support::_expect(_tmp3.to_sequence())?;
+    let mut _tmp4 = std::vec::Vec::new();
+    for _tmp6 in _tmp5 {
+        let _tmp7 = NamedPattern::parse(_ctxt, &_tmp6)?;
+        _tmp4.push(_tmp7);
     }
-    Ok(CompoundPattern::Tuple {patterns: _tmp2})
+    Ok(CompoundPattern::Tuple {patterns: _tmp4})
 }
 
-fn parse_compound_pattern_tuple_prefix<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<CompoundPattern<_Value>, _support::ParseError> {
-    let _tmp0 = value.value().to_record(None)?;
-    if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_10_TUPLE_PREFIX { return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuplePrefix")); }
-    let _tmp1 = ();
-    if _tmp0.fields().len() < 2 { return Err(_support::ParseError::conformance_error("schema.CompoundPattern::tuplePrefix")); }
-    let _tmp3 = (&_tmp0.fields()[0]).value().to_sequence()?;
-    let mut _tmp2 = std::vec::Vec::new();
-    for _tmp4 in &_tmp3[0..] {
-        let _tmp5 = NamedPattern::parse(_ctxt, _tmp4)?;
-        _tmp2.push(_tmp5);
+fn parse_compound_pattern_tuple_prefix<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<CompoundPattern<_D>> {
+    if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.CompoundPattern::tuplePrefix"))?}
+    let _tmp0 = &value.label();
+    let mut _tmp1 = value.iter();
+    if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_10_TUPLE_PREFIX { return Err(_support::SyntaxError::new(None, "schema.CompoundPattern::tuplePrefix")); }
+    let _tmp2 = ();
+    let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.CompoundPattern::tuplePrefix"))?;
+    let mut _tmp5 = _support::_expect(_tmp3.to_sequence())?;
+    let mut _tmp4 = std::vec::Vec::new();
+    for _tmp6 in _tmp5 {
+        let _tmp7 = NamedPattern::parse(_ctxt, &_tmp6)?;
+        _tmp4.push(_tmp7);
     }
-    let _tmp6 = NamedSimplePattern::parse(_ctxt, (&_tmp0.fields()[1]))?;
-    Ok(CompoundPattern::TuplePrefix {fixed: _tmp2, variable: std::boxed::Box::new(_tmp6)})
+    let _tmp8 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.CompoundPattern::tuplePrefix"))?;
+    let _tmp9 = NamedSimplePattern::parse(_ctxt, &_tmp8)?;
+    Ok(CompoundPattern::TuplePrefix {fixed: _tmp4, variable: std::boxed::Box::new(_tmp9)})
 }
 
-fn parse_compound_pattern_dict<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<CompoundPattern<_Value>, _support::ParseError> {
-    let _tmp0 = value.value().to_record(None)?;
-    if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_11_DICT { return Err(_support::ParseError::conformance_error("schema.CompoundPattern::dict")); }
-    let _tmp1 = ();
-    if _tmp0.fields().len() < 1 { return Err(_support::ParseError::conformance_error("schema.CompoundPattern::dict")); }
-    let _tmp2 = DictionaryEntries::parse(_ctxt, (&_tmp0.fields()[0]))?;
-    Ok(CompoundPattern::Dict {entries: std::boxed::Box::new(_tmp2)})
+fn parse_compound_pattern_dict<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<CompoundPattern<_D>> {
+    if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.CompoundPattern::dict"))?}
+    let _tmp0 = &value.label();
+    let mut _tmp1 = value.iter();
+    if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_11_DICT { return Err(_support::SyntaxError::new(None, "schema.CompoundPattern::dict")); }
+    let _tmp2 = ();
+    let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.CompoundPattern::dict"))?;
+    let _tmp4 = DictionaryEntries::parse(_ctxt, &_tmp3)?;
+    Ok(CompoundPattern::Dict {entries: std::boxed::Box::new(_tmp4)})
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for CompoundPattern<_Value> {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for CompoundPattern<_D> {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
         if let Ok(r) = parse_compound_pattern_rec(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_compound_pattern_tuple(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_compound_pattern_tuple_prefix(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_compound_pattern_dict(_ctxt, value) { return Ok(r); }
-        Err(_support::ParseError::conformance_error("schema.CompoundPattern"))
+        Err(_support::SyntaxError::new(None, "schema.CompoundPattern"))
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for CompoundPattern<_Value> {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for CompoundPattern<_D> {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         match self {
             CompoundPattern::Rec {label: _tmp0, fields: _tmp1} => {
-                let mut _tmp2 = preserves::value::Record(vec![(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_8_REC).clone()]);
-                _tmp2.fields_vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
-                _tmp2.fields_vec_mut().push(_tmp1.as_ref().unparse(_ctxt));
-                _tmp2.finish().wrap()
+                let mut _tmp2 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_8_REC).clone()]);
+                _tmp2._vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
+                _tmp2._vec_mut().push(_tmp1.as_ref().unparse(_ctxt));
+                preserves2::Value::new(_tmp2)
             },
             CompoundPattern::Tuple {patterns: _tmp0} => {
-                let mut _tmp1 = preserves::value::Record(vec![(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_9_TUPLE).clone()]);
-                _tmp1.fields_vec_mut().push(
+                let mut _tmp1 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_9_TUPLE).clone()]);
+                _tmp1._vec_mut().push(
                     {
-                        let mut _tmp2 = std::vec::Vec::new();
+                        let mut _tmp2 = std::vec::Vec::<preserves2::Value<_D>>::new();
                         for _tmp3 in _tmp0 {
                             _tmp2.push(_tmp3.unparse(_ctxt));
                         }
-                        preserves::value::Value::Sequence(_tmp2).wrap()
+                        preserves2::Value::new(_tmp2)
                     }
                 );
-                _tmp1.finish().wrap()
+                preserves2::Value::new(_tmp1)
             },
             CompoundPattern::TuplePrefix {fixed: _tmp0, variable: _tmp1} => {
-                let mut _tmp2 = preserves::value::Record(vec![(
-                    &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_10_TUPLE_PREFIX
-                ).clone()]);
-                _tmp2.fields_vec_mut().push(
+                let mut _tmp2 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_10_TUPLE_PREFIX).clone()]);
+                _tmp2._vec_mut().push(
                     {
-                        let mut _tmp3 = std::vec::Vec::new();
+                        let mut _tmp3 = std::vec::Vec::<preserves2::Value<_D>>::new();
                         for _tmp4 in _tmp0 {
                             _tmp3.push(_tmp4.unparse(_ctxt));
                         }
-                        preserves::value::Value::Sequence(_tmp3).wrap()
+                        preserves2::Value::new(_tmp3)
                     }
                 );
-                _tmp2.fields_vec_mut().push(_tmp1.as_ref().unparse(_ctxt));
-                _tmp2.finish().wrap()
+                _tmp2._vec_mut().push(_tmp1.as_ref().unparse(_ctxt));
+                preserves2::Value::new(_tmp2)
             },
             CompoundPattern::Dict {entries: _tmp0} => {
-                let mut _tmp1 = preserves::value::Record(vec![(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_11_DICT).clone()]);
-                _tmp1.fields_vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
-                _tmp1.finish().wrap()
+                let mut _tmp1 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_11_DICT).clone()]);
+                _tmp1._vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
+                preserves2::Value::new(_tmp1)
             },
         }
     }
 }
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
-pub enum Definition<_Value: preserves::value::NestedValue = preserves::value::IOValue> {
+pub enum Definition<_D: preserves2::Domain = preserves2::IOValue> {
     Or {
-        pattern_0: std::boxed::Box<NamedAlternative<_Value>>,
-        pattern_1: std::boxed::Box<NamedAlternative<_Value>>,
-        pattern_n: std::vec::Vec<NamedAlternative<_Value>>
+        pattern_0: std::boxed::Box<NamedAlternative<_D>>,
+        pattern_1: std::boxed::Box<NamedAlternative<_D>>,
+        pattern_n: std::vec::Vec<NamedAlternative<_D>>
     },
     And {
-        pattern_0: std::boxed::Box<NamedPattern<_Value>>,
-        pattern_1: std::boxed::Box<NamedPattern<_Value>>,
-        pattern_n: std::vec::Vec<NamedPattern<_Value>>
+        pattern_0: std::boxed::Box<NamedPattern<_D>>,
+        pattern_1: std::boxed::Box<NamedPattern<_D>>,
+        pattern_n: std::vec::Vec<NamedPattern<_D>>
     },
-    Pattern(std::boxed::Box<Pattern<_Value>>)
+    Pattern(std::boxed::Box<Pattern<_D>>)
 }
 
-impl<_Value: preserves::value::NestedValue> preserves::value::Domain for Definition<_Value> {}
-
-fn read_definition_or<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Definition<_Value>, _support::ParseError> {
-    r.open_record(None)?;
+fn read_definition_or<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<Definition<_D>> {
+    r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {return Err(_support::ParseError::conformance_error("schema.Definition::or"));}
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "or" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.Definition::or"))?,
+    _tmp0.shift(Some(_support::B::Item::RecordLabel));
+    r.boundary(&_tmp0)?;
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "or" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.Definition::or"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.Definition::or"))?,
     }
     let _tmp1 = ();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Definition::or"));}
+    _tmp0.shift(Some(_support::B::Item::RecordField));
+    r.boundary(&_tmp0)?;
     r.open_sequence()?;
     let mut _tmp2 = _support::B::Type::default();
-    if !r.expect_boundary(&mut _tmp2, &_support::B::Item::SequenceValue)? {return Err(_support::ParseError::conformance_error("schema.Definition::or"));}
+    _tmp2.shift(Some(_support::B::Item::SequenceValue));
+    r.boundary(&_tmp2)?;
     let _tmp3 = NamedAlternative::deserialize(r)?;
-    if !r.expect_boundary(&mut _tmp2, &_support::B::Item::SequenceValue)? {return Err(_support::ParseError::conformance_error("schema.Definition::or"));}
+    _tmp2.shift(Some(_support::B::Item::SequenceValue));
+    r.boundary(&_tmp2)?;
     let _tmp4 = NamedAlternative::deserialize(r)?;
     let mut _tmp6 = std::vec::Vec::new();
-    while !r.close_compound(&mut _tmp2)? {
-        if !r.expect_boundary(&mut _tmp2, &_support::B::Item::SequenceValue)? {return Err(_support::ParseError::conformance_error("schema.Definition::or"));}
+    while !r.close_compound(&mut _tmp2, &_support::B::Item::SequenceValue)? {
         let _tmp7 = NamedAlternative::deserialize(r)?;
         _tmp6.push(_tmp7);
     }
     let _tmp5 = _tmp6;
-    r.ensure_complete(_tmp0)?;
+    r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(Definition::Or {
         pattern_0: std::boxed::Box::new(_tmp3),
         pattern_1: std::boxed::Box::new(_tmp4),
@@ -649,33 +557,35 @@ fn read_definition_or<'de, _Value: preserves::value::NestedValue, R: _support::R
     })
 }
 
-fn read_definition_and<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Definition<_Value>, _support::ParseError> {
-    r.open_record(None)?;
+fn read_definition_and<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<Definition<_D>> {
+    r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {return Err(_support::ParseError::conformance_error("schema.Definition::and"));}
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "and" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.Definition::and"))?,
+    _tmp0.shift(Some(_support::B::Item::RecordLabel));
+    r.boundary(&_tmp0)?;
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "and" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.Definition::and"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.Definition::and"))?,
     }
     let _tmp1 = ();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Definition::and"));}
+    _tmp0.shift(Some(_support::B::Item::RecordField));
+    r.boundary(&_tmp0)?;
     r.open_sequence()?;
     let mut _tmp2 = _support::B::Type::default();
-    if !r.expect_boundary(&mut _tmp2, &_support::B::Item::SequenceValue)? {return Err(_support::ParseError::conformance_error("schema.Definition::and"));}
+    _tmp2.shift(Some(_support::B::Item::SequenceValue));
+    r.boundary(&_tmp2)?;
     let _tmp3 = NamedPattern::deserialize(r)?;
-    if !r.expect_boundary(&mut _tmp2, &_support::B::Item::SequenceValue)? {return Err(_support::ParseError::conformance_error("schema.Definition::and"));}
+    _tmp2.shift(Some(_support::B::Item::SequenceValue));
+    r.boundary(&_tmp2)?;
     let _tmp4 = NamedPattern::deserialize(r)?;
     let mut _tmp6 = std::vec::Vec::new();
-    while !r.close_compound(&mut _tmp2)? {
-        if !r.expect_boundary(&mut _tmp2, &_support::B::Item::SequenceValue)? {return Err(_support::ParseError::conformance_error("schema.Definition::and"));}
+    while !r.close_compound(&mut _tmp2, &_support::B::Item::SequenceValue)? {
         let _tmp7 = NamedPattern::deserialize(r)?;
         _tmp6.push(_tmp7);
     }
     let _tmp5 = _tmp6;
-    r.ensure_complete(_tmp0)?;
+    r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(Definition::And {
         pattern_0: std::boxed::Box::new(_tmp3),
         pattern_1: std::boxed::Box::new(_tmp4),
@@ -683,129 +593,115 @@ fn read_definition_and<'de, _Value: preserves::value::NestedValue, R: _support::
     })
 }
 
-fn read_definition_pattern<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Definition<_Value>, _support::ParseError> {
+fn read_definition_pattern<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<Definition<_D>> {
     let _tmp0 = Pattern::deserialize(r)?;
     Ok(Definition::Pattern(std::boxed::Box::new(_tmp0)))
 }
 
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Definition<_Value> {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
+impl<_D: preserves2::Domain> _support::Deserialize for Definition<_D> {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
         let _mark = r.mark()?;
-        match read_definition_or(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_definition_and(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_definition_pattern(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        Err(_support::ParseError::conformance_error("schema.Definition"))
+        match read_definition_or(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_definition_and(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_definition_pattern(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        Err(_support::SyntaxError::new(None, "schema.Definition"))
     }
 }
 
-fn parse_definition_or<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<Definition<_Value>, _support::ParseError> {
-    let _tmp0 = value.value().to_record(None)?;
-    if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_12_OR { return Err(_support::ParseError::conformance_error("schema.Definition::or")); }
-    let _tmp1 = ();
-    if _tmp0.fields().len() < 1 { return Err(_support::ParseError::conformance_error("schema.Definition::or")); }
-    let _tmp2 = (&_tmp0.fields()[0]).value().to_sequence()?;
-    if _tmp2.len() < 2 { return Err(_support::ParseError::conformance_error("schema.Definition::or")); }
-    let _tmp3 = NamedAlternative::parse(_ctxt, (&_tmp2[0]))?;
-    let _tmp4 = NamedAlternative::parse(_ctxt, (&_tmp2[1]))?;
-    let mut _tmp5 = std::vec::Vec::new();
-    for _tmp6 in &_tmp2[2..] {
-        let _tmp7 = NamedAlternative::parse(_ctxt, _tmp6)?;
-        _tmp5.push(_tmp7);
+fn parse_definition_or<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Definition<_D>> {
+    if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.Definition::or"))?}
+    let _tmp0 = &value.label();
+    let mut _tmp1 = value.iter();
+    if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_12_OR { return Err(_support::SyntaxError::new(None, "schema.Definition::or")); }
+    let _tmp2 = ();
+    let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.Definition::or"))?;
+    let mut _tmp4 = _support::_expect(_tmp3.to_sequence())?;
+    let _tmp5 = &_tmp4.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.Definition::or"))?;
+    let _tmp6 = NamedAlternative::parse(_ctxt, &_tmp5)?;
+    let _tmp7 = &_tmp4.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.Definition::or"))?;
+    let _tmp8 = NamedAlternative::parse(_ctxt, &_tmp7)?;
+    let mut _tmp9 = std::vec::Vec::new();
+    for _tmp10 in _tmp4 {
+        let _tmp11 = NamedAlternative::parse(_ctxt, &_tmp10)?;
+        _tmp9.push(_tmp11);
     }
     Ok(Definition::Or {
-        pattern_0: std::boxed::Box::new(_tmp3),
-        pattern_1: std::boxed::Box::new(_tmp4),
-        pattern_n: _tmp5
+        pattern_0: std::boxed::Box::new(_tmp6),
+        pattern_1: std::boxed::Box::new(_tmp8),
+        pattern_n: _tmp9
     })
 }
 
-fn parse_definition_and<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<Definition<_Value>, _support::ParseError> {
-    let _tmp0 = value.value().to_record(None)?;
-    if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_13_AND { return Err(_support::ParseError::conformance_error("schema.Definition::and")); }
-    let _tmp1 = ();
-    if _tmp0.fields().len() < 1 { return Err(_support::ParseError::conformance_error("schema.Definition::and")); }
-    let _tmp2 = (&_tmp0.fields()[0]).value().to_sequence()?;
-    if _tmp2.len() < 2 { return Err(_support::ParseError::conformance_error("schema.Definition::and")); }
-    let _tmp3 = NamedPattern::parse(_ctxt, (&_tmp2[0]))?;
-    let _tmp4 = NamedPattern::parse(_ctxt, (&_tmp2[1]))?;
-    let mut _tmp5 = std::vec::Vec::new();
-    for _tmp6 in &_tmp2[2..] {
-        let _tmp7 = NamedPattern::parse(_ctxt, _tmp6)?;
-        _tmp5.push(_tmp7);
+fn parse_definition_and<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Definition<_D>> {
+    if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.Definition::and"))?}
+    let _tmp0 = &value.label();
+    let mut _tmp1 = value.iter();
+    if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_13_AND { return Err(_support::SyntaxError::new(None, "schema.Definition::and")); }
+    let _tmp2 = ();
+    let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.Definition::and"))?;
+    let mut _tmp4 = _support::_expect(_tmp3.to_sequence())?;
+    let _tmp5 = &_tmp4.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.Definition::and"))?;
+    let _tmp6 = NamedPattern::parse(_ctxt, &_tmp5)?;
+    let _tmp7 = &_tmp4.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.Definition::and"))?;
+    let _tmp8 = NamedPattern::parse(_ctxt, &_tmp7)?;
+    let mut _tmp9 = std::vec::Vec::new();
+    for _tmp10 in _tmp4 {
+        let _tmp11 = NamedPattern::parse(_ctxt, &_tmp10)?;
+        _tmp9.push(_tmp11);
     }
     Ok(Definition::And {
-        pattern_0: std::boxed::Box::new(_tmp3),
-        pattern_1: std::boxed::Box::new(_tmp4),
-        pattern_n: _tmp5
+        pattern_0: std::boxed::Box::new(_tmp6),
+        pattern_1: std::boxed::Box::new(_tmp8),
+        pattern_n: _tmp9
     })
 }
 
-fn parse_definition_pattern<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<Definition<_Value>, _support::ParseError> {
-    let _tmp0 = Pattern::parse(_ctxt, value)?;
+fn parse_definition_pattern<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Definition<_D>> {
+    let _tmp0 = Pattern::parse(_ctxt, &value)?;
     Ok(Definition::Pattern(std::boxed::Box::new(_tmp0)))
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for Definition<_Value> {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for Definition<_D> {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
         if let Ok(r) = parse_definition_or(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_definition_and(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_definition_pattern(_ctxt, value) { return Ok(r); }
-        Err(_support::ParseError::conformance_error("schema.Definition"))
+        Err(_support::SyntaxError::new(None, "schema.Definition"))
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for Definition<_Value> {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for Definition<_D> {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         match self {
             Definition::Or {pattern_0: _tmp0, pattern_1: _tmp1, pattern_n: _tmp2} => {
-                let mut _tmp3 = preserves::value::Record(vec![(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_12_OR).clone()]);
-                _tmp3.fields_vec_mut().push(
+                let mut _tmp3 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_12_OR).clone()]);
+                _tmp3._vec_mut().push(
                     {
-                        let mut _tmp4 = std::vec::Vec::new();
+                        let mut _tmp4 = std::vec::Vec::<preserves2::Value<_D>>::new();
                         _tmp4.push(_tmp0.as_ref().unparse(_ctxt));
                         _tmp4.push(_tmp1.as_ref().unparse(_ctxt));
                         for _tmp5 in _tmp2 {
                             _tmp4.push(_tmp5.unparse(_ctxt));
                         }
-                        preserves::value::Value::Sequence(_tmp4).wrap()
+                        preserves2::Value::new(_tmp4)
                     }
                 );
-                _tmp3.finish().wrap()
+                preserves2::Value::new(_tmp3)
             },
             Definition::And {pattern_0: _tmp0, pattern_1: _tmp1, pattern_n: _tmp2} => {
-                let mut _tmp3 = preserves::value::Record(vec![(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_13_AND).clone()]);
-                _tmp3.fields_vec_mut().push(
+                let mut _tmp3 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_13_AND).clone()]);
+                _tmp3._vec_mut().push(
                     {
-                        let mut _tmp4 = std::vec::Vec::new();
+                        let mut _tmp4 = std::vec::Vec::<preserves2::Value<_D>>::new();
                         _tmp4.push(_tmp0.as_ref().unparse(_ctxt));
                         _tmp4.push(_tmp1.as_ref().unparse(_ctxt));
                         for _tmp5 in _tmp2 {
                             _tmp4.push(_tmp5.unparse(_ctxt));
                         }
-                        preserves::value::Value::Sequence(_tmp4).wrap()
+                        preserves2::Value::new(_tmp4)
                     }
                 );
-                _tmp3.finish().wrap()
+                preserves2::Value::new(_tmp3)
             },
             Definition::Pattern(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
         }
@@ -813,19 +709,17 @@ impl<
 }
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
-pub struct Definitions<_Value: preserves::value::NestedValue = preserves::value::IOValue>(pub preserves::value::Map<std::string::String, Definition<_Value>>);
+pub struct Definitions<_D: preserves2::Domain = preserves2::IOValue>(pub preserves2::Map<std::string::String, Definition<_D>>);
 
-impl<_Value: preserves::value::NestedValue> preserves::value::Domain for Definitions<_Value> {}
-
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Definitions<_Value> {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
+impl<_D: preserves2::Domain> _support::Deserialize for Definitions<_D> {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
         r.open_dictionary()?;
         let mut _tmp2 = _support::B::Type::default();
-        let mut _tmp1 = preserves::value::Map::new();
-        while !r.close_compound(&mut _tmp2)? {
-            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryKey)? {return Err(_support::ParseError::conformance_error("schema.Definitions"));}
+        let mut _tmp1 = preserves2::Map::new();
+        while !r.close_compound(&mut _tmp2, &_support::B::Item::DictionaryKey)? {
             let _tmp3 = r.next_symbol()?.into_owned();
-            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryValue)? {return Err(_support::ParseError::conformance_error("schema.Definitions"));}
+            _tmp2.shift(Some(_support::B::Item::DictionaryValue));
+            r.boundary(&_tmp2)?;
             let _tmp4 = Definition::deserialize(r)?;
             _tmp1.insert(_tmp3, _tmp4);
         }
@@ -834,51 +728,41 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for De
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for Definitions<_Value> {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
-        let mut _tmp0 = preserves::value::Map::new();
-        for (_tmp1, _tmp2) in value.value().to_dictionary()? {
-            let _tmp3 = _tmp1.value().to_symbol()?;
-            let _tmp4 = Definition::parse(_ctxt, _tmp2)?;
-            _tmp0.insert(_tmp3.clone(), _tmp4);
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for Definitions<_D> {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
+        let mut _tmp0 = preserves2::Map::new();
+        if !value.is_dictionary() {Err(_support::SyntaxError::new(None, "schema.Definitions"))?}
+        for (_tmp1, _tmp2) in value.entries() {
+            let _tmp3 = _support::_expect(_tmp1.to_symbol())?.into_owned();
+            let _tmp4 = Definition::parse(_ctxt, &_tmp2)?;
+            _tmp0.insert(_tmp3, _tmp4);
         }
         Ok(Definitions(_tmp0))
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for Definitions<_Value> {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for Definitions<_D> {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         let Definitions(_tmp0) = self;
-        preserves::value::Value::Dictionary(_tmp0.iter().map(|(_tmp1, _tmp2)| (preserves::value::Value::symbol(_tmp1).wrap(), _tmp2.unparse(_ctxt))).collect()).wrap()
+        preserves2::Value::new(_tmp0.iter().map(|(_tmp1, _tmp2)| (
+            preserves2::Value::new(preserves2::Symbol::new(_tmp1.clone())),
+            _tmp2.unparse(_ctxt)
+        )).collect::<preserves2::Map<_,_>>())
     }
 }
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
-pub struct DictionaryEntries<_Value: preserves::value::NestedValue = preserves::value::IOValue>(pub preserves::value::Map<_Value, NamedSimplePattern<_Value>>);
+pub struct DictionaryEntries<_D: preserves2::Domain = preserves2::IOValue>(pub preserves2::Map<preserves2::Value<_D>, NamedSimplePattern<_D>>);
 
-impl<_Value: preserves::value::NestedValue> preserves::value::Domain for DictionaryEntries<_Value> {}
-
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for DictionaryEntries<_Value> {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
+impl<_D: preserves2::Domain> _support::Deserialize for DictionaryEntries<_D> {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
         r.open_dictionary()?;
         let mut _tmp2 = _support::B::Type::default();
-        let mut _tmp1 = preserves::value::Map::new();
-        while !r.close_compound(&mut _tmp2)? {
-            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryKey)? {
-                return Err(_support::ParseError::conformance_error("schema.DictionaryEntries"));
-            }
-            let _tmp3 = r.demand_next(true)?;
-            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryValue)? {
-                return Err(_support::ParseError::conformance_error("schema.DictionaryEntries"));
-            }
+        let mut _tmp1 = preserves2::Map::new();
+        while !r.close_compound(&mut _tmp2, &_support::B::Item::DictionaryKey)? {
+            let _tmp3 = <R::ValueReader<_D> as preserves2::ValueReader<_D>>::read(r, true)?;
+            _tmp2.shift(Some(_support::B::Item::DictionaryValue));
+            r.boundary(&_tmp2)?;
             let _tmp4 = NamedSimplePattern::deserialize(r)?;
             _tmp1.insert(_tmp3, _tmp4);
         }
@@ -887,30 +771,23 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Di
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for DictionaryEntries<_Value> {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
-        let mut _tmp0 = preserves::value::Map::new();
-        for (_tmp1, _tmp2) in value.value().to_dictionary()? {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for DictionaryEntries<_D> {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
+        let mut _tmp0 = preserves2::Map::new();
+        if !value.is_dictionary() {Err(_support::SyntaxError::new(None, "schema.DictionaryEntries"))?}
+        for (_tmp1, _tmp2) in value.entries() {
             let _tmp3 = _tmp1;
-            let _tmp4 = NamedSimplePattern::parse(_ctxt, _tmp2)?;
+            let _tmp4 = NamedSimplePattern::parse(_ctxt, &_tmp2)?;
             _tmp0.insert(_tmp3.clone(), _tmp4);
         }
         Ok(DictionaryEntries(_tmp0))
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for DictionaryEntries<_Value> {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for DictionaryEntries<_D> {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         let DictionaryEntries(_tmp0) = self;
-        preserves::value::Value::Dictionary(_tmp0.iter().map(|(_tmp1, _tmp2)| (_tmp1.clone(), _tmp2.unparse(_ctxt))).collect()).wrap()
+        preserves2::Value::new(_tmp0.iter().map(|(_tmp1, _tmp2)| (_tmp1.clone(), _tmp2.unparse(_ctxt))).collect::<preserves2::Map<_,_>>())
     }
 }
 
@@ -920,73 +797,54 @@ pub enum EmbeddedTypeName {
     Ref(std::boxed::Box<Ref>)
 }
 
-impl preserves::value::Domain for EmbeddedTypeName {}
-
-fn read_embedded_type_name_false<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<EmbeddedTypeName, _support::ParseError> {
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Boolean(w) if !*w => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.EmbeddedTypeName::false"))?,
+fn read_embedded_type_name_false<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<EmbeddedTypeName> {
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Boolean(w)) if !w => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.EmbeddedTypeName::false"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.EmbeddedTypeName::false"))?,
     }
     let _tmp0 = ();
     Ok(EmbeddedTypeName::False)
 }
 
-fn read_embedded_type_name_ref<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<EmbeddedTypeName, _support::ParseError> {
+fn read_embedded_type_name_ref<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<EmbeddedTypeName> {
     let _tmp0 = Ref::deserialize(r)?;
     Ok(EmbeddedTypeName::Ref(std::boxed::Box::new(_tmp0)))
 }
 
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for EmbeddedTypeName {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
+impl _support::Deserialize for EmbeddedTypeName {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
         let _mark = r.mark()?;
-        match read_embedded_type_name_false(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_embedded_type_name_ref(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        Err(_support::ParseError::conformance_error("schema.EmbeddedTypeName"))
+        match read_embedded_type_name_false(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_embedded_type_name_ref(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        Err(_support::SyntaxError::new(None, "schema.EmbeddedTypeName"))
     }
 }
 
-fn parse_embedded_type_name_false<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<EmbeddedTypeName, _support::ParseError> {
-    if value != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_14_FALSE { return Err(_support::ParseError::conformance_error("schema.EmbeddedTypeName::false")); }
+fn parse_embedded_type_name_false<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<EmbeddedTypeName> {
+    if value != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_14_FALSE { return Err(_support::SyntaxError::new(None, "schema.EmbeddedTypeName::false")); }
     let _tmp0 = ();
     Ok(EmbeddedTypeName::False)
 }
 
-fn parse_embedded_type_name_ref<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<EmbeddedTypeName, _support::ParseError> {
-    let _tmp0 = Ref::parse(_ctxt, value)?;
+fn parse_embedded_type_name_ref<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<EmbeddedTypeName> {
+    let _tmp0 = Ref::parse(_ctxt, &value)?;
     Ok(EmbeddedTypeName::Ref(std::boxed::Box::new(_tmp0)))
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for EmbeddedTypeName {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for EmbeddedTypeName {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
         if let Ok(r) = parse_embedded_type_name_false(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_embedded_type_name_ref(_ctxt, value) { return Ok(r); }
-        Err(_support::ParseError::conformance_error("schema.EmbeddedTypeName"))
+        Err(_support::SyntaxError::new(None, "schema.EmbeddedTypeName"))
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for EmbeddedTypeName {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for EmbeddedTypeName {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         match self {
-            EmbeddedTypeName::False => (&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_14_FALSE).clone(),
+            EmbeddedTypeName::False => (&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_14_FALSE).clone(),
             EmbeddedTypeName::Ref(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
         }
     }
@@ -995,15 +853,12 @@ impl<
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub struct ModulePath(pub std::vec::Vec<std::string::String>);
 
-impl preserves::value::Domain for ModulePath {}
-
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for ModulePath {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
+impl _support::Deserialize for ModulePath {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
         r.open_sequence()?;
         let mut _tmp2 = _support::B::Type::default();
         let mut _tmp1 = std::vec::Vec::new();
-        while !r.close_compound(&mut _tmp2)? {
-            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::SequenceValue)? {return Err(_support::ParseError::conformance_error("schema.ModulePath"));}
+        while !r.close_compound(&mut _tmp2, &_support::B::Item::SequenceValue)? {
             let _tmp3 = r.next_symbol()?.into_owned();
             _tmp1.push(_tmp3);
         }
@@ -1012,53 +867,43 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Mo
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for ModulePath {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
-        let _tmp1 = value.value().to_sequence()?;
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for ModulePath {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
+        let mut _tmp1 = _support::_expect(value.to_sequence())?;
         let mut _tmp0 = std::vec::Vec::new();
-        for _tmp2 in &_tmp1[0..] {
-            let _tmp3 = _tmp2.value().to_symbol()?;
-            _tmp0.push(_tmp3.clone());
+        for _tmp2 in _tmp1 {
+            let _tmp3 = _support::_expect(_tmp2.to_symbol())?.into_owned();
+            _tmp0.push(_tmp3);
         }
         Ok(ModulePath(_tmp0))
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for ModulePath {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for ModulePath {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         let ModulePath(_tmp0) = self;
         {
-            let mut _tmp1 = std::vec::Vec::new();
+            let mut _tmp1 = std::vec::Vec::<preserves2::Value<_D>>::new();
             for _tmp2 in _tmp0 {
-                _tmp1.push(preserves::value::Value::symbol(_tmp2).wrap());
+                _tmp1.push(preserves2::Value::new(preserves2::Symbol::new(_tmp2.clone())));
             }
-            preserves::value::Value::Sequence(_tmp1).wrap()
+            preserves2::Value::new(_tmp1)
         }
     }
 }
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
-pub struct Modules<_Value: preserves::value::NestedValue = preserves::value::IOValue>(pub preserves::value::Map<ModulePath, Schema<_Value>>);
+pub struct Modules<_D: preserves2::Domain = preserves2::IOValue>(pub preserves2::Map<ModulePath, Schema<_D>>);
 
-impl<_Value: preserves::value::NestedValue> preserves::value::Domain for Modules<_Value> {}
-
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Modules<_Value> {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
+impl<_D: preserves2::Domain> _support::Deserialize for Modules<_D> {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
         r.open_dictionary()?;
         let mut _tmp2 = _support::B::Type::default();
-        let mut _tmp1 = preserves::value::Map::new();
-        while !r.close_compound(&mut _tmp2)? {
-            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryKey)? {return Err(_support::ParseError::conformance_error("schema.Modules"));}
+        let mut _tmp1 = preserves2::Map::new();
+        while !r.close_compound(&mut _tmp2, &_support::B::Item::DictionaryKey)? {
             let _tmp3 = ModulePath::deserialize(r)?;
-            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryValue)? {return Err(_support::ParseError::conformance_error("schema.Modules"));}
+            _tmp2.shift(Some(_support::B::Item::DictionaryValue));
+            r.boundary(&_tmp2)?;
             let _tmp4 = Schema::deserialize(r)?;
             _tmp1.insert(_tmp3, _tmp4);
         }
@@ -1067,151 +912,115 @@ impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Mo
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for Modules<_Value> {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
-        let mut _tmp0 = preserves::value::Map::new();
-        for (_tmp1, _tmp2) in value.value().to_dictionary()? {
-            let _tmp3 = ModulePath::parse(_ctxt, _tmp1)?;
-            let _tmp4 = Schema::parse(_ctxt, _tmp2)?;
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for Modules<_D> {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
+        let mut _tmp0 = preserves2::Map::new();
+        if !value.is_dictionary() {Err(_support::SyntaxError::new(None, "schema.Modules"))?}
+        for (_tmp1, _tmp2) in value.entries() {
+            let _tmp3 = ModulePath::parse(_ctxt, &_tmp1)?;
+            let _tmp4 = Schema::parse(_ctxt, &_tmp2)?;
             _tmp0.insert(_tmp3, _tmp4);
         }
         Ok(Modules(_tmp0))
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for Modules<_Value> {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for Modules<_D> {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         let Modules(_tmp0) = self;
-        preserves::value::Value::Dictionary(_tmp0.iter().map(|(_tmp1, _tmp2)| (_tmp1.unparse(_ctxt), _tmp2.unparse(_ctxt))).collect()).wrap()
+        preserves2::Value::new(_tmp0.iter().map(|(_tmp1, _tmp2)| (_tmp1.unparse(_ctxt), _tmp2.unparse(_ctxt))).collect::<preserves2::Map<_,_>>())
     }
 }
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
-pub struct NamedAlternative<_Value: preserves::value::NestedValue = preserves::value::IOValue> {
+pub struct NamedAlternative<_D: preserves2::Domain = preserves2::IOValue> {
     pub variant_label: std::string::String,
-    pub pattern: Pattern<_Value>
+    pub pattern: Pattern<_D>
 }
 
-impl<_Value: preserves::value::NestedValue> preserves::value::Domain for NamedAlternative<_Value> {}
-
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for NamedAlternative<_Value> {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
+impl<_D: preserves2::Domain> _support::Deserialize for NamedAlternative<_D> {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
         r.open_sequence()?;
         let mut _tmp0 = _support::B::Type::default();
-        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::SequenceValue)? {
-            return Err(_support::ParseError::conformance_error("schema.NamedAlternative"));
-        }
+        _tmp0.shift(Some(_support::B::Item::SequenceValue));
+        r.boundary(&_tmp0)?;
         let _tmp1 = r.next_str()?.into_owned();
-        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::SequenceValue)? {
-            return Err(_support::ParseError::conformance_error("schema.NamedAlternative"));
-        }
+        _tmp0.shift(Some(_support::B::Item::SequenceValue));
+        r.boundary(&_tmp0)?;
         let _tmp2 = Pattern::deserialize(r)?;
-        r.ensure_complete(_tmp0)?;
+        r.discard_until_complete(_tmp0, &_support::B::Item::SequenceValue)?;
         Ok(NamedAlternative {variant_label: _tmp1, pattern: _tmp2})
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for NamedAlternative<_Value> {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
-        let _tmp0 = value.value().to_sequence()?;
-        if _tmp0.len() < 2 { return Err(_support::ParseError::conformance_error("schema.NamedAlternative")); }
-        let _tmp1 = (&_tmp0[0]).value().to_string()?;
-        let _tmp2 = Pattern::parse(_ctxt, (&_tmp0[1]))?;
-        Ok(NamedAlternative {variant_label: _tmp1.clone(), pattern: _tmp2})
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for NamedAlternative<_D> {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
+        let mut _tmp0 = _support::_expect(value.to_sequence())?;
+        let _tmp1 = &_tmp0.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.NamedAlternative"))?;
+        let _tmp2 = _support::_expect(_tmp1.to_str())?.into_owned();
+        let _tmp3 = &_tmp0.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.NamedAlternative"))?;
+        let _tmp4 = Pattern::parse(_ctxt, &_tmp3)?;
+        Ok(NamedAlternative {variant_label: _tmp2, pattern: _tmp4})
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for NamedAlternative<_Value> {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for NamedAlternative<_D> {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         let NamedAlternative {variant_label: _tmp0, pattern: _tmp1} = self;
         {
-            let mut _tmp2 = std::vec::Vec::new();
-            _tmp2.push(preserves::value::Value::from(_tmp0).wrap());
+            let mut _tmp2 = std::vec::Vec::<preserves2::Value<_D>>::new();
+            _tmp2.push(preserves2::Value::new(_tmp0.clone()));
             _tmp2.push(_tmp1.unparse(_ctxt));
-            preserves::value::Value::Sequence(_tmp2).wrap()
+            preserves2::Value::new(_tmp2)
         }
     }
 }
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
-pub enum NamedPattern<_Value: preserves::value::NestedValue = preserves::value::IOValue> {
-    Named(std::boxed::Box<Binding<_Value>>),
-    Anonymous(std::boxed::Box<Pattern<_Value>>)
+pub enum NamedPattern<_D: preserves2::Domain = preserves2::IOValue> {
+    Named(std::boxed::Box<Binding<_D>>),
+    Anonymous(std::boxed::Box<Pattern<_D>>)
 }
 
-impl<_Value: preserves::value::NestedValue> preserves::value::Domain for NamedPattern<_Value> {}
-
-fn read_named_pattern_named<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<NamedPattern<_Value>, _support::ParseError> {
+fn read_named_pattern_named<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<NamedPattern<_D>> {
     let _tmp0 = Binding::deserialize(r)?;
     Ok(NamedPattern::Named(std::boxed::Box::new(_tmp0)))
 }
 
-fn read_named_pattern_anonymous<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<NamedPattern<_Value>, _support::ParseError> {
+fn read_named_pattern_anonymous<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<NamedPattern<_D>> {
     let _tmp0 = Pattern::deserialize(r)?;
     Ok(NamedPattern::Anonymous(std::boxed::Box::new(_tmp0)))
 }
 
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for NamedPattern<_Value> {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
+impl<_D: preserves2::Domain> _support::Deserialize for NamedPattern<_D> {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
         let _mark = r.mark()?;
-        match read_named_pattern_named(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_named_pattern_anonymous(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        Err(_support::ParseError::conformance_error("schema.NamedPattern"))
+        match read_named_pattern_named(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_named_pattern_anonymous(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        Err(_support::SyntaxError::new(None, "schema.NamedPattern"))
     }
 }
 
-fn parse_named_pattern_named<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<NamedPattern<_Value>, _support::ParseError> {
-    let _tmp0 = Binding::parse(_ctxt, value)?;
+fn parse_named_pattern_named<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<NamedPattern<_D>> {
+    let _tmp0 = Binding::parse(_ctxt, &value)?;
     Ok(NamedPattern::Named(std::boxed::Box::new(_tmp0)))
 }
 
-fn parse_named_pattern_anonymous<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<NamedPattern<_Value>, _support::ParseError> {
-    let _tmp0 = Pattern::parse(_ctxt, value)?;
+fn parse_named_pattern_anonymous<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<NamedPattern<_D>> {
+    let _tmp0 = Pattern::parse(_ctxt, &value)?;
     Ok(NamedPattern::Anonymous(std::boxed::Box::new(_tmp0)))
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for NamedPattern<_Value> {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for NamedPattern<_D> {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
         if let Ok(r) = parse_named_pattern_named(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_named_pattern_anonymous(_ctxt, value) { return Ok(r); }
-        Err(_support::ParseError::conformance_error("schema.NamedPattern"))
+        Err(_support::SyntaxError::new(None, "schema.NamedPattern"))
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for NamedPattern<_Value> {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for NamedPattern<_D> {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         match self {
             NamedPattern::Named(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
             NamedPattern::Anonymous(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
@@ -1220,68 +1029,50 @@ impl<
 }
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
-pub enum NamedSimplePattern<_Value: preserves::value::NestedValue = preserves::value::IOValue> {
-    Named(std::boxed::Box<Binding<_Value>>),
-    Anonymous(std::boxed::Box<SimplePattern<_Value>>)
+pub enum NamedSimplePattern<_D: preserves2::Domain = preserves2::IOValue> {
+    Named(std::boxed::Box<Binding<_D>>),
+    Anonymous(std::boxed::Box<SimplePattern<_D>>)
 }
 
-impl<_Value: preserves::value::NestedValue> preserves::value::Domain for NamedSimplePattern<_Value> {}
-
-fn read_named_simple_pattern_named<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<NamedSimplePattern<_Value>, _support::ParseError> {
+fn read_named_simple_pattern_named<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<NamedSimplePattern<_D>> {
     let _tmp0 = Binding::deserialize(r)?;
     Ok(NamedSimplePattern::Named(std::boxed::Box::new(_tmp0)))
 }
 
-fn read_named_simple_pattern_anonymous<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<NamedSimplePattern<_Value>, _support::ParseError> {
+fn read_named_simple_pattern_anonymous<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<NamedSimplePattern<_D>> {
     let _tmp0 = SimplePattern::deserialize(r)?;
     Ok(NamedSimplePattern::Anonymous(std::boxed::Box::new(_tmp0)))
 }
 
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for NamedSimplePattern<_Value> {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
+impl<_D: preserves2::Domain> _support::Deserialize for NamedSimplePattern<_D> {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
         let _mark = r.mark()?;
-        match read_named_simple_pattern_named(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_named_simple_pattern_anonymous(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        Err(_support::ParseError::conformance_error("schema.NamedSimplePattern"))
+        match read_named_simple_pattern_named(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_named_simple_pattern_anonymous(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        Err(_support::SyntaxError::new(None, "schema.NamedSimplePattern"))
     }
 }
 
-fn parse_named_simple_pattern_named<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<NamedSimplePattern<_Value>, _support::ParseError> {
-    let _tmp0 = Binding::parse(_ctxt, value)?;
+fn parse_named_simple_pattern_named<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<NamedSimplePattern<_D>> {
+    let _tmp0 = Binding::parse(_ctxt, &value)?;
     Ok(NamedSimplePattern::Named(std::boxed::Box::new(_tmp0)))
 }
 
-fn parse_named_simple_pattern_anonymous<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<NamedSimplePattern<_Value>, _support::ParseError> {
-    let _tmp0 = SimplePattern::parse(_ctxt, value)?;
+fn parse_named_simple_pattern_anonymous<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<NamedSimplePattern<_D>> {
+    let _tmp0 = SimplePattern::parse(_ctxt, &value)?;
     Ok(NamedSimplePattern::Anonymous(std::boxed::Box::new(_tmp0)))
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for NamedSimplePattern<_Value> {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for NamedSimplePattern<_D> {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
         if let Ok(r) = parse_named_simple_pattern_named(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_named_simple_pattern_anonymous(_ctxt, value) { return Ok(r); }
-        Err(_support::ParseError::conformance_error("schema.NamedSimplePattern"))
+        Err(_support::SyntaxError::new(None, "schema.NamedSimplePattern"))
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for NamedSimplePattern<_Value> {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for NamedSimplePattern<_D> {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         match self {
             NamedSimplePattern::Named(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
             NamedSimplePattern::Anonymous(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
@@ -1290,68 +1081,50 @@ impl<
 }
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
-pub enum Pattern<_Value: preserves::value::NestedValue = preserves::value::IOValue> {
-    SimplePattern(std::boxed::Box<SimplePattern<_Value>>),
-    CompoundPattern(std::boxed::Box<CompoundPattern<_Value>>)
+pub enum Pattern<_D: preserves2::Domain = preserves2::IOValue> {
+    SimplePattern(std::boxed::Box<SimplePattern<_D>>),
+    CompoundPattern(std::boxed::Box<CompoundPattern<_D>>)
 }
 
-impl<_Value: preserves::value::NestedValue> preserves::value::Domain for Pattern<_Value> {}
-
-fn read_pattern_simple_pattern<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Pattern<_Value>, _support::ParseError> {
+fn read_pattern_simple_pattern<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<Pattern<_D>> {
     let _tmp0 = SimplePattern::deserialize(r)?;
     Ok(Pattern::SimplePattern(std::boxed::Box::new(_tmp0)))
 }
 
-fn read_pattern_compound_pattern<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Pattern<_Value>, _support::ParseError> {
+fn read_pattern_compound_pattern<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<Pattern<_D>> {
     let _tmp0 = CompoundPattern::deserialize(r)?;
     Ok(Pattern::CompoundPattern(std::boxed::Box::new(_tmp0)))
 }
 
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Pattern<_Value> {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
+impl<_D: preserves2::Domain> _support::Deserialize for Pattern<_D> {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
         let _mark = r.mark()?;
-        match read_pattern_simple_pattern(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_pattern_compound_pattern(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        Err(_support::ParseError::conformance_error("schema.Pattern"))
+        match read_pattern_simple_pattern(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_pattern_compound_pattern(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        Err(_support::SyntaxError::new(None, "schema.Pattern"))
     }
 }
 
-fn parse_pattern_simple_pattern<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<Pattern<_Value>, _support::ParseError> {
-    let _tmp0 = SimplePattern::parse(_ctxt, value)?;
+fn parse_pattern_simple_pattern<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Pattern<_D>> {
+    let _tmp0 = SimplePattern::parse(_ctxt, &value)?;
     Ok(Pattern::SimplePattern(std::boxed::Box::new(_tmp0)))
 }
 
-fn parse_pattern_compound_pattern<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<Pattern<_Value>, _support::ParseError> {
-    let _tmp0 = CompoundPattern::parse(_ctxt, value)?;
+fn parse_pattern_compound_pattern<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Pattern<_D>> {
+    let _tmp0 = CompoundPattern::parse(_ctxt, &value)?;
     Ok(Pattern::CompoundPattern(std::boxed::Box::new(_tmp0)))
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for Pattern<_Value> {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for Pattern<_D> {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
         if let Ok(r) = parse_pattern_simple_pattern(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_pattern_compound_pattern(_ctxt, value) { return Ok(r); }
-        Err(_support::ParseError::conformance_error("schema.Pattern"))
+        Err(_support::SyntaxError::new(None, "schema.Pattern"))
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for Pattern<_Value> {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for Pattern<_D> {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         match self {
             Pattern::SimplePattern(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
             Pattern::CompoundPattern(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
@@ -1365,483 +1138,439 @@ pub struct Ref {
     pub name: std::string::String
 }
 
-impl preserves::value::Domain for Ref {}
-
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Ref {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
-        r.open_record(None)?;
+impl _support::Deserialize for Ref {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
+        r.open_record()?;
         let mut _tmp0 = _support::B::Type::default();
-        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {return Err(_support::ParseError::conformance_error("schema.Ref"));}
-        match r.next_token(true)? {
-            preserves::value::Token::Atom(v) => match v.value() {
-                preserves::value::Value::Symbol(w) if w == "ref" => {}
-                _ => return Err(_support::ParseError::conformance_error("schema.Ref"))?,
+        _tmp0.shift(Some(_support::B::Item::RecordLabel));
+        r.boundary(&_tmp0)?;
+        match r.next_full_token()? {
+            preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "ref" => {}
+            _ => {
+                return Err(_support::SyntaxError::new(None, "schema.Ref"))
             }
-            _ => return Err(_support::ParseError::conformance_error("schema.Ref"))?,
         }
         let _tmp1 = ();
-        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Ref"));}
+        _tmp0.shift(Some(_support::B::Item::RecordField));
+        r.boundary(&_tmp0)?;
         let _tmp2 = ModulePath::deserialize(r)?;
-        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Ref"));}
+        _tmp0.shift(Some(_support::B::Item::RecordField));
+        r.boundary(&_tmp0)?;
         let _tmp3 = r.next_symbol()?.into_owned();
-        r.ensure_complete(_tmp0)?;
+        r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
         Ok(Ref {module: _tmp2, name: _tmp3})
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for Ref {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
-        let _tmp0 = value.value().to_record(None)?;
-        if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_15_REF { return Err(_support::ParseError::conformance_error("schema.Ref")); }
-        let _tmp1 = ();
-        if _tmp0.fields().len() < 2 { return Err(_support::ParseError::conformance_error("schema.Ref")); }
-        let _tmp2 = ModulePath::parse(_ctxt, (&_tmp0.fields()[0]))?;
-        let _tmp3 = (&_tmp0.fields()[1]).value().to_symbol()?;
-        Ok(Ref {module: _tmp2, name: _tmp3.clone()})
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for Ref {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
+        if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.Ref"))?}
+        let _tmp0 = &value.label();
+        let mut _tmp1 = value.iter();
+        if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_15_REF { return Err(_support::SyntaxError::new(None, "schema.Ref")); }
+        let _tmp2 = ();
+        let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.Ref"))?;
+        let _tmp4 = ModulePath::parse(_ctxt, &_tmp3)?;
+        let _tmp5 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.Ref"))?;
+        let _tmp6 = _support::_expect(_tmp5.to_symbol())?.into_owned();
+        Ok(Ref {module: _tmp4, name: _tmp6})
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for Ref {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for Ref {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         let Ref {module: _tmp0, name: _tmp1} = self;
         {
-            let mut _tmp2 = preserves::value::Record(vec![(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_15_REF).clone()]);
-            _tmp2.fields_vec_mut().push(_tmp0.unparse(_ctxt));
-            _tmp2.fields_vec_mut().push(preserves::value::Value::symbol(_tmp1).wrap());
-            _tmp2.finish().wrap()
+            let mut _tmp2 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_15_REF).clone()]);
+            _tmp2._vec_mut().push(_tmp0.unparse(_ctxt));
+            _tmp2._vec_mut().push(preserves2::Value::new(preserves2::Symbol::new(_tmp1.clone())));
+            preserves2::Value::new(_tmp2)
         }
     }
 }
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
-pub struct Schema<_Value: preserves::value::NestedValue = preserves::value::IOValue> {
-    pub definitions: Definitions<_Value>,
+pub struct Schema<_D: preserves2::Domain = preserves2::IOValue> {
+    pub definitions: Definitions<_D>,
     pub embedded_type: EmbeddedTypeName,
     pub version: Version
 }
 
-impl<_Value: preserves::value::NestedValue> preserves::value::Domain for Schema<_Value> {}
-
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Schema<_Value> {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
-        r.open_record(None)?;
+impl<_D: preserves2::Domain> _support::Deserialize for Schema<_D> {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
+        r.open_record()?;
         let mut _tmp0 = _support::B::Type::default();
-        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {return Err(_support::ParseError::conformance_error("schema.Schema"));}
-        match r.next_token(true)? {
-            preserves::value::Token::Atom(v) => match v.value() {
-                preserves::value::Value::Symbol(w) if w == "schema" => {}
-                _ => return Err(_support::ParseError::conformance_error("schema.Schema"))?,
+        _tmp0.shift(Some(_support::B::Item::RecordLabel));
+        r.boundary(&_tmp0)?;
+        match r.next_full_token()? {
+            preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "schema" => {}
+            _ => {
+                return Err(_support::SyntaxError::new(None, "schema.Schema"))
             }
-            _ => return Err(_support::ParseError::conformance_error("schema.Schema"))?,
         }
         let _tmp1 = ();
-        if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {return Err(_support::ParseError::conformance_error("schema.Schema"));}
+        _tmp0.shift(Some(_support::B::Item::RecordField));
+        r.boundary(&_tmp0)?;
         r.open_dictionary()?;
         let mut _tmp2 = _support::B::Type::default();
-        let mut _tmp3 = None;
-        let mut _tmp4 = None;
-        let mut _tmp5 = None;
-        while !r.close_compound(&mut _tmp2)? {
-            if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryKey)? {return Err(_support::ParseError::conformance_error("schema.Schema"));}
-            match r.next_token(true)? {
-                preserves::value::Token::Atom(v) => match v.value() {
-                    preserves::value::Value::Symbol(w) if w == "definitions" => {
-                        if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryValue)? {return Err(_support::ParseError::conformance_error("schema.Schema"));}
-                        _tmp3 = Some(Definitions::deserialize(r)?);
-                        continue;
-                    }
-                    preserves::value::Value::Symbol(w) if w == "embeddedType" => {
-                        if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryValue)? {return Err(_support::ParseError::conformance_error("schema.Schema"));}
-                        _tmp4 = Some(EmbeddedTypeName::deserialize(r)?);
-                        continue;
-                    }
-                    preserves::value::Value::Symbol(w) if w == "version" => {
-                        if !r.expect_boundary(&mut _tmp2, &_support::B::Item::DictionaryValue)? {return Err(_support::ParseError::conformance_error("schema.Schema"));}
-                        _tmp5 = Some(Version::deserialize(r)?);
-                        continue;
-                    }
-                    _ => return Err(_support::ParseError::conformance_error("schema.Schema"))?,
+        let mut _tmp6 = None;
+        let mut _tmp7 = None;
+        let mut _tmp8 = None;
+        let mut _tmp3 = false;
+        let mut _tmp4 = false;
+        let mut _tmp5 = false;
+        while !r.close_compound(&mut _tmp2, &_support::B::Item::DictionaryKey)? {
+            match r.next_full_token()? {
+                preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "definitions" => {
+                    _tmp2.shift(Some(_support::B::Item::DictionaryValue));
+                    r.boundary(&_tmp2)?;
+                    _tmp6 = Some(Definitions::deserialize(r)?);
+                    _tmp3 = true;
+                    continue;
                 }
-                _ => return Err(_support::ParseError::conformance_error("schema.Schema"))?,
+                preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "embeddedType" => {
+                    _tmp2.shift(Some(_support::B::Item::DictionaryValue));
+                    r.boundary(&_tmp2)?;
+                    _tmp7 = Some(EmbeddedTypeName::deserialize(r)?);
+                    _tmp4 = true;
+                    continue;
+                }
+                preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "version" => {
+                    _tmp2.shift(Some(_support::B::Item::DictionaryValue));
+                    r.boundary(&_tmp2)?;
+                    _tmp8 = Some(Version::deserialize(r)?);
+                    _tmp5 = true;
+                    continue;
+                }
+                preserves2::reader::FullToken::Atom(_) => {
+                    _tmp2.shift(Some(_support::B::Item::DictionaryValue));
+                    r.boundary(&_tmp2)?;
+                    r.skip_value()?;
+                    continue;
+                }
+                preserves2::reader::FullToken::Embedded | preserves2::reader::FullToken::Compound(_) => {
+                    r.skip_value()?;
+                    _tmp2.shift(Some(_support::B::Item::DictionaryValue));
+                    r.boundary(&_tmp2)?;
+                    r.skip_value()?;
+                    continue;
+                }
+                preserves2::reader::FullToken::End => return Err(_support::SyntaxError::new(None, "schema.Schema"))
             }
         }
-        r.ensure_complete(_tmp0)?;
+        if !_tmp3 { return Err(_support::SyntaxError::new(None, "schema.Schema")); }
+        if !_tmp4 { return Err(_support::SyntaxError::new(None, "schema.Schema")); }
+        if !_tmp5 { return Err(_support::SyntaxError::new(None, "schema.Schema")); }
+        r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
         Ok(Schema {
-            definitions: _tmp3.ok_or_else(|| _support::ParseError::conformance_error("schema.Schema"))?,
-            embedded_type: _tmp4.ok_or_else(|| _support::ParseError::conformance_error("schema.Schema"))?,
-            version: _tmp5.ok_or_else(|| _support::ParseError::conformance_error("schema.Schema"))?
+            definitions: _tmp6.ok_or_else(|| _support::SyntaxError::new(None, "schema.Schema"))?,
+            embedded_type: _tmp7.ok_or_else(|| _support::SyntaxError::new(None, "schema.Schema"))?,
+            version: _tmp8.ok_or_else(|| _support::SyntaxError::new(None, "schema.Schema"))?
         })
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for Schema<_Value> {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
-        let _tmp0 = value.value().to_record(None)?;
-        if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_16_SCHEMA { return Err(_support::ParseError::conformance_error("schema.Schema")); }
-        let _tmp1 = ();
-        if _tmp0.fields().len() < 1 { return Err(_support::ParseError::conformance_error("schema.Schema")); }
-        let _tmp2 = (&_tmp0.fields()[0]).value().to_dictionary()?;
-        let _tmp3 = _tmp2.get(
-            &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_17_DEFINITIONS
-        ).ok_or_else(|| _support::ParseError::conformance_error("schema.Schema"))?;
-        let _tmp4 = Definitions::parse(_ctxt, _tmp3)?;
-        let _tmp5 = _tmp2.get(
-            &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_18_EMBEDDED_TYPE
-        ).ok_or_else(|| _support::ParseError::conformance_error("schema.Schema"))?;
-        let _tmp6 = EmbeddedTypeName::parse(_ctxt, _tmp5)?;
-        let _tmp7 = _tmp2.get(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_19_VERSION).ok_or_else(|| _support::ParseError::conformance_error("schema.Schema"))?;
-        let _tmp8 = Version::parse(_ctxt, _tmp7)?;
-        Ok(Schema {definitions: _tmp4, embedded_type: _tmp6, version: _tmp8})
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for Schema<_D> {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
+        if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.Schema"))?}
+        let _tmp0 = &value.label();
+        let mut _tmp1 = value.iter();
+        if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_16_SCHEMA { return Err(_support::SyntaxError::new(None, "schema.Schema")); }
+        let _tmp2 = ();
+        let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.Schema"))?;
+        let _tmp4 = _tmp3;
+        let _tmp5 = &_tmp4.get(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_17_DEFINITIONS).ok_or_else(|| _support::SyntaxError::new(None, "schema.Schema"))?;
+        let _tmp6 = Definitions::parse(_ctxt, &_tmp5)?;
+        let _tmp7 = &_tmp4.get(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_18_EMBEDDED_TYPE).ok_or_else(|| _support::SyntaxError::new(None, "schema.Schema"))?;
+        let _tmp8 = EmbeddedTypeName::parse(_ctxt, &_tmp7)?;
+        let _tmp9 = &_tmp4.get(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_19_VERSION).ok_or_else(|| _support::SyntaxError::new(None, "schema.Schema"))?;
+        let _tmp10 = Version::parse(_ctxt, &_tmp9)?;
+        Ok(Schema {definitions: _tmp6, embedded_type: _tmp8, version: _tmp10})
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for Schema<_Value> {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for Schema<_D> {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         let Schema {definitions: _tmp0, embedded_type: _tmp1, version: _tmp2} = self;
         {
-            let mut _tmp3 = preserves::value::Record(vec![(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_16_SCHEMA).clone()]);
-            _tmp3.fields_vec_mut().push(
+            let mut _tmp3 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_16_SCHEMA).clone()]);
+            _tmp3._vec_mut().push(
                 {
-                    let mut _tmp4 = preserves::value::Map::new();
+                    let mut _tmp4 = preserves2::Map::<preserves2::Value<_D>,preserves2::Value<_D>>::new();
                     _tmp4.insert(
-                        (
-                            &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_17_DEFINITIONS
-                        ).clone(),
+                        (&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_17_DEFINITIONS).clone(),
                         _tmp0.unparse(_ctxt)
                     );
                     _tmp4.insert(
-                        (
-                            &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_18_EMBEDDED_TYPE
-                        ).clone(),
+                        (&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_18_EMBEDDED_TYPE).clone(),
                         _tmp1.unparse(_ctxt)
                     );
                     _tmp4.insert(
-                        (&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_19_VERSION).clone(),
+                        (&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_19_VERSION).clone(),
                         _tmp2.unparse(_ctxt)
                     );
-                    preserves::value::Value::Dictionary(_tmp4).wrap()
+                    preserves2::Value::new(_tmp4)
                 }
             );
-            _tmp3.finish().wrap()
+            preserves2::Value::new(_tmp3)
         }
     }
 }
 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
-pub enum SimplePattern<_Value: preserves::value::NestedValue = preserves::value::IOValue> {
+pub enum SimplePattern<_D: preserves2::Domain = preserves2::IOValue> {
     Any,
     Atom {
         atom_kind: std::boxed::Box<AtomKind>
     },
     Embedded {
-        interface: std::boxed::Box<SimplePattern<_Value>>
+        interface: std::boxed::Box<SimplePattern<_D>>
     },
     Lit {
-        value: _Value
+        value: preserves2::Value<_D>
     },
     Seqof {
-        pattern: std::boxed::Box<SimplePattern<_Value>>
+        pattern: std::boxed::Box<SimplePattern<_D>>
     },
     Setof {
-        pattern: std::boxed::Box<SimplePattern<_Value>>
+        pattern: std::boxed::Box<SimplePattern<_D>>
     },
     Dictof {
-        key: std::boxed::Box<SimplePattern<_Value>>,
-        value: std::boxed::Box<SimplePattern<_Value>>
+        key: std::boxed::Box<SimplePattern<_D>>,
+        value: std::boxed::Box<SimplePattern<_D>>
     },
     Ref(std::boxed::Box<Ref>)
 }
 
-impl<_Value: preserves::value::NestedValue> preserves::value::Domain for SimplePattern<_Value> {}
-
-fn read_simple_pattern_any<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "any" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::any"))?,
+fn read_simple_pattern_any<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "any" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.SimplePattern::any"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::any"))?,
     }
     let _tmp0 = ();
     Ok(SimplePattern::Any)
 }
 
-fn read_simple_pattern_atom<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
-    r.open_record(None)?;
+fn read_simple_pattern_atom<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
+    r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
-        return Err(_support::ParseError::conformance_error("schema.SimplePattern::atom"));
-    }
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "atom" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::atom"))?,
+    _tmp0.shift(Some(_support::B::Item::RecordLabel));
+    r.boundary(&_tmp0)?;
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "atom" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.SimplePattern::atom"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::atom"))?,
     }
     let _tmp1 = ();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
-        return Err(_support::ParseError::conformance_error("schema.SimplePattern::atom"));
-    }
+    _tmp0.shift(Some(_support::B::Item::RecordField));
+    r.boundary(&_tmp0)?;
     let _tmp2 = AtomKind::deserialize(r)?;
-    r.ensure_complete(_tmp0)?;
+    r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(SimplePattern::Atom {atom_kind: std::boxed::Box::new(_tmp2)})
 }
 
-fn read_simple_pattern_embedded<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
-    r.open_record(None)?;
+fn read_simple_pattern_embedded<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
+    r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
-        return Err(_support::ParseError::conformance_error("schema.SimplePattern::embedded"));
-    }
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "embedded" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::embedded"))?,
+    _tmp0.shift(Some(_support::B::Item::RecordLabel));
+    r.boundary(&_tmp0)?;
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "embedded" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.SimplePattern::embedded"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::embedded"))?,
     }
     let _tmp1 = ();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
-        return Err(_support::ParseError::conformance_error("schema.SimplePattern::embedded"));
-    }
+    _tmp0.shift(Some(_support::B::Item::RecordField));
+    r.boundary(&_tmp0)?;
     let _tmp2 = SimplePattern::deserialize(r)?;
-    r.ensure_complete(_tmp0)?;
+    r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(SimplePattern::Embedded {interface: std::boxed::Box::new(_tmp2)})
 }
 
-fn read_simple_pattern_lit<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
-    r.open_record(None)?;
+fn read_simple_pattern_lit<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
+    r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
-        return Err(_support::ParseError::conformance_error("schema.SimplePattern::lit"));
-    }
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "lit" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::lit"))?,
+    _tmp0.shift(Some(_support::B::Item::RecordLabel));
+    r.boundary(&_tmp0)?;
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "lit" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.SimplePattern::lit"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::lit"))?,
     }
     let _tmp1 = ();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
-        return Err(_support::ParseError::conformance_error("schema.SimplePattern::lit"));
-    }
-    let _tmp2 = r.demand_next(true)?;
-    r.ensure_complete(_tmp0)?;
+    _tmp0.shift(Some(_support::B::Item::RecordField));
+    r.boundary(&_tmp0)?;
+    let _tmp2 = <R::ValueReader<_D> as preserves2::ValueReader<_D>>::read(r, true)?;
+    r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(SimplePattern::Lit {value: _tmp2})
 }
 
-fn read_simple_pattern_seqof<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
-    r.open_record(None)?;
+fn read_simple_pattern_seqof<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
+    r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
-        return Err(_support::ParseError::conformance_error("schema.SimplePattern::seqof"));
-    }
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "seqof" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::seqof"))?,
+    _tmp0.shift(Some(_support::B::Item::RecordLabel));
+    r.boundary(&_tmp0)?;
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "seqof" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.SimplePattern::seqof"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::seqof"))?,
     }
     let _tmp1 = ();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
-        return Err(_support::ParseError::conformance_error("schema.SimplePattern::seqof"));
-    }
+    _tmp0.shift(Some(_support::B::Item::RecordField));
+    r.boundary(&_tmp0)?;
     let _tmp2 = SimplePattern::deserialize(r)?;
-    r.ensure_complete(_tmp0)?;
+    r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(SimplePattern::Seqof {pattern: std::boxed::Box::new(_tmp2)})
 }
 
-fn read_simple_pattern_setof<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
-    r.open_record(None)?;
+fn read_simple_pattern_setof<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
+    r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
-        return Err(_support::ParseError::conformance_error("schema.SimplePattern::setof"));
-    }
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "setof" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::setof"))?,
+    _tmp0.shift(Some(_support::B::Item::RecordLabel));
+    r.boundary(&_tmp0)?;
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "setof" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.SimplePattern::setof"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::setof"))?,
     }
     let _tmp1 = ();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
-        return Err(_support::ParseError::conformance_error("schema.SimplePattern::setof"));
-    }
+    _tmp0.shift(Some(_support::B::Item::RecordField));
+    r.boundary(&_tmp0)?;
     let _tmp2 = SimplePattern::deserialize(r)?;
-    r.ensure_complete(_tmp0)?;
+    r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(SimplePattern::Setof {pattern: std::boxed::Box::new(_tmp2)})
 }
 
-fn read_simple_pattern_dictof<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
-    r.open_record(None)?;
+fn read_simple_pattern_dictof<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
+    r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordLabel)? {
-        return Err(_support::ParseError::conformance_error("schema.SimplePattern::dictof"));
-    }
-    match r.next_token(true)? {
-        preserves::value::Token::Atom(v) => match v.value() {
-            preserves::value::Value::Symbol(w) if w == "dictof" => {}
-            _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::dictof"))?,
+    _tmp0.shift(Some(_support::B::Item::RecordLabel));
+    r.boundary(&_tmp0)?;
+    match r.next_full_token()? {
+        preserves2::reader::FullToken::Atom(preserves2::Atom::Symbol(w)) if w == "dictof" => {}
+        _ => {
+            return Err(_support::SyntaxError::new(None, "schema.SimplePattern::dictof"))
         }
-        _ => return Err(_support::ParseError::conformance_error("schema.SimplePattern::dictof"))?,
     }
     let _tmp1 = ();
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
-        return Err(_support::ParseError::conformance_error("schema.SimplePattern::dictof"));
-    }
+    _tmp0.shift(Some(_support::B::Item::RecordField));
+    r.boundary(&_tmp0)?;
     let _tmp2 = SimplePattern::deserialize(r)?;
-    if !r.expect_boundary(&mut _tmp0, &_support::B::Item::RecordField)? {
-        return Err(_support::ParseError::conformance_error("schema.SimplePattern::dictof"));
-    }
+    _tmp0.shift(Some(_support::B::Item::RecordField));
+    r.boundary(&_tmp0)?;
     let _tmp3 = SimplePattern::deserialize(r)?;
-    r.ensure_complete(_tmp0)?;
+    r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(SimplePattern::Dictof {key: std::boxed::Box::new(_tmp2), value: std::boxed::Box::new(_tmp3)})
 }
 
-fn read_simple_pattern_ref<'de, _Value: preserves::value::NestedValue, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
+fn read_simple_pattern_ref<'de, R: _support::Reader<'de>, _D: preserves2::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
     let _tmp0 = Ref::deserialize(r)?;
     Ok(SimplePattern::Ref(std::boxed::Box::new(_tmp0)))
 }
 
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for SimplePattern<_Value> {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
+impl<_D: preserves2::Domain> _support::Deserialize for SimplePattern<_D> {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
         let _mark = r.mark()?;
-        match read_simple_pattern_any(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_simple_pattern_atom(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_simple_pattern_embedded(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_simple_pattern_lit(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_simple_pattern_seqof(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_simple_pattern_setof(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_simple_pattern_dictof(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        match read_simple_pattern_ref(r) { Err(e) if e.is_conformance_error() => r.restore(&_mark)?, result => return result }
-        Err(_support::ParseError::conformance_error("schema.SimplePattern"))
+        match read_simple_pattern_any(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_simple_pattern_atom(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_simple_pattern_embedded(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_simple_pattern_lit(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_simple_pattern_seqof(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_simple_pattern_setof(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_simple_pattern_dictof(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_simple_pattern_ref(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        Err(_support::SyntaxError::new(None, "schema.SimplePattern"))
     }
 }
 
-fn parse_simple_pattern_any<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
-    if value != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_20_ANY { return Err(_support::ParseError::conformance_error("schema.SimplePattern::any")); }
+fn parse_simple_pattern_any<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<SimplePattern<_D>> {
+    if value != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_20_ANY { return Err(_support::SyntaxError::new(None, "schema.SimplePattern::any")); }
     let _tmp0 = ();
     Ok(SimplePattern::Any)
 }
 
-fn parse_simple_pattern_atom<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
-    let _tmp0 = value.value().to_record(None)?;
-    if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_21_ATOM { return Err(_support::ParseError::conformance_error("schema.SimplePattern::atom")); }
-    let _tmp1 = ();
-    if _tmp0.fields().len() < 1 { return Err(_support::ParseError::conformance_error("schema.SimplePattern::atom")); }
-    let _tmp2 = AtomKind::parse(_ctxt, (&_tmp0.fields()[0]))?;
-    Ok(SimplePattern::Atom {atom_kind: std::boxed::Box::new(_tmp2)})
+fn parse_simple_pattern_atom<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<SimplePattern<_D>> {
+    if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.SimplePattern::atom"))?}
+    let _tmp0 = &value.label();
+    let mut _tmp1 = value.iter();
+    if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_21_ATOM { return Err(_support::SyntaxError::new(None, "schema.SimplePattern::atom")); }
+    let _tmp2 = ();
+    let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.SimplePattern::atom"))?;
+    let _tmp4 = AtomKind::parse(_ctxt, &_tmp3)?;
+    Ok(SimplePattern::Atom {atom_kind: std::boxed::Box::new(_tmp4)})
 }
 
-fn parse_simple_pattern_embedded<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
-    let _tmp0 = value.value().to_record(None)?;
-    if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_22_EMBEDDED { return Err(_support::ParseError::conformance_error("schema.SimplePattern::embedded")); }
-    let _tmp1 = ();
-    if _tmp0.fields().len() < 1 { return Err(_support::ParseError::conformance_error("schema.SimplePattern::embedded")); }
-    let _tmp2 = SimplePattern::parse(_ctxt, (&_tmp0.fields()[0]))?;
-    Ok(SimplePattern::Embedded {interface: std::boxed::Box::new(_tmp2)})
+fn parse_simple_pattern_embedded<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<SimplePattern<_D>> {
+    if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.SimplePattern::embedded"))?}
+    let _tmp0 = &value.label();
+    let mut _tmp1 = value.iter();
+    if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_22_EMBEDDED { return Err(_support::SyntaxError::new(None, "schema.SimplePattern::embedded")); }
+    let _tmp2 = ();
+    let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.SimplePattern::embedded"))?;
+    let _tmp4 = SimplePattern::parse(_ctxt, &_tmp3)?;
+    Ok(SimplePattern::Embedded {interface: std::boxed::Box::new(_tmp4)})
 }
 
-fn parse_simple_pattern_lit<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
-    let _tmp0 = value.value().to_record(None)?;
-    if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_23_LIT { return Err(_support::ParseError::conformance_error("schema.SimplePattern::lit")); }
-    let _tmp1 = ();
-    if _tmp0.fields().len() < 1 { return Err(_support::ParseError::conformance_error("schema.SimplePattern::lit")); }
-    let _tmp2 = (&_tmp0.fields()[0]);
-    Ok(SimplePattern::Lit {value: _tmp2.clone()})
+fn parse_simple_pattern_lit<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<SimplePattern<_D>> {
+    if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.SimplePattern::lit"))?}
+    let _tmp0 = &value.label();
+    let mut _tmp1 = value.iter();
+    if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_23_LIT { return Err(_support::SyntaxError::new(None, "schema.SimplePattern::lit")); }
+    let _tmp2 = ();
+    let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.SimplePattern::lit"))?;
+    let _tmp4 = _tmp3;
+    Ok(SimplePattern::Lit {value: _tmp4.clone()})
 }
 
-fn parse_simple_pattern_seqof<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
-    let _tmp0 = value.value().to_record(None)?;
-    if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_24_SEQOF { return Err(_support::ParseError::conformance_error("schema.SimplePattern::seqof")); }
-    let _tmp1 = ();
-    if _tmp0.fields().len() < 1 { return Err(_support::ParseError::conformance_error("schema.SimplePattern::seqof")); }
-    let _tmp2 = SimplePattern::parse(_ctxt, (&_tmp0.fields()[0]))?;
-    Ok(SimplePattern::Seqof {pattern: std::boxed::Box::new(_tmp2)})
+fn parse_simple_pattern_seqof<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<SimplePattern<_D>> {
+    if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.SimplePattern::seqof"))?}
+    let _tmp0 = &value.label();
+    let mut _tmp1 = value.iter();
+    if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_24_SEQOF { return Err(_support::SyntaxError::new(None, "schema.SimplePattern::seqof")); }
+    let _tmp2 = ();
+    let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.SimplePattern::seqof"))?;
+    let _tmp4 = SimplePattern::parse(_ctxt, &_tmp3)?;
+    Ok(SimplePattern::Seqof {pattern: std::boxed::Box::new(_tmp4)})
 }
 
-fn parse_simple_pattern_setof<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
-    let _tmp0 = value.value().to_record(None)?;
-    if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_25_SETOF { return Err(_support::ParseError::conformance_error("schema.SimplePattern::setof")); }
-    let _tmp1 = ();
-    if _tmp0.fields().len() < 1 { return Err(_support::ParseError::conformance_error("schema.SimplePattern::setof")); }
-    let _tmp2 = SimplePattern::parse(_ctxt, (&_tmp0.fields()[0]))?;
-    Ok(SimplePattern::Setof {pattern: std::boxed::Box::new(_tmp2)})
+fn parse_simple_pattern_setof<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<SimplePattern<_D>> {
+    if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.SimplePattern::setof"))?}
+    let _tmp0 = &value.label();
+    let mut _tmp1 = value.iter();
+    if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_25_SETOF { return Err(_support::SyntaxError::new(None, "schema.SimplePattern::setof")); }
+    let _tmp2 = ();
+    let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.SimplePattern::setof"))?;
+    let _tmp4 = SimplePattern::parse(_ctxt, &_tmp3)?;
+    Ok(SimplePattern::Setof {pattern: std::boxed::Box::new(_tmp4)})
 }
 
-fn parse_simple_pattern_dictof<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
-    let _tmp0 = value.value().to_record(None)?;
-    if _tmp0.label() != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_26_DICTOF { return Err(_support::ParseError::conformance_error("schema.SimplePattern::dictof")); }
-    let _tmp1 = ();
-    if _tmp0.fields().len() < 2 { return Err(_support::ParseError::conformance_error("schema.SimplePattern::dictof")); }
-    let _tmp2 = SimplePattern::parse(_ctxt, (&_tmp0.fields()[0]))?;
-    let _tmp3 = SimplePattern::parse(_ctxt, (&_tmp0.fields()[1]))?;
-    Ok(SimplePattern::Dictof {key: std::boxed::Box::new(_tmp2), value: std::boxed::Box::new(_tmp3)})
+fn parse_simple_pattern_dictof<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<SimplePattern<_D>> {
+    if !value.is_record() {Err(_support::SyntaxError::new(None, "schema.SimplePattern::dictof"))?}
+    let _tmp0 = &value.label();
+    let mut _tmp1 = value.iter();
+    if _tmp0 != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_26_DICTOF { return Err(_support::SyntaxError::new(None, "schema.SimplePattern::dictof")); }
+    let _tmp2 = ();
+    let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.SimplePattern::dictof"))?;
+    let _tmp4 = SimplePattern::parse(_ctxt, &_tmp3)?;
+    let _tmp5 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.SimplePattern::dictof"))?;
+    let _tmp6 = SimplePattern::parse(_ctxt, &_tmp5)?;
+    Ok(SimplePattern::Dictof {key: std::boxed::Box::new(_tmp4), value: std::boxed::Box::new(_tmp6)})
 }
 
-fn parse_simple_pattern_ref<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
->(_ctxt: _L, value: &_Value) -> std::result::Result<SimplePattern<_Value>, _support::ParseError> {
-    let _tmp0 = Ref::parse(_ctxt, value)?;
+fn parse_simple_pattern_ref<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a>(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<SimplePattern<_D>> {
+    let _tmp0 = Ref::parse(_ctxt, &value)?;
     Ok(SimplePattern::Ref(std::boxed::Box::new(_tmp0)))
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for SimplePattern<_Value> {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for SimplePattern<_D> {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
         if let Ok(r) = parse_simple_pattern_any(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_simple_pattern_atom(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_simple_pattern_embedded(_ctxt, value) { return Ok(r); }
@@ -1850,48 +1579,44 @@ impl<
         if let Ok(r) = parse_simple_pattern_setof(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_simple_pattern_dictof(_ctxt, value) { return Ok(r); }
         if let Ok(r) = parse_simple_pattern_ref(_ctxt, value) { return Ok(r); }
-        Err(_support::ParseError::conformance_error("schema.SimplePattern"))
+        Err(_support::SyntaxError::new(None, "schema.SimplePattern"))
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for SimplePattern<_Value> {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for SimplePattern<_D> {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         match self {
-            SimplePattern::Any => (&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_20_ANY).clone(),
+            SimplePattern::Any => (&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_20_ANY).clone(),
             SimplePattern::Atom {atom_kind: _tmp0} => {
-                let mut _tmp1 = preserves::value::Record(vec![(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_21_ATOM).clone()]);
-                _tmp1.fields_vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
-                _tmp1.finish().wrap()
+                let mut _tmp1 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_21_ATOM).clone()]);
+                _tmp1._vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
+                preserves2::Value::new(_tmp1)
             },
             SimplePattern::Embedded {interface: _tmp0} => {
-                let mut _tmp1 = preserves::value::Record(vec![(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_22_EMBEDDED).clone()]);
-                _tmp1.fields_vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
-                _tmp1.finish().wrap()
+                let mut _tmp1 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_22_EMBEDDED).clone()]);
+                _tmp1._vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
+                preserves2::Value::new(_tmp1)
             },
             SimplePattern::Lit {value: _tmp0} => {
-                let mut _tmp1 = preserves::value::Record(vec![(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_23_LIT).clone()]);
-                _tmp1.fields_vec_mut().push(_tmp0.clone());
-                _tmp1.finish().wrap()
+                let mut _tmp1 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_23_LIT).clone()]);
+                _tmp1._vec_mut().push(_tmp0.clone());
+                preserves2::Value::new(_tmp1)
             },
             SimplePattern::Seqof {pattern: _tmp0} => {
-                let mut _tmp1 = preserves::value::Record(vec![(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_24_SEQOF).clone()]);
-                _tmp1.fields_vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
-                _tmp1.finish().wrap()
+                let mut _tmp1 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_24_SEQOF).clone()]);
+                _tmp1._vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
+                preserves2::Value::new(_tmp1)
             },
             SimplePattern::Setof {pattern: _tmp0} => {
-                let mut _tmp1 = preserves::value::Record(vec![(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_25_SETOF).clone()]);
-                _tmp1.fields_vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
-                _tmp1.finish().wrap()
+                let mut _tmp1 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_25_SETOF).clone()]);
+                _tmp1._vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
+                preserves2::Value::new(_tmp1)
             },
             SimplePattern::Dictof {key: _tmp0, value: _tmp1} => {
-                let mut _tmp2 = preserves::value::Record(vec![(&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_26_DICTOF).clone()]);
-                _tmp2.fields_vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
-                _tmp2.fields_vec_mut().push(_tmp1.as_ref().unparse(_ctxt));
-                _tmp2.finish().wrap()
+                let mut _tmp2 = preserves2::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_26_DICTOF).clone()]);
+                _tmp2._vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
+                _tmp2._vec_mut().push(_tmp1.as_ref().unparse(_ctxt));
+                preserves2::Value::new(_tmp2)
             },
             SimplePattern::Ref(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
         }
@@ -1901,41 +1626,30 @@ impl<
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub struct Version;
 
-impl preserves::value::Domain for Version {}
-
-impl<_Value: preserves::value::NestedValue> _support::Deserialize<_Value> for Version {
-    fn deserialize<'de, R: _support::Reader<'de, _Value>>(r: &mut R) -> std::result::Result<Self, _support::ParseError> {
-        match r.next_token(true)? {
-            preserves::value::Token::Atom(v) => match v.value() {
-                preserves::value::Value::SignedInteger(w) if *w == (1).into() => {}
-                _ => return Err(_support::ParseError::conformance_error("schema.Version"))?,
+impl _support::Deserialize for Version {
+    fn deserialize<'de, R: _support::Reader<'de>>(r: &mut R) -> _support::ReaderResult<Self> {
+        match r.next_full_token()? {
+            preserves2::reader::FullToken::Atom(preserves2::Atom::SignedInteger(w)) if *w == (1).into() => {}
+            _ => {
+                return Err(_support::SyntaxError::new(None, "schema.Version"))
             }
-            _ => return Err(_support::ParseError::conformance_error("schema.Version"))?,
         }
         let _tmp0 = ();
         Ok(Version)
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Parse<_L, _Value> for Version {
-    fn parse(_ctxt: _L, value: &_Value) -> std::result::Result<Self, _support::ParseError> {
-        if value != &<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_27_1 { return Err(_support::ParseError::conformance_error("schema.Version")); }
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Parse<_L, _D> for Version {
+    fn parse(_ctxt: _L, value: &preserves2::Value<_D>) -> _support::ReaderResult<Self> {
+        if value != &<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_27_1 { return Err(_support::SyntaxError::new(None, "schema.Version")); }
         let _tmp0 = ();
         Ok(Version)
     }
 }
 
-impl<
-    'a,
-    _L: Copy + Into<&'a crate::gen::Language<_Value>>,
-    _Value: preserves::value::NestedValue + 'a
-> _support::Unparse<_L, _Value> for Version {
-    fn unparse(&self, _ctxt: _L) -> _Value {
+impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves2::Domain + 'a> _support::Unparse<_L, _D> for Version {
+    fn unparse(&self, _ctxt: _L) -> preserves2::Value<_D> {
         let Version = self;
-        (&<_L as Into<&'a crate::gen::Language<_Value>>>::into(_ctxt).LIT_27_1).clone()
+        (&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_27_1).clone()
     }
 }

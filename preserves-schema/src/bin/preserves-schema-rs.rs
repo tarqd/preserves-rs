@@ -35,7 +35,7 @@ struct CommandLine {
     input_glob: Vec<String>,
 }
 
-fn main() -> Result<(), Error> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = CommandLine::from_args();
     let mut config = CompilerConfig::new(args.prefix);
     for alias in args.module {
@@ -45,7 +45,7 @@ fn main() -> Result<(), Error> {
                 return Err(Error::new(
                     ErrorKind::InvalidData,
                     format!("Invalid module alias: {:?}", alias),
-                ));
+                ))?;
             }
             (pieces[0], pieces[1])
         };
@@ -60,5 +60,5 @@ fn main() -> Result<(), Error> {
         &expand_inputs(&args.input_glob)?,
         &expand_inputs(&args.xref)?,
     )?;
-    compile(&config, &mut CodeCollector::files(args.output_dir))
+    Ok(compile(&config, &mut CodeCollector::files(args.output_dir))?)
 }

@@ -3,30 +3,31 @@
 
 use crate::gen::schema::*;
 
-use preserves::value::merge::merge2;
-use preserves::value::Map;
-use preserves::value::NestedValue;
-use preserves::value::Value;
+use preserves2::Domain;
+use preserves2::Map;
+use preserves2::Value;
+use preserves2::ValueImpl;
+use preserves2::merge2;
 
 /// Represents an environment mapping schema module names to [Schema] instances.
-pub type Env<V> = Map<Vec<String>, Schema<V>>;
+pub type Env<D> = Map<Vec<String>, Schema<D>>;
 
 /// Context for a given interpretation of a [Schema].
 #[derive(Debug)]
-pub struct Context<'a, V: NestedValue> {
-    pub env: &'a Env<V>,
+pub struct Context<'a, D: Domain> {
+    pub env: &'a Env<D>,
     module: Vec<String>,
 }
 
 #[derive(Debug)]
-enum DynField<V: NestedValue> {
-    Simple(V),
-    Compound(Map<V, V>),
+enum DynField<D: Domain> {
+    Simple(Value<D>),
+    Compound(Map<Value<D>, Value<D>>),
 }
 
-impl<'a, V: NestedValue> Context<'a, V> {
+impl<'a, D: Domain> Context<'a, D> {
     /// Construct a new [Context] with the given [Env].
-    pub fn new(env: &'a Env<V>) -> Self {
+    pub fn new(env: &'a Env<D>) -> Self {
         Context {
             env,
             module: Vec::new(),
@@ -35,7 +36,7 @@ impl<'a, V: NestedValue> Context<'a, V> {
 
     /// Parse `v` using the rule named `name` from the module at path `module` in `self.env`.
     /// Yields `Some(...)` if the parse succeeds, and `None` otherwise.
-    pub fn dynamic_parse(&mut self, module: &Vec<String>, name: &str, v: &V) -> Option<V> {
+    pub fn dynamic_parse(&mut self, module: &Vec<String>, name: &str, v: &Value<D>) -> Option<Value<D>> {
         let old_module =
             (module.len() > 0).then(|| std::mem::replace(&mut self.module, module.clone()));
         let schema = self.env.get(&self.module);
@@ -48,13 +49,13 @@ impl<'a, V: NestedValue> Context<'a, V> {
     }
 
     #[doc(hidden)]
-    pub fn dynamic_unparse(&mut self, _module: &Vec<String>, _name: &str, _w: &V) -> Option<V> {
+    pub fn dynamic_unparse(&mut self, _module: &Vec<String>, _name: &str, _w: &Value<D>) -> Option<Value<D>> {
         panic!("Not yet implemented");
     }
 }
 
-impl<V: NestedValue> Definition<V> {
-    fn dynamic_parse(&self, ctxt: &mut Context<V>, v: &V) -> Option<V> {
+impl<D: Domain> Definition<D> {
+    fn dynamic_parse(&self, ctxt: &mut Context<D>, v: &Value<D>) -> Option<Value<D>> {
         match self {
             Definition::Or {
                 pattern_0,
@@ -83,25 +84,25 @@ impl<V: NestedValue> Definition<V> {
     }
 }
 
-impl<V: NestedValue> NamedAlternative<V> {
-    fn dynamic_parse(&self, ctxt: &mut Context<V>, v: &V) -> Option<V> {
+impl<D: Domain> NamedAlternative<D> {
+    fn dynamic_parse(&self, ctxt: &mut Context<D>, v: &Value<D>) -> Option<Value<D>> {
         self.pattern.dynamic_parse(ctxt, v).map(|w| {
-            let mut r = Value::simple_record(&self.variant_label, 1);
+            let mut fs = Vec::new();
             match w {
-                DynField::Simple(field) => r.fields_vec_mut().push(field),
+                DynField::Simple(field) => fs.push(field),
                 DynField::Compound(fields) => {
                     if fields.len() > 0 {
-                        r.fields_vec_mut().push(V::new(fields))
+                        fs.push(Value::new(fields))
                     }
                 }
             }
-            r.finish().wrap()
+            Value::record(Value::symbol(self.variant_label.clone()), fs)
         })
     }
 }
 
-impl<V: NestedValue> NamedPattern<V> {
-    fn dynamic_parse(&self, ctxt: &mut Context<V>, v: &V) -> Option<Map<V, V>> {
+impl<D: Domain> NamedPattern<D> {
+    fn dynamic_parse(&self, ctxt: &mut Context<D>, v: &Value<D>) -> Option<Map<Value<D>, Value<D>>> {
         match self {
             NamedPattern::Named(b) => {
                 let binding = &**b;
@@ -115,8 +116,8 @@ impl<V: NestedValue> NamedPattern<V> {
     }
 }
 
-impl<V: NestedValue> NamedSimplePattern<V> {
-    fn dynamic_parse(&self, ctxt: &mut Context<V>, v: &V) -> Option<DynField<V>> {
+impl<D: Domain> NamedSimplePattern<D> {
+    fn dynamic_parse(&self, ctxt: &mut Context<D>, v: &Value<D>) -> Option<DynField<D>> {
         match self {
             NamedSimplePattern::Named(b) => {
                 let binding = &**b;
@@ -130,61 +131,46 @@ impl<V: NestedValue> NamedSimplePattern<V> {
     }
 }
 
-impl<V: NestedValue> SimplePattern<V> {
-    fn dynamic_parse(&self, ctxt: &mut Context<V>, v: &V) -> Option<DynField<V>> {
+impl<D: Domain> SimplePattern<D> {
+    fn dynamic_parse(&self, ctxt: &mut Context<D>, v: &Value<D>) -> Option<DynField<D>> {
         match self {
             SimplePattern::Any => Some(DynField::Simple(v.clone())),
             SimplePattern::Atom { atom_kind } => match &**atom_kind {
-                AtomKind::Boolean => v.value().is_boolean().then(|| DynField::Simple(v.clone())),
-                AtomKind::Double => v.value().is_double().then(|| DynField::Simple(v.clone())),
-                AtomKind::SignedInteger => v
-                    .value()
-                    .is_signedinteger()
-                    .then(|| DynField::Simple(v.clone())),
-                AtomKind::String => v.value().is_string().then(|| DynField::Simple(v.clone())),
-                AtomKind::ByteString => v
-                    .value()
-                    .is_bytestring()
-                    .then(|| DynField::Simple(v.clone())),
-                AtomKind::Symbol => v.value().is_symbol().then(|| DynField::Simple(v.clone())),
+                AtomKind::Boolean => v.as_boolean().map(|_| DynField::Simple(v.clone())),
+                AtomKind::Double => v.as_double().map(|_| DynField::Simple(v.clone())),
+                AtomKind::SignedInteger => v.as_signed_integer().map(|_| DynField::Simple(v.clone())),
+                AtomKind::String => v.as_string().map(|_| DynField::Simple(v.clone())),
+                AtomKind::ByteString => v.as_bytestring().map(|_| DynField::Simple(v.clone())),
+                AtomKind::Symbol => v.as_symbol().map(|_| DynField::Simple(v.clone())),
             },
-            SimplePattern::Embedded { .. } => {
-                v.value().is_embedded().then(|| DynField::Simple(v.clone()))
-            }
+            SimplePattern::Embedded { .. } => v.as_embedded().map(|_| DynField::Simple(v.clone())),
             SimplePattern::Lit { value } => (v == value).then(|| DynField::Compound(Map::new())),
             SimplePattern::Seqof { pattern } => v
-                .value()
-                .as_sequence()
+                .to_sequence().ok()
                 .and_then(|vs| {
-                    vs.iter()
-                        .map(|v| (**pattern).dynamic_parse(ctxt, v).map(|w| w.finish()))
-                        .collect::<Option<Vec<V>>>()
+                    vs.map(|v| (**pattern).dynamic_parse(ctxt, &v).map(|w| w.finish()))
+                        .collect::<Option<Vec<Value<D>>>>()
                 })
-                .map(|ws| DynField::Simple(V::new(ws))),
+                .map(|ws| DynField::Simple(Value::new(ws))),
             SimplePattern::Setof { pattern } => v
-                .value()
-                .as_set()
+                .to_set().ok()
                 .and_then(|vs| {
-                    vs.iter()
-                        .map(|v| (**pattern).dynamic_parse(ctxt, v).map(|w| w.finish()))
-                        .collect::<Option<Vec<V>>>()
+                    vs.map(|v| (**pattern).dynamic_parse(ctxt, &v).map(|w| w.finish()))
+                        .collect::<Option<Vec<Value<D>>>>()
                 })
-                .map(|ws| DynField::Simple(V::new(ws))),
+                .map(|ws| DynField::Simple(Value::new(ws))),
             SimplePattern::Dictof { key, value } => v
-                .value()
-                .as_dictionary()
+                .to_dictionary().ok()
                 .and_then(|d| {
-                    d.iter()
-                        .map(|(k, v)| {
-                            (**key).dynamic_parse(ctxt, k).and_then(|kw| {
-                                (**value)
-                                    .dynamic_parse(ctxt, v)
-                                    .map(|vw| (kw.finish(), vw.finish()))
-                            })
+                    d.map(|(k, v)| {
+                        (**key).dynamic_parse(ctxt, &k).and_then(|kw| {
+                            (**value)
+                                .dynamic_parse(ctxt, &v)
+                                .map(|vw| (kw.finish(), vw.finish()))
                         })
-                        .collect::<Option<Map<V, V>>>()
+                    }).collect::<Option<Map<Value<D>, Value<D>>>>()
                 })
-                .map(|d| DynField::Simple(V::new(d))),
+                .map(|d| DynField::Simple(Value::new(d))),
             SimplePattern::Ref(r) => ctxt
                 .dynamic_parse(&r.module.0, &r.name, v)
                 .map(DynField::Simple),
@@ -192,41 +178,43 @@ impl<V: NestedValue> SimplePattern<V> {
     }
 }
 
-impl<V: NestedValue> CompoundPattern<V> {
-    fn dynamic_parse(&self, ctxt: &mut Context<V>, v: &V) -> Option<Map<V, V>> {
+impl<D: Domain> CompoundPattern<D> {
+    fn dynamic_parse(&self, ctxt: &mut Context<D>, v: &Value<D>) -> Option<Map<Value<D>, Value<D>>> {
         match self {
-            CompoundPattern::Rec { label, fields } => v.value().as_record(None).and_then(|r| {
-                (**label).dynamic_parse(ctxt, r.label()).and_then(|lw| {
+            CompoundPattern::Rec { label, fields } => v.is_record().then(|| {
+                (**label).dynamic_parse(ctxt, &v.label()).and_then(|lw| {
                     (**fields)
-                        .dynamic_parse(ctxt, &V::new(r.fields().to_vec()))
+                        .dynamic_parse(ctxt, &Value::new(v.iter().collect::<Vec<_>>()))
                         .and_then(|fsw| merge(lw, fsw))
                 })
-            }),
-            CompoundPattern::Tuple { patterns } => v.value().as_sequence().and_then(|vs| {
+            })?,
+            CompoundPattern::Tuple { patterns } => v.to_sequence().ok().and_then(|vs| {
+                let vs = vs.collect::<Vec<_>>();
                 if vs.len() >= patterns.len() {
                     patterns
                         .iter()
                         .zip(vs)
                         .fold(Some(Map::new()), |acc, (p, v)| {
-                            acc.and_then(|acc| p.dynamic_parse(ctxt, v).and_then(|w| merge(acc, w)))
+                            acc.and_then(|acc| p.dynamic_parse(ctxt, &v).and_then(|w| merge(acc, w)))
                         })
                 } else {
                     None
                 }
             }),
             CompoundPattern::TuplePrefix { fixed, variable } => {
-                v.value().as_sequence().and_then(|vs| {
+                v.to_sequence().ok().and_then(|vs| {
+                    let vs = vs.collect::<Vec<_>>();
                     if vs.len() >= fixed.len() {
                         fixed
                             .iter()
-                            .zip(vs)
+                            .zip(vs.iter())
                             .fold(Some(Map::new()), |acc, (p, v)| {
                                 acc.and_then(|acc| {
-                                    p.dynamic_parse(ctxt, v).and_then(|w| merge(acc, w))
+                                    p.dynamic_parse(ctxt, &v).and_then(|w| merge(acc, w))
                                 })
                             })
                             .and_then(|fixed_ws| {
-                                let remainder = V::new(vs[fixed.len()..].to_vec());
+                                let remainder = Value::new(vs[fixed.len()..].to_vec());
                                 (**variable).dynamic_parse(ctxt, &remainder).and_then(
                                     |variable_ws| merge(fixed_ws, variable_ws.unwrap_compound()),
                                 )
@@ -236,7 +224,8 @@ impl<V: NestedValue> CompoundPattern<V> {
                     }
                 })
             }
-            CompoundPattern::Dict { entries } => v.value().as_dictionary().and_then(|d| {
+            CompoundPattern::Dict { entries } => v.to_dictionary().ok().and_then(|d| {
+                let d = d.collect::<Map<_,_>>();
                 (**entries).0.iter().fold(Some(Map::new()), |acc, (k, p)| {
                     acc.and_then(|acc| {
                         d.get(k).and_then(|v| {
@@ -250,8 +239,8 @@ impl<V: NestedValue> CompoundPattern<V> {
     }
 }
 
-impl<V: NestedValue> Pattern<V> {
-    fn dynamic_parse(&self, ctxt: &mut Context<V>, v: &V) -> Option<DynField<V>> {
+impl<D: Domain> Pattern<D> {
+    fn dynamic_parse(&self, ctxt: &mut Context<D>, v: &Value<D>) -> Option<DynField<D>> {
         match self {
             Pattern::SimplePattern(b) => (**b).dynamic_parse(ctxt, v),
             Pattern::CompoundPattern(b) => (**b).dynamic_parse(ctxt, v).map(DynField::Compound),
@@ -259,20 +248,20 @@ impl<V: NestedValue> Pattern<V> {
     }
 }
 
-impl<V: NestedValue> DynField<V> {
-    fn finish(self) -> V {
+impl<D: Domain> DynField<D> {
+    fn finish(self) -> Value<D> {
         match self {
             DynField::Simple(v) => v,
-            DynField::Compound(v) => V::new(v),
+            DynField::Compound(v) => Value::new(v),
         }
     }
 
-    fn to_map(self, key: Option<&str>) -> Map<V, V> {
+    fn to_map(self, key: Option<&str>) -> Map<Value<D>, Value<D>> {
         match self {
             DynField::Simple(v) => {
                 let mut d = Map::new();
                 if let Some(k) = key {
-                    d.insert(V::symbol(k), v);
+                    d.insert(Value::symbol(k.to_string()), v);
                 }
                 d
             }
@@ -280,7 +269,7 @@ impl<V: NestedValue> DynField<V> {
         }
     }
 
-    fn unwrap_compound(self) -> Map<V, V> {
+    fn unwrap_compound(self) -> Map<Value<D>, Value<D>> {
         match self {
             DynField::Simple(_) => panic!("Cannot unwrap DynField::Simple to compound fields"),
             DynField::Compound(d) => d,
@@ -288,10 +277,7 @@ impl<V: NestedValue> DynField<V> {
     }
 }
 
-fn merge<V: NestedValue>(a: Map<V, V>, b: Map<V, V>) -> Option<Map<V, V>> {
-    merge2(V::new(a), V::new(b)).map(|d| {
-        d.value_owned()
-            .into_dictionary()
-            .expect("merge to yield Dictionary")
-    })
+fn merge<D: Domain>(a: Map<Value<D>, Value<D>>, b: Map<Value<D>, Value<D>>) -> Option<Map<Value<D>, Value<D>>> {
+    merge2(Value::new(a), Value::new(b)).map(
+        |d| d.to_dictionary().expect("merge to yield Dictionary").collect())
 }
