@@ -39,69 +39,32 @@ fn expect_parse<
     input: &str,
     expected: ReaderResult<T>,
 ) {
-    expect_parse_1(input, expected, true, true, true)
-}
-
-#[cfg(test)]
-fn expect_parse_1<
-    'a,
-    T: Parse<&'a Language<IOValue>, IOValue> +
-        Deserialize +
-        std::fmt::Debug +
-        std::cmp::PartialEq,
->(
-    input: &str,
-    expected: ReaderResult<T>,
-    ok_parse: bool,
-    ok_deserialize_binary: bool,
-    ok_deserialize_text: bool,
-) {
     let text_value = input.parse::<IOValue>().expect("Did not parse as Preserves");
 
-    let cmp_result = move |description: String, r: ReaderResult<T>, should_be_ok| {
+    let cmp_result = move |description: String, r: ReaderResult<T>| {
         match r {
             Ok(actual) => match &expected {
-                Ok(expected) => if should_be_ok {
-                    assert_eq!(&actual, expected)
-                } else {
-                    assert_ne!(&actual, expected)
-                },
-                Err(e) => if should_be_ok {
-                    panic!("{}: succeeded ({:?}) but was expected to fail ({:?})",
-                           description,
-                           actual,
-                           e)
-                } else {
-                }
+                Ok(expected) => assert_eq!(&actual, expected),
+                Err(e) => panic!("{}: succeeded ({:?}) but was expected to fail ({:?})",
+                                 description,
+                                 actual,
+                                 e),
             },
             Err(actual) => match &expected {
-                Ok(v) => if should_be_ok {
-                    panic!("{}: failed ({:?}) but was expected to succeed ({:?})",
-                           description,
-                           actual,
-                           v)
-                } else {
-                },
+                Ok(v) => panic!("{}: failed ({:?}) but was expected to succeed ({:?})",
+                                description,
+                                actual,
+                                v),
                 Err(expected) => match (&actual, expected) {
-                    (Error::SyntaxError { .. }, Error::SyntaxError { .. }) => if should_be_ok {
-                        ()
-                    } else {
-                        panic!("{}: Unexpected pass", description)
-                    },
+                    (Error::SyntaxError { .. }, Error::SyntaxError { .. }) => (),
                     _ => {
                         let rendered_actual = format!("{:?}", actual);
                         let rendered_expected = format!("{:?}", expected);
-                        if should_be_ok {
-                            if rendered_actual != rendered_expected {
-                                panic!("{}: actual {:?} != expected {:?}",
-                                       description,
-                                       rendered_actual,
-                                       rendered_expected);
-                            }
-                        } else {
-                            if rendered_actual == rendered_expected {
-                                panic!("{}: Unexpected pass", description);
-                            }
+                        if rendered_actual != rendered_expected {
+                            panic!("{}: actual {:?} != expected {:?}",
+                                   description,
+                                   rendered_actual,
+                                   rendered_expected);
                         }
                     }
                 },
@@ -110,8 +73,7 @@ fn expect_parse_1<
     };
 
     cmp_result(format!("Parse of text value {:?}", input),
-               T::parse(language(), (&text_value).into()),
-               ok_parse);
+               T::parse(language(), (&text_value).into()));
 
     let binary = preserves2::PackedWriter::encode(&text_value).expect("Did not encode to binary");
     let binary_value = preserves2::ViewValueReader::read_iovalue_from_bytes(&binary)
@@ -122,11 +84,9 @@ fn expect_parse_1<
     assert_eq!(binary_value2, text_value);
 
     cmp_result(format!("Read of binary {:?} from text {:?}", binary, input),
-               T::deserialize(&mut preserves2::BytesBinarySource::new(&binary).into_packed()),
-               ok_deserialize_binary);
+               T::deserialize(&mut preserves2::BytesBinarySource::new(&binary).into_packed()));
     cmp_result(format!("Read of text {:?}", input),
-               T::deserialize(&mut preserves2::BytesBinarySource::new(input.as_bytes()).into_text()),
-               ok_deserialize_text);
+               T::deserialize(&mut preserves2::BytesBinarySource::new(input.as_bytes()).into_text()));
 }
 
 #[test]
@@ -242,22 +202,24 @@ fn record_of_string_and_ints_matching() {
 
 #[test]
 fn another_record_of_string_and_ints_matching1() {
-    expect_parse_1("<r \"hi\" 1 2 3>", Ok(AnotherRecordOfStringAndInts {
+    // KNOWN BUG: this fails on the binary and text `deserialize` calls, but not on the `parse` call.
+    expect_parse("<r \"hi\" 1 2 3>", Ok(AnotherRecordOfStringAndInts {
         v: StringAndInts {
             s: "hi".into(),
             ints: vec![1.into(), 2.into(), 3.into()],
         }
-    }), true, false, false);
+    }));
 }
 
 #[test]
 fn another_record_of_string_and_ints_matching2() {
-    expect_parse_1("<r \"hi\">", Ok(AnotherRecordOfStringAndInts {
+    // KNOWN BUG: this fails on the binary and text `deserialize` calls, but not on the `parse` call.
+    expect_parse("<r \"hi\">", Ok(AnotherRecordOfStringAndInts {
         v: StringAndInts {
             s: "hi".into(),
             ints: vec![],
         }
-    }), true, false, false);
+    }));
 }
 
 #[test]
