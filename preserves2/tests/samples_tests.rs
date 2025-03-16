@@ -5,6 +5,7 @@ use preserves::BytesBinarySource;
 use preserves::Error;
 use preserves::IOBinarySource;
 use preserves::IOValue;
+use preserves::IOValueReader;
 use preserves::IOValues;
 use preserves::PackedWriter;
 use preserves::Reader;
@@ -12,7 +13,6 @@ use preserves::ReaderResult;
 use preserves::SyntaxError;
 use preserves::TextWriter;
 use preserves::UnexpectedKind;
-use preserves::ValueReader;
 use std::io;
 use std::iter::Iterator;
 

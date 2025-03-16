@@ -1,6 +1,6 @@
 use preserves2 as preserves;
 
-use preserves::{IOBinarySource, BinarySource, IOValue, ValueReader};
+use preserves::{IOBinarySource, BinarySource, IOValue, IOValueReader};
 use serde::{Serialize, Deserialize};
 use std::fs::File;
 
