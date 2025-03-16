@@ -14,21 +14,23 @@ use crate::DomainDecode;
 use crate::DomainEncode;
 use crate::IOValue;
 use crate::IOValueDomainDecode;
+use crate::IOValueReader;
 use crate::NoEmbeddedDomainCodec;
 use crate::PackedReader;
 use crate::PackedWriter;
 use crate::Reader;
 use crate::SignedInteger;
-use crate::TreeReader;
+use crate::TreeValueReader;
 use crate::Value;
 use crate::ValueClass;
 use crate::ValueImpl;
 use crate::ValueObject;
 use crate::ValueReader;
 use crate::Writer;
-use crate::error;
+use crate::error::SyntaxError;
 use crate::error::io_eof;
 use crate::reader::NextToken;
+use crate::reader::ReaderResult;
 use crate::value_eq;
 use crate::write_value;
 
@@ -62,34 +64,34 @@ struct Indexer<'de, 'dec, D: Domain, Dec: DomainDecode<D>> {
 }
 
 #[inline(always)]
-fn at(packed: &[u8], i: usize) -> io::Result<u8> {
+fn at(packed: &[u8], i: usize) -> ReaderResult<u8> {
     match packed.get(i) {
         Some(v) => Ok(*v),
-        None => Err(io_eof()),
+        None => Err(io_eof().at(None)),
     }
 }
 
 #[inline(always)]
-fn tag_at(packed: &[u8], i: usize) -> io::Result<Tag> {
-    Ok(Tag::try_from(at(packed, i)?)?)
+fn tag_at(packed: &[u8], i: usize) -> ReaderResult<Tag> {
+    Ok(Tag::try_from(at(packed, i)?).map_err(|i| SyntaxError::from(i).at(None))?)
 }
 
-fn varint(packed: &[u8], mut i: usize) -> io::Result<(u64, usize)> {
+fn varint(packed: &[u8], mut i: usize) -> ReaderResult<(u64, usize)> {
     let mut shift = 0;
     let mut acc: u64 = 0;
     loop {
         let v = at(packed, i)?;
         i = i + 1;
-        if shift == 63 && v > 1 { Err(error::Error::Message("PackedReader length too long".to_string()))? }
+        if shift == 63 && v > 1 { Err(SyntaxError::new(None, "PackedReader length too long"))? }
         acc |= ((v & 0x7f) as u64) << shift;
         shift += 7;
         if v & 0x80 == 0 { return Ok((acc, i)) }
-        if shift >= 70 { Err(error::Error::Message("PackedReader length too long".to_string()))? }
+        if shift >= 70 { Err(SyntaxError::new(None, "PackedReader length too long"))? }
     }
 }
 
 impl<'de, 'dec, D: Domain, Dec: DomainDecode<D>> Indexer<'de, 'dec, D, Dec> {
-    fn skip_annotations(&mut self) -> io::Result<()> {
+    fn skip_annotations(&mut self) -> ReaderResult<()> {
         loop {
             if tag_at(&self.packed, self.offset)? == Tag::Annotation {
                 self.skip_annotation()?;
@@ -99,18 +101,18 @@ impl<'de, 'dec, D: Domain, Dec: DomainDecode<D>> Indexer<'de, 'dec, D, Dec> {
         }
     }
 
-    fn tag(&mut self) -> io::Result<Tag> {
+    fn tag(&mut self) -> ReaderResult<Tag> {
         let tag = tag_at(&self.packed, self.offset)?;
         Ok(tag)
     }
 
-    fn varint(&mut self) -> io::Result<u64> {
+    fn varint(&mut self) -> ReaderResult<u64> {
         let (n, i) = varint(&self.packed, self.offset + 1)?;
         self.offset = i;
         Ok(n)
     }
 
-    fn skip_annotation(&mut self) -> io::Result<()> {
+    fn skip_annotation(&mut self) -> ReaderResult<()> {
         self.offset += 1;
         let saved = self.index.take();
         self.skip_value()?;
@@ -118,13 +120,12 @@ impl<'de, 'dec, D: Domain, Dec: DomainDecode<D>> Indexer<'de, 'dec, D, Dec> {
         Ok(())
     }
 
-    fn skip_value(&mut self) -> io::Result<()> {
+    fn skip_value(&mut self) -> ReaderResult<()> {
         loop {
             match self.tag()? {
                 Tag::False => self.offset += 1,
                 Tag::True => self.offset += 1,
-                Tag::End => Err(io::Error::new(io::ErrorKind::InvalidData,
-                                               format!("Unexpected end tag at offset {}", self.offset)))?,
+                Tag::End => Err(SyntaxError::new(Some(self.offset), "Unexpected end tag"))?,
                 Tag::Annotation => {
                     self.skip_annotation()?;
                     continue;
@@ -149,7 +150,7 @@ impl<'de, 'dec, D: Domain, Dec: DomainDecode<D>> Indexer<'de, 'dec, D, Dec> {
                 Tag::String | Tag::Symbol => {
                     let n = self.varint()?;
                     std::str::from_utf8(&self.packed[self.offset .. self.offset + (n as usize)])
-                        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "Invalid UTF-8"))?;
+                        .map_err(|_| SyntaxError::new(Some(self.offset), "Invalid UTF-8"))?;
                     self.offset += n as usize;
                 }
                 Tag::Record | Tag::Sequence | Tag::Set | Tag::Dictionary => {
@@ -166,6 +167,7 @@ impl<'de, 'dec, D: Domain, Dec: DomainDecode<D>> Indexer<'de, 'dec, D, Dec> {
 }
 
 impl<D: Domain> View<D, &'static [u8]> {
+// TODO: make schema codegen use this?
     /// Unsafe: assumes the packed data given to it is valid and well-formed and
     /// does not immediately start with an annotation.
     pub const unsafe fn static_unchecked(packed: &'static [u8]) -> Self {
@@ -179,7 +181,7 @@ impl<D: Domain> View<D, &'static [u8]> {
 }
 
 impl<D: Domain, P: Packed> View<D, P> {
-    pub fn new<Dec: DomainDecode<D>>(packed: P, dec: Option<&mut Dec>) -> io::Result<Self> {
+    pub fn new<Dec: DomainDecode<D>>(packed: P, dec: Option<&mut Dec>) -> ReaderResult<Self> {
         Self::new_offset(packed, dec, 0)
     }
 
@@ -221,7 +223,7 @@ impl<D: Domain, P: Packed> View<D, P> {
         }
     }
 
-    pub fn new_offset<Dec: DomainDecode<D>>(packed: P, dec: Option<&mut Dec>, offset: usize) -> io::Result<Self> {
+    pub fn new_offset<Dec: DomainDecode<D>>(packed: P, dec: Option<&mut Dec>, offset: usize) -> ReaderResult<Self> {
         let mut indexer = Indexer {
             packed: &packed[..],
             offset,
@@ -234,7 +236,7 @@ impl<D: Domain, P: Packed> View<D, P> {
         let value_start = indexer.offset;
         indexer.skip_value()?;
         let value_end = indexer.offset;
-        if value_end > packed.len() { Err(io_eof())? }
+        if value_end > packed.len() { Err(io_eof().at(None))? }
         let index = indexer.index.and_then(
             |i| if i.embedded.is_empty() { None } else { Some(Box::new(Arc::from(i.embedded))) });
         Ok(View {
@@ -245,7 +247,7 @@ impl<D: Domain, P: Packed> View<D, P> {
         })
     }
 
-    fn inner_new(&self, offset: usize) -> io::Result<Self> {
+    fn inner_new(&self, offset: usize) -> ReaderResult<Self> {
         let mut indexer: Indexer<D, NoEmbeddedDomainCodec> = Indexer {
             packed: &self.packed[..],
             offset,
@@ -297,7 +299,7 @@ impl<D: Domain, P: Packed> View<D, P> {
 
 impl<D: Domain, P: Packed + 'static> Deref for View<D, P> {
     type Target = ValueObject<D>;
-    
+
     fn deref(&self) -> &Self::Target {
         self
     }
@@ -518,7 +520,7 @@ impl<'dec, D: Domain, P: Packed, Dec: DomainDecode<D>> ViewStream<'dec, D, P, De
 }
 
 impl<'dec, D: Domain, P: Packed, Dec: DomainDecode<D>> Iterator for ViewStream<'dec, D, P, Dec> {
-    type Item = io::Result<View<D, P>>;
+    type Item = ReaderResult<View<D, P>>;
 
     fn next(&mut self) -> Option<Self::Item> {
         if self.offset >= self.buf.len() {
@@ -594,7 +596,7 @@ impl<D: Domain> ValueReader<D> for ViewValueReader {
         r: &mut R,
         read_annotations: bool,
         dec: &mut Dec,
-    ) -> Result<Value<D>, error::ReadError> {
+    ) -> ReaderResult<Value<D>> {
         match r.specialized() {
             Some(("packed", mut source)) => {
                 let start = source.mark()?;
@@ -607,14 +609,16 @@ impl<D: Domain> ValueReader<D> for ViewValueReader {
                 source.restore(end)?;
                 Ok(Value::new(View::new(Arc::from(bs), Some(dec))?))
             }
-            _ => TreeReader::read_impl(r, read_annotations, dec),
+            _ => TreeValueReader::read_impl(r, read_annotations, dec),
         }
     }
+}
 
+impl IOValueReader for ViewValueReader {
     fn read_iovalue<'de, R: crate::Reader<'de> + ?Sized>(
         r: &mut R,
         read_annotations: bool,
-    ) -> Result<IOValue, error::ReadError> {
+    ) -> ReaderResult<IOValue> {
         Ok(ViewValueReader::read_impl(r, read_annotations, &mut IOValueDomainDecode)?.into())
     }
 }

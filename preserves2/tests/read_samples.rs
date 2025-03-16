@@ -1,11 +1,10 @@
-use std::io;
 use std::io::Read;
 use std::sync::Arc;
 
 use preserves2::*;
 
 #[test]
-fn read_samples_text() -> io::Result<()> {
+fn read_samples_text() -> Result<(), Box<dyn std::error::Error>> {
     let mut fh = std::fs::File::open("./tests/samples.pr")?;
     let mut contents = String::new();
     fh.read_to_string(&mut contents)?;
@@ -14,7 +13,7 @@ fn read_samples_text() -> io::Result<()> {
 }
 
 #[test]
-fn read_samples_bin() -> io::Result<()> {
+fn read_samples_bin() -> Result<(), Box<dyn std::error::Error>> {
     let mut fh = std::fs::File::open("./tests/samples.bin")?;
     let mut contents = Vec::new();
     fh.read_to_end(&mut contents)?;
@@ -23,7 +22,7 @@ fn read_samples_bin() -> io::Result<()> {
 }
 
 #[test]
-fn read_samples_view() -> io::Result<()> {
+fn read_samples_view() -> Result<(), Box<dyn std::error::Error>> {
     let mut fh = std::fs::File::open("./tests/samples.bin")?;
     let mut contents = Vec::new();
     fh.read_to_end(&mut contents)?;

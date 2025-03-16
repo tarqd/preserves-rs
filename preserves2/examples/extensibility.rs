@@ -3,7 +3,6 @@ use preserves2 as preserves;
 use preserves::{IOBinarySource, BinarySource, IOValue, ValueReader};
 use serde::{Serialize, Deserialize};
 use std::fs::File;
-use std::io;
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
 enum Fruit {
@@ -34,7 +33,7 @@ enum Variety {
     Anjou,
 }
 
-fn try_file(kind: &str, path: &str) -> io::Result<()> {
+fn try_file(kind: &str, path: &str) -> Result<(), Box<dyn std::error::Error>> {
     let fruits_value = IOValue::read_iovalue(&mut IOBinarySource::new(&mut File::open(path)?).into_packed(), true)?;
     println!("{:#?}", fruits_value);
 
@@ -48,7 +47,7 @@ fn try_file(kind: &str, path: &str) -> io::Result<()> {
     Ok(())
 }
 
-fn main() -> io::Result<()> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     try_file("KNOWN", "examples/known-data.bin")?;
     try_file("UNKNOWN", "examples/unknown-data.bin")?;
     Ok(())

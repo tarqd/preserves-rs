@@ -35,6 +35,9 @@ LiteralBytes = #"hello" .
 LiteralSymbol = =hello .
 AnEmbedded = #:any .
 
+LiteralRecord = <a =b =c> .
+LiteralDictionary = {a: =b, c: =d} .
+
 ListOfInts = @cons [@value int @more ListOfInts] / @nil [] .
 ListOfInts2 = <nil> / <cons @value int @more ListOfInts2> .
 

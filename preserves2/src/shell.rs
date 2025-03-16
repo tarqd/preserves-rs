@@ -14,6 +14,7 @@ use crate::DomainDecode;
 use crate::DomainEncode;
 use crate::IOValue;
 use crate::IOValueDomainEncode;
+use crate::IOValueReader;
 use crate::Reader;
 use crate::SignedInteger;
 use crate::Value;
@@ -22,9 +23,9 @@ use crate::ValueImpl;
 use crate::ValueReader;
 use crate::Writer;
 use crate::boundary as B;
-use crate::error::ReadError;
+use crate::error::SyntaxError;
 use crate::error::io_eof;
-use crate::source::SyntaxError;
+use crate::reader::ReaderResult;
 
 pub use std::collections::BTreeSet as Set;
 pub use std::collections::BTreeMap as Map;
@@ -48,7 +49,7 @@ pub struct Record<V>(Vec<V> /* at least one element, for the label */);
 #[derive(Clone)]
 pub struct Annotations<D: Domain>(Value<D>, Vec<IOValue>);
 
-pub struct TreeReader;
+pub struct TreeValueReader;
 
 //---------------------------------------------------------------------------
 
@@ -439,10 +440,10 @@ pub fn read<'de, R: Reader<'de> + ?Sized, D: Domain, Dec: DomainDecode<D>>(
     r: &mut R,
     read_annotations: bool,
     dec: &mut Dec,
-) -> io::Result<Value<D>> {
+) -> ReaderResult<Value<D>> {
     let (anns, v) = match read_annotations {
-        true => IOValue::gather_annotations(r)?.ok_or_else(io_eof)?,
-        false => (Vec::new(), r.skip_annotations()?.ok_or_else(io_eof)?),
+        true => IOValue::gather_annotations(r)?.ok_or_else(|| r.wrap_syntax_error(io_eof()))?,
+        false => (Vec::new(), r.skip_annotations()?.ok_or_else(|| r.wrap_syntax_error(io_eof()))?),
     };
     let value: Value<D> = match v {
         ValueClass::Atomic(a) => match a {
@@ -514,27 +515,29 @@ pub fn read<'de, R: Reader<'de> + ?Sized, D: Domain, Dec: DomainDecode<D>>(
     }
 }
 
-impl<D: Domain> ValueReader<D> for TreeReader {
+impl<D: Domain> ValueReader<D> for TreeValueReader {
     fn read_impl<'de, R: Reader<'de> + ?Sized, Dec: DomainDecode<D>>(
         r: &mut R,
         read_annotations: bool,
         dec: &mut Dec,
-    ) -> Result<Value<D>, ReadError> {
+    ) -> ReaderResult<Value<D>> {
         Ok(read(r, read_annotations, dec)?)
-    }
-
-    fn read_iovalue<'de, R: Reader<'de> + ?Sized>(
-        r: &mut R,
-        read_annotations: bool,
-    ) -> Result<IOValue, ReadError> {
-        IOValue::read_iovalue(r, read_annotations)
     }
 
     fn read_domain<'de, R: Reader<'de> + ?Sized, Dec: DomainDecode<D>>(
         r: &mut R,
         read_annotations: bool,
         dec: &mut Dec,
-    ) -> Result<Value<D>, ReadError> {
+    ) -> ReaderResult<Value<D>> {
         Ok(read(r, read_annotations, dec)?)
+    }
+}
+
+impl IOValueReader for TreeValueReader {
+    fn read_iovalue<'de, R: Reader<'de> + ?Sized>(
+        r: &mut R,
+        read_annotations: bool,
+    ) -> ReaderResult<IOValue> {
+        IOValue::read_iovalue(r, read_annotations)
     }
 }

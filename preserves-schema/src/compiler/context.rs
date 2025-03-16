@@ -298,7 +298,7 @@ impl<'a, 'm, 'b> FunctionContext<'a, 'm, 'b> {
                 CaptureMode::Indefinite(_) => format!(
                     "{}.ok_or_else(|| {:?})?",
                     source_expr,
-                    self.conformance_err_code()
+                    self.syntax_err_code()
                 ),
             },
         })
@@ -369,17 +369,17 @@ impl<'a, 'm, 'b> FunctionContext<'a, 'm, 'b> {
     }
 
     pub fn err_code(&self) -> Item {
-        return item(seq!["Err", parens![self.conformance_err_code()]]);
+        return item(seq!["Err", parens![self.syntax_err_code()]]);
     }
 
     pub fn fully_qualified_error_context(&self) -> String {
         self.m.module_path.0.join(".") + "." + &self.error_context
     }
 
-    pub fn conformance_err_code(&self) -> Item {
+    pub fn syntax_err_code(&self) -> Item {
         return item(seq![
-            "_support::ParseError::conformance_error",
-            parens![escape_string(&self.fully_qualified_error_context())]
-        ]);
+            "_support::SyntaxError::new(None, ",
+            escape_string(&self.fully_qualified_error_context()),
+            ")"]);
     }
 }

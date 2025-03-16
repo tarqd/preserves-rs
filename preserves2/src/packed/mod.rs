@@ -14,18 +14,17 @@ use crate::IOValue;
 use crate::IOValueDomainDecode;
 use crate::Value;
 use crate::ValueImpl;
-
-use std::io;
+use crate::reader::ReaderResult;
 
 /// Views the binary-encoded value in `bs`.
 pub fn view<D: Domain, P: Packed + 'static, Dec: DomainDecode<D>>(
     bs: P,
     decode_embedded: Option<&mut Dec>,
-) -> io::Result<Value<D>> {
+) -> ReaderResult<Value<D>> {
     Ok(View::new(bs, decode_embedded)?.owned_value())
 }
 
 /// Views the binary-encoded [IOValue] in `bs`.
-pub fn iovalue_view<P: Packed + 'static>(bs: P) -> io::Result<IOValue> {
+pub fn iovalue_view<P: Packed + 'static>(bs: P) -> ReaderResult<IOValue> {
     Ok(view::<_, _, IOValueDomainDecode>(bs, None)?.into())
 }

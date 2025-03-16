@@ -1,9 +1,10 @@
 use crate::Atom;
 use crate::Domain;
-use crate::TreeReader;
+use crate::TreeValueReader;
 use crate::ValueClass;
 use crate::error::Error;
 use crate::error::ExpectedKind;
+use crate::error::SyntaxError;
 use crate::error::io_eof;
 
 use crate::hex;
@@ -63,16 +64,12 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
         }
     }
 
-    fn syntax_error(&mut self, message: &str) -> io::Error {
-        self.source.syntax_error(message)
-    }
-
     fn peek(&mut self) -> io::Result<Option<u8>> {
         self.source.peek()
     }
 
     #[inline(always)]
-    fn peek_noeof(&mut self) -> io::Result<u8> {
+    fn peek_noeof(&mut self) -> ReaderResult<u8> {
         self.source.peek_noeof()
     }
 
@@ -81,7 +78,7 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
     }
 
     #[inline(always)]
-    fn next_byte(&mut self) -> io::Result<u8> {
+    fn next_byte(&mut self) -> ReaderResult<u8> {
         self.source.read()
     }
 
@@ -106,11 +103,15 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
         }
     }
 
-    fn decode_utf8(&mut self, bs: Vec<u8>) -> io::Result<String> {
+    fn syntax_error(&mut self, message: &str) -> Error {
+        self.wrap_syntax_error(SyntaxError::Message(message.to_string()))
+    }
+
+    fn decode_utf8(&mut self, bs: Vec<u8>) -> ReaderResult<String> {
         String::from_utf8(bs).map_err(|_| self.syntax_error("Invalid UTF-8"))
     }
 
-    fn comment_line(&mut self) -> io::Result<String> {
+    fn comment_line(&mut self) -> ReaderResult<String> {
         let mut bs = Vec::new();
         loop {
             match self.next_byte()? {
@@ -120,7 +121,7 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
         }
     }
 
-    fn read_hex_float(&mut self) -> io::Result<Atom<'static>> {
+    fn read_hex_float(&mut self) -> ReaderResult<Atom<'static>> {
         if self.next_byte()? != b'"' {
             return Err(self.syntax_error("Missing open-double-quote in hex-encoded floating-point number"));
         }
@@ -138,10 +139,10 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
         terminator: u8,
         hexescape: u8,
         hexescaper: H,
-    ) -> io::Result<R>
+    ) -> ReaderResult<R>
     where
-        X: Fn(&mut Self, &mut R, u8) -> io::Result<()>,
-        H: Fn(&mut Self, &mut R) -> io::Result<()>,
+        X: Fn(&mut Self, &mut R, u8) -> ReaderResult<()>,
+        H: Fn(&mut Self, &mut R) -> ReaderResult<()>,
     {
         loop {
             match self.next_byte()? {
@@ -161,7 +162,7 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
         }
     }
 
-    fn hexnum(&mut self, count: usize) -> io::Result<u32> {
+    fn hexnum(&mut self, count: usize) -> ReaderResult<u32> {
         let mut v: u32 = 0;
         for _ in 0 .. count {
             let c = self.next_byte()?;
@@ -175,7 +176,7 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
         Ok(v)
     }
 
-    fn append_codepoint(&mut self, bs: &mut Vec<u8>, n: u32) -> io::Result<()> {
+    fn append_codepoint(&mut self, bs: &mut Vec<u8>, n: u32) -> ReaderResult<()> {
         let c = char::from_u32(n).ok_or_else(|| self.syntax_error("Bad code point"))?;
         let mut buf = [0; 4];
         let _ = c.encode_utf8(&mut buf);
@@ -183,7 +184,7 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
         Ok(())
     }
 
-    fn read_string(&mut self, delimiter: u8) -> io::Result<String> {
+    fn read_string(&mut self, delimiter: u8) -> ReaderResult<String> {
         let raw = self.read_stringlike(
             Vec::new(),
             |_r, bs, c| Ok(bs.push(c)),
@@ -213,7 +214,7 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
         self.decode_utf8(raw)
     }
 
-    fn read_literal_binary(&mut self) -> io::Result<Atom<'static>> {
+    fn read_literal_binary(&mut self) -> ReaderResult<Atom<'static>> {
         Ok(Atom::ByteString(Cow::Owned(self.read_stringlike(
             Vec::new(),
             |_r, bs, b| Ok(bs.push(b)),
@@ -222,7 +223,7 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
             |r, bs| Ok(bs.push(r.hexnum(2)? as u8)))?)))
     }
 
-    fn read_hex_binary(&mut self) -> io::Result<Vec<u8>> {
+    fn read_hex_binary(&mut self) -> ReaderResult<Vec<u8>> {
         let mut s = String::new();
         loop {
             self.skip_whitespace();
@@ -239,7 +240,7 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
         }
     }
 
-    fn read_base64_binary(&mut self) -> io::Result<Atom<'static>> {
+    fn read_base64_binary(&mut self) -> ReaderResult<Atom<'static>> {
         let mut bs = Vec::new();
         loop {
             self.skip_whitespace();
@@ -256,7 +257,7 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
         }
     }
 
-    fn require_delimiter(&mut self, msg: &'static str) -> io::Result<()> {
+    fn require_delimiter(&mut self, msg: &'static str) -> ReaderResult<()> {
         if self.delimiter_follows()? {
             Ok(())
         } else {
@@ -277,7 +278,7 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
         })
     }
 
-    fn read_raw_symbol_or_number(&mut self, mut bs: Vec<u8>) -> io::Result<Atom<'static>> {
+    fn read_raw_symbol_or_number(&mut self, mut bs: Vec<u8>) -> ReaderResult<Atom<'static>> {
         lazy_static! {
             static ref NUMBER_RE: regex::Regex =
                 regex::Regex::new(r"^([-+]?\d+)((\.\d+([eE][-+]?\d+)?)|([eE][-+]?\d+))?$")
@@ -300,7 +301,7 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
         }
     }
 
-    fn prime_classification_cache(&mut self) -> io::Result<()> {
+    fn prime_classification_cache(&mut self) -> ReaderResult<()> {
         if !self.classification_cache.is_empty() {
             return Ok(());
         }
@@ -382,22 +383,23 @@ impl<'de, S: BinarySource<'de>> TextReader<'de, S>
 
 impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
 {
-    type ValueReader<D: Domain> = TreeReader;
+    type ValueReader<D: Domain> = TreeValueReader;
+    type IOValueReader = TreeValueReader;
 
-    fn peek_class(&mut self) -> io::Result<Option<NextToken>> {
+    fn peek_class(&mut self) -> ReaderResult<Option<NextToken>> {
         self.prime_classification_cache()?;
         Ok(self.classification_cache.front().map(|a| a.into()))
     }
 
-    fn unexpected_end_token_error(&mut self) -> io::Error {
-        self.syntax_error("Unexpected end-compound token")
+    fn wrap_syntax_error(&mut self, e: SyntaxError) -> Error {
+        self.source.wrap_syntax_error(e)
     }
 
     fn next_atom(&mut self) -> ReaderResult<Atom<'de>> {
         self.skip_annotations()?;
         self.prime_classification_cache()?;
         match self.classification_cache.pop_front() {
-            None => Err(io_eof())?,
+            None => Err(self.wrap_syntax_error(io_eof())),
             Some(a) => match a {
                 Classification::Atom(a) => Ok(a),
                 Classification::Compound(_) => Err(self.syntax_error("Unexpected compound value"))?,
@@ -413,7 +415,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
     fn open_record(&mut self) -> ReaderResult<()> {
         self.skip_annotations()?;
         if self.peek_class()? != Some(NextToken::Value(ValueClass::Compound(CompoundClass::Record))) {
-            return Err(Error::Expected(ExpectedKind::Record));
+            return Err(self.wrap_syntax_error(SyntaxError::Expected(ExpectedKind::Record)));
         }
         self.classification_cache.pop_front();
         Ok(())
@@ -422,7 +424,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
     fn open_sequence(&mut self) -> ReaderResult<()> {
         self.skip_annotations()?;
         if self.peek_class()? != Some(NextToken::Value(ValueClass::Compound(CompoundClass::Sequence))) {
-            return Err(Error::Expected(ExpectedKind::Sequence));
+            return Err(self.wrap_syntax_error(SyntaxError::Expected(ExpectedKind::Sequence)));
         }
         self.classification_cache.pop_front();
         Ok(())
@@ -431,7 +433,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
     fn open_set(&mut self) -> ReaderResult<()> {
         self.skip_annotations()?;
         if self.peek_class()? != Some(NextToken::Value(ValueClass::Compound(CompoundClass::Set))) {
-            return Err(Error::Expected(ExpectedKind::Set));
+            return Err(self.wrap_syntax_error(SyntaxError::Expected(ExpectedKind::Set)));
         }
         self.classification_cache.pop_front();
         Ok(())
@@ -440,7 +442,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
     fn open_dictionary(&mut self) -> ReaderResult<()> {
         self.skip_annotations()?;
         if self.peek_class()? != Some(NextToken::Value(ValueClass::Compound(CompoundClass::Dictionary))) {
-            return Err(Error::Expected(ExpectedKind::Dictionary));
+            return Err(self.wrap_syntax_error(SyntaxError::Expected(ExpectedKind::Dictionary)));
         }
         self.classification_cache.pop_front();
         Ok(())
@@ -496,7 +498,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
     fn open_embedded(&mut self) -> ReaderResult<()> {
         self.skip_annotations()?;
         if self.peek_class()? != Some(NextToken::Value(ValueClass::Embedded)) {
-            return Err(Error::Expected(ExpectedKind::Embedded));
+            return Err(self.wrap_syntax_error(SyntaxError::Expected(ExpectedKind::Embedded)));
         }
         self.classification_cache.pop_front();
         Ok(())
@@ -521,11 +523,12 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
     fn open_annotation(&mut self) -> ReaderResult<()> {
         let _ = self.peek_class()?;
         match self.classification_cache.pop_front() {
-            None => unreachable!("peek_class should have primed the cache"),
-            Some(Classification::Annotation) => {
-                Ok(())
-            }
-            Some(_) => Err(Error::Expected(ExpectedKind::Annotation))?,
+            None =>
+                unreachable!("peek_class should have primed the cache"),
+            Some(Classification::Annotation) =>
+                Ok(()),
+            Some(_) =>
+                Err(self.wrap_syntax_error(SyntaxError::Expected(ExpectedKind::Annotation))),
         }
     }
 

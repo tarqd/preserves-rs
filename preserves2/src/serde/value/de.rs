@@ -22,6 +22,21 @@ impl Deserializer {
     pub fn from_value(v: &IOValue) -> Self {
         Deserializer { input: v.clone() }
     }
+
+    fn expect<T>(&self, r: std::result::Result<T, crate::ExpectedKind>) -> Result<T> {
+        match r {
+            Ok(v) => Ok(v),
+            Err(k) => Err(crate::SyntaxError::Expected(k).at(None).into()),
+        }
+    }
+
+    fn expect_n<T>(&self, r: std::result::Result<std::result::Result<T, crate::signed_integer::OutOfRange>, crate::ExpectedKind>) -> Result<T> {
+        match r {
+            Ok(Ok(v)) => Ok(v),
+            Ok(Err(n)) => Err(crate::SyntaxError::NumberOutOfRange(n.0).at(None).into()),
+            Err(k) => Err(crate::SyntaxError::Expected(k).at(None).into()),
+        }
+    }
 }
 
 impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer
@@ -40,7 +55,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer
                         Ok(i) => visitor.visit_i64(i),
                         Err(_) => match u64::try_from(&v) {
                             Ok(u) => visitor.visit_u64(u),
-                            Err(_) => Err(crate::Error::NumberOutOfRange((&v).into()))?,
+                            Err(_) => Err(crate::SyntaxError::NumberOutOfRange((&v).into()).at(None))?,
                         }
                     }
                 }
@@ -72,57 +87,57 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer
 
     fn deserialize_bool<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_bool(self.input.to_boolean()?)
+        visitor.visit_bool(self.expect(self.input.to_boolean())?)
     }
 
     fn deserialize_i8<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_i8(self.input.to_i8()??)
+        visitor.visit_i8(self.expect_n(self.input.to_i8())?)
     }
 
     fn deserialize_i16<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_i16(self.input.to_i16()??)
+        visitor.visit_i16(self.expect_n(self.input.to_i16())?)
     }
 
     fn deserialize_i32<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_i32(self.input.to_i32()??)
+        visitor.visit_i32(self.expect_n(self.input.to_i32())?)
     }
 
     fn deserialize_i64<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_i64(self.input.to_i64()??)
+        visitor.visit_i64(self.expect_n(self.input.to_i64())?)
     }
 
     fn deserialize_u8<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_u8(self.input.to_u8()??)
+        visitor.visit_u8(self.expect_n(self.input.to_u8())?)
     }
 
     fn deserialize_u16<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_u16(self.input.to_u16()??)
+        visitor.visit_u16(self.expect_n(self.input.to_u16())?)
     }
 
     fn deserialize_u32<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_u32(self.input.to_u32()??)
+        visitor.visit_u32(self.expect_n(self.input.to_u32())?)
     }
 
     fn deserialize_u64<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_u64(self.input.to_u64()??)
+        visitor.visit_u64(self.expect_n(self.input.to_u64())?)
     }
 
     fn deserialize_f32<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_f32(self.input.to_double()? as f32)
+        visitor.visit_f32(self.expect(self.input.to_double())? as f32)
     }
 
     fn deserialize_f64<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_f64(self.input.to_double()?)
+        visitor.visit_f64(self.expect(self.input.to_double())?)
     }
 
     fn deserialize_char<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
@@ -137,7 +152,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer
 
     fn deserialize_str<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_str(self.input.to_str()?.as_ref())
+        visitor.visit_str(self.expect(self.input.to_str())?.as_ref())
     }
 
     fn deserialize_string<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
@@ -147,12 +162,12 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer
 
     fn deserialize_bytes<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_bytes(self.input.to_bytestring()?.as_ref())
+        visitor.visit_bytes(self.expect(self.input.to_bytestring())?.as_ref())
     }
 
     fn deserialize_byte_buf<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_byte_buf(self.input.to_bytestring()?.into_owned())
+        visitor.visit_byte_buf(self.expect(self.input.to_bytestring())?.into_owned())
     }
 
     fn deserialize_option<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
@@ -180,7 +195,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer
         if self.input.is_simple_record("tuple", Some(0)) {
             visitor.visit_unit()
         } else {
-            Err(ExpectedKind::SimpleRecord("tuple".to_owned()))?
+            self.expect(Err(ExpectedKind::SimpleRecord("tuple".to_owned())))
         }
     }
 
@@ -190,7 +205,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer
         if self.input.is_simple_record(name, Some(0)) {
             visitor.visit_unit()
         } else {
-            Err(ExpectedKind::SimpleRecord(name.to_owned()))?
+            self.expect(Err(ExpectedKind::SimpleRecord(name.to_owned())))
         }
     }
 
@@ -203,7 +218,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer
                 self.input = self.input.index(0).into();
                 visitor.visit_newtype_struct(self)
             } else {
-                Err(ExpectedKind::SimpleRecord(name.to_owned()))?
+                self.expect(Err(ExpectedKind::SimpleRecord(name.to_owned())))
             }
         }
     }
@@ -217,7 +232,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer
             // on the visitor side.
             visitor.visit_seq(VecSeq::new(self, self.input.clone().iter()))
         } else {
-            Err(ExpectedKind::Sequence)?
+            self.expect(Err(ExpectedKind::Sequence))
         }
     }
 
@@ -226,7 +241,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer
         if self.input.is_simple_record("tuple", Some(len)) {
             visitor.visit_seq(VecSeq::new(self, self.input.clone().iter()))
         } else {
-            Err(ExpectedKind::SimpleRecord("tuple".to_owned()))?
+            self.expect(Err(ExpectedKind::SimpleRecord("tuple".to_owned())))
         }
     }
 
@@ -236,7 +251,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer
         if self.input.is_simple_record(name, Some(len)) {
             visitor.visit_seq(VecSeq::new(self, self.input.clone().iter()))
         } else {
-            Err(ExpectedKind::SimpleRecord(name.to_owned()))?
+            self.expect(Err(ExpectedKind::SimpleRecord(name.to_owned())))
         }
     }
 
@@ -244,7 +259,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer
         if self.input.is_dictionary() {
             visitor.visit_map(DictMap::new(self, self.input.clone().entries()))
         } else {
-            Err(ExpectedKind::Dictionary)?
+            self.expect(Err(ExpectedKind::Dictionary))
         }
     }
 
@@ -257,7 +272,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer
         if self.input.is_simple_record(name, Some(fields.len())) {
             visitor.visit_seq(VecSeq::new(self, self.input.clone().iter()))
         } else {
-            Err(ExpectedKind::SimpleRecord(name.to_owned()))?
+            self.expect(Err(ExpectedKind::SimpleRecord(name.to_owned())))
         }
     }
 
@@ -272,7 +287,7 @@ impl<'de, 'a> serde::de::Deserializer<'de> for &'a mut Deserializer
 
     fn deserialize_identifier<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
     {
-        visitor.visit_str(&self.input.value().to_symbol()?)
+        visitor.visit_str(&self.expect(self.input.value().to_symbol())?)
     }
 
     fn deserialize_ignored_any<V>(self, visitor: V) -> Result<V::Value> where V: Visitor<'de>
@@ -379,14 +394,14 @@ impl<'a, 'de> VariantAccess<'de> for &'a mut Deserializer {
                 return seed.deserialize(&mut *self);
             }
         }
-        Err(ExpectedKind::Record)?
+        self.expect(Err(ExpectedKind::Record))
     }
 
     fn tuple_variant<V>(self, _len: usize, visitor: V) -> Result<V::Value> where V: Visitor<'de> {
         if self.input.is_record() {
             visitor.visit_seq(VecSeq::new(self, self.input.clone().iter()))
         } else {
-            Err(ExpectedKind::Record)?
+            self.expect(Err(ExpectedKind::Record))
         }
     }
 
@@ -396,7 +411,7 @@ impl<'a, 'de> VariantAccess<'de> for &'a mut Deserializer {
         if self.input.is_record() {
             visitor.visit_seq(VecSeq::new(self, self.input.clone().iter()))
         } else {
-            Err(ExpectedKind::Record)?
+            self.expect(Err(ExpectedKind::Record))
         }
     }
 }

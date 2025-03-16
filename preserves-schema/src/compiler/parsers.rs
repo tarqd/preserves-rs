@@ -69,10 +69,10 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 "(_ctxt: _L, value: &",
                                 ctxt.m.any_type(),
                                 ") -> ",
-                                "std::result::Result<",
+                                "_support::ReaderResult<",
                                 names::render_constructor(n),
                                 ty.generic_arg(ctxt.m),
-                                ", _support::ParseError> ",
+                                "> ",
                                 codeblock(body)
                             ])
                         });
@@ -130,7 +130,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 "fn parse(_ctxt: _L, value: &",
                 ctxt.m.any_type(),
                 ")",
-                " -> std::result::Result<Self, _support::ParseError> ",
+                " -> _support::ReaderResult<Self> ",
                 codeblock(body)
             ]]
         ])
@@ -219,7 +219,7 @@ impl<'a> ValueSource<'a> {
             ValueSource::Value(s) => {
                 let iterator = ctxt.gentempname();
                 ctxt.declare_compound(body, &iterator, item(
-                    seq![s.to_string(), ".to_sequence()?"]));
+                    seq!["_support::_expect(", s.to_string(), ".to_sequence())?"]));
                 iterator
             }
             ValueSource::Iterator(s) => s.to_string(),
@@ -242,20 +242,21 @@ fn simple_pattern_parser(
         }
         SimplePattern::Atom { atom_kind: k } => {
             let converter = match &**k {
-                AtomKind::Boolean => "to_boolean()?",
-                AtomKind::Double => "to_double()?.into()",
-                AtomKind::SignedInteger => "to_signed_integer()?.into_owned()",
-                AtomKind::String => "to_str()?.into_owned()",
-                AtomKind::ByteString => "to_bytestring()?.into_owned()",
-                AtomKind::Symbol => "to_symbol()?.into_owned()",
+                AtomKind::Boolean => "to_boolean())?",
+                AtomKind::Double => "to_double())?.into()",
+                AtomKind::SignedInteger => "to_signed_integer())?.into_owned()",
+                AtomKind::String => "to_str())?.into_owned()",
+                AtomKind::ByteString => "to_bytestring())?.into_owned()",
+                AtomKind::Symbol => "to_symbol())?.into_owned()",
             };
             let src_val = src.unwrap_value(ctxt, body);
-            ctxt.define_atom(body, &dest, item(seq![src_val, ".", converter]));
+            ctxt.define_atom(body, &dest, item(seq!["_support::_expect(", src_val, ".", converter]));
             dest
         }
         SimplePattern::Embedded { .. } => {
             let src_val = src.unwrap_value(ctxt, body);
-            ctxt.define_atom(body, &dest, item(seq![parens![seq![src_val, ".to_embedded()?.into_owned()"]]]));
+            ctxt.define_atom(body, &dest, item(seq![parens![seq![
+                "_support::_expect(", src_val, ".to_embedded())?.into_owned()"]]]));
             dest
         }
         SimplePattern::Lit { value } => {
@@ -308,12 +309,7 @@ fn simple_pattern_parser(
             ctxt.declare_compound(body, &dest, item("preserves2::Set::new()"));
             let src_val = src.unwrap_value(ctxt, body);
             body.push(item(seq![
-                "for ",
-                tmp,
-                " in ",
-                src_val,
-                ".to_set()?",
-                " ",
+                "for ", tmp, " in _support::_expect(", src_val, ".to_set())?", " ",
                 codeblock(inner)
             ]));
             dest
@@ -375,7 +371,7 @@ fn fixed_sequence_parser(
         ctxt.define_atom(
             body,
             &tmp,
-            item(seq!["&", src_iter, ".next().ok_or_else(|| ", ctxt.conformance_err_code(), ")?"]),
+            item(seq!["&", src_iter, ".next().ok_or_else(|| ", ctxt.syntax_err_code(), ")?"]),
         );
         named_pattern_parser(ctxt, p, ValueSource::value(&tmp), body);
     }
@@ -457,7 +453,7 @@ fn pattern_parser(
                             ".get",
                             parens![ctxt.m.define_literal(key_lit)],
                             ".ok_or_else(|| ",
-                            ctxt.conformance_err_code(),
+                            ctxt.syntax_err_code(),
                             ")?"
                         ]);
                         ctxt.define_atom(body, &vtmp, init_expr);

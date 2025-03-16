@@ -17,7 +17,7 @@ glob = "0.3.0"
 lazy_static = "1.4.0"
 regex = "1.5"
 structopt = "0.3.14"
-thiserror = "1.0"
+thiserror = "1.0" # <-- TODO remove
 
 [package.metadata.workspaces]
 independent = true

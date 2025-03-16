@@ -11,6 +11,7 @@ use crate::Domain;
 use crate::DomainDecode;
 use crate::Reader;
 use crate::DomainEncode;
+use crate::Error;
 use crate::Record;
 use crate::SignedInteger;
 use crate::Symbol;
@@ -18,7 +19,9 @@ use crate::Value;
 use crate::ValueClass;
 use crate::ValueImpl;
 use crate::Writer;
+use crate::reader::IOValueReader;
 use crate::reader::ValueReader;
+use crate::reader::ReaderResult;
 use crate::shell::read;
 
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -73,7 +76,7 @@ impl Borrow<IOValueImpl> for IOValue {
 }
 
 impl FromStr for IOValue {
-    type Err = io::Error;
+    type Err = Error;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         IOValue::read_iovalue_from_str(s)
@@ -199,7 +202,7 @@ impl ValueImpl<IOValue> for IOValue {
 }
 
 impl DomainDecode<IOValue> for IOValueDomainDecode {
-    fn decode_value(&mut self, v: Value<IOValue>) -> io::Result<IOValue> {
+    fn decode_value(&mut self, v: Value<IOValue>) -> ReaderResult<IOValue> {
         Ok(v.into())
     }
 }
@@ -232,16 +235,13 @@ impl<'de, R: Reader<'de>> IOValues<'de, R> {
 }
 
 impl<'de, R: Reader<'de>> Iterator for IOValues<'de, R> {
-    type Item = io::Result<IOValue>;
+    type Item = ReaderResult<IOValue>;
 
     fn next(&mut self) -> Option<Self::Item> {
         match self.reader.peek_class() {
             Err(e) => Some(Err(e)),
             Ok(None) => None,
-            Ok(Some(_)) => match IOValue::read_iovalue(&mut self.reader, self.read_annotations) {
-                Ok(v) => Some(Ok(v)),
-                Err(e) => Some(Err(e.into())),
-            }
+            Ok(Some(_)) => Some(IOValue::read_iovalue(&mut self.reader, self.read_annotations)),
         }
     }
 }
@@ -251,14 +251,16 @@ impl ValueReader<IOValue> for IOValue {
         r: &mut R,
         read_annotations: bool,
         dec: &mut Dec,
-    ) -> Result<Value<IOValue>, crate::error::ReadError> {
+    ) -> ReaderResult<Value<IOValue>> {
         Ok(IOValue(read(r, read_annotations, dec)?).into())
     }
+}
 
+impl IOValueReader for IOValue {
     fn read_iovalue<'de, R: Reader<'de> + ?Sized>(
         r: &mut R,
         read_annotations: bool,
-    ) -> Result<IOValue, crate::error::ReadError> {
+    ) -> ReaderResult<IOValue> {
         Ok(Self::read_impl(r, read_annotations, &mut IOValueDomainDecode::default())?.into())
     }
 }

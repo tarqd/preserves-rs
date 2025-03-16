@@ -17,6 +17,7 @@ use crate::DefaultDomainCodec;
 use crate::Domain;
 use crate::DomainEncode;
 use crate::Embedded;
+use crate::Error;
 use crate::ExpectedKind;
 use crate::IOValue;
 use crate::Map;
@@ -25,7 +26,7 @@ use crate::Record;
 use crate::Set;
 use crate::SignedInteger;
 use crate::Symbol;
-use crate::TreeReader;
+use crate::TreeValueReader;
 use crate::ValueClass;
 use crate::ValueReader;
 use crate::Writer;
@@ -167,11 +168,11 @@ impl<D: Domain> Deref for Value<D> {
     }
 }
 
-impl<Err: Into<io::Error>, D: Domain + FromStr<Err = Err>> FromStr for Value<D> {
-    type Err = io::Error;
+impl<Err: Into<Error>, D: Domain + FromStr<Err = Err>> FromStr for Value<D> {
+    type Err = Error;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        TreeReader::read_from_str(s, true)
+        TreeValueReader::read_from_str(s, true)
     }
 }
 

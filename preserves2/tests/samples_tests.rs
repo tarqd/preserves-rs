@@ -2,12 +2,16 @@ use preserves2 as preserves;
 
 use preserves::BinarySource;
 use preserves::BytesBinarySource;
+use preserves::Error;
 use preserves::IOBinarySource;
 use preserves::IOValue;
 use preserves::IOValues;
 use preserves::PackedWriter;
 use preserves::Reader;
+use preserves::ReaderResult;
+use preserves::SyntaxError;
 use preserves::TextWriter;
+use preserves::UnexpectedKind;
 use preserves::ValueReader;
 use std::io;
 use std::iter::Iterator;
@@ -15,15 +19,15 @@ use std::iter::Iterator;
 mod samples;
 use samples::*;
 
-fn parse_all(text: &str) -> io::Result<Vec<IOValue>> {
+fn parse_all(text: &str) -> ReaderResult<Vec<IOValue>> {
     IOValues::new(BytesBinarySource::new(text.as_bytes()).into_text()).collect()
 }
 
-fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
+fn decode_all(bytes: &'_ [u8]) -> ReaderResult<Vec<IOValue>> {
     IOValues::new(BytesBinarySource::new(bytes).into_packed()).collect()
 }
 
-#[test] fn compare_text_with_packed() -> io::Result<()> {
+#[test] fn compare_text_with_packed() -> Result<(), Box<dyn std::error::Error>> {
     use io::prelude::*;
     let from_text = {
         let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
@@ -39,7 +43,7 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
     Ok(())
 }
 
-#[test] fn compare_deserialize_text_with_packed() -> io::Result<()> {
+#[test] fn compare_deserialize_text_with_packed() -> Result<(), Box<dyn std::error::Error>> {
     use io::prelude::*;
     let from_text = {
         let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
@@ -57,7 +61,7 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
     Ok(())
 }
 
-#[test] fn read_write_read_text() -> io::Result<()> {
+#[test] fn read_write_read_text() -> Result<(), Box<dyn std::error::Error>> {
     use io::prelude::*;
     let from_text = {
         let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
@@ -85,7 +89,7 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
     Ok(())
 }
 
-#[test] fn deserialize_serialize_deserialize_text() -> io::Result<()> {
+#[test] fn deserialize_serialize_deserialize_text() -> Result<(), preserves::serde::Error> {
     use io::prelude::*;
     let from_text = {
         let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
@@ -105,7 +109,7 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
     Ok(())
 }
 
-#[test] fn run() -> io::Result<()> {
+#[test] fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut fh = std::fs::File::open("./tests/samples.bin").unwrap();
     let mut d = IOValues::new(IOBinarySource::new(&mut fh).into_packed()).read_annotations(true);
     let tests: TestCases = preserves::serde::from_value(&d.next().unwrap().unwrap()).unwrap();
@@ -134,21 +138,18 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
             TestCase::ParseError(text) => {
                 match parse_all(&text) {
                     Ok(vs) => panic!("Unexpected success: {:?}", vs),
-                    Err(e) => if e.kind() == io::ErrorKind::InvalidData {
-                        // all is OK
-                    } else {
-                        panic!("Unexpected error {:?}", e)
-                    }
+                    Err(Error::SyntaxError { .. }) => (), // all is OK
+                    Err(e) => panic!("Unexpected error {:?}", e),
                 }
             }
             TestCase::ParseShort(text) => {
                 let mut r = BytesBinarySource::new(text.as_bytes()).into_text();
-                assert!(match IOValue::read_iovalue(&mut r, true) {
-                    Err(preserves::error::ReadError::Io(e)) =>
-                        e.kind() == io::ErrorKind::UnexpectedEof,
-                    _ =>
-                        false,
-                })
+                match IOValue::read_iovalue(&mut r, true) {
+                    Err(Error::SyntaxError { detail: SyntaxError::Unexpected(UnexpectedKind::Eof), .. }) =>
+                        (), // all is OK
+                    r =>
+                        panic!("Unexpected success: {:?}", r),
+                }
             }
             TestCase::ParseEOF(text) => {
                 assert!(BytesBinarySource::new(text.as_bytes()).into_text().peek_class()?.is_none());
@@ -156,22 +157,19 @@ fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
             TestCase::DecodeError(ref bin) => {
                 match decode_all(&bin[..]) {
                     Ok(vs) => panic!("Unexpected success: {:?}", vs),
-                    Err(e) => if e.kind() == io::ErrorKind::InvalidData {
-                        // all is OK
-                    } else {
-                        panic!("Unexpected error {:?}", e)
-                    }
+                    Err(Error::SyntaxError { .. }) => (), // all is OK
+                    Err(e) => panic!("Unexpected error {:?}", e),
                 }
             }
             TestCase::DecodeShort(ref bin) => {
                 let mut r = BytesBinarySource::new(bin).into_packed();
                 assert!(r.peek_class()?.is_some());
-                assert!(match IOValue::read_iovalue(&mut r, true) {
-                    Err(preserves::error::ReadError::Io(e)) =>
-                        e.kind() == io::ErrorKind::UnexpectedEof,
-                    _ =>
-                        false,
-                })
+                match IOValue::read_iovalue(&mut r, true) {
+                    Err(Error::SyntaxError { detail: SyntaxError::Unexpected(UnexpectedKind::Eof), .. }) =>
+                        (), // all is OK
+                    r =>
+                        panic!("Unexpected success: {:?}", r),
+                }
             }
             TestCase::DecodeEOF(ref bin) => {
                 assert!(BytesBinarySource::new(bin).into_packed().peek_class()?.is_none());

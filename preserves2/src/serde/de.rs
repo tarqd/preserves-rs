@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::io;
 use std::marker::PhantomData;
 
-use crate::{boundary as B, IOValue, ValueReader};
+use crate::{boundary as B, IOValue, IOValueReader};
 use crate::PackedReader;
 use crate::TextReader;
 use crate::Reader;
@@ -238,7 +238,7 @@ impl<'r, 'de, 'a, R: Reader<'de>>
         let mark = self.read.mark()?;
         match self.read.open_sequence() {
             Ok(()) => visitor.visit_seq(Seq::new(self, B::Type::default(), B::Item::SequenceValue)),
-            Err(crate::Error::Expected(_)) => {
+            Err(crate::Error::SyntaxError { detail: crate::SyntaxError::Expected(_), .. }) => {
                 self.read.restore(mark)?;
                 self.read.open_set()?;
                 visitor.visit_seq(Seq::new(self, B::Type::default(), B::Item::SetValue))
@@ -363,7 +363,7 @@ impl<'de, 'r, 'a, R: Reader<'de>> MapAccess<'de> for Seq<'de, 'r, 'a, R> {
         self.i = B::Item::DictionaryValue;
         match self.next_item(seed)? {
             Some(item) => Ok(item),
-            None => Err(crate::Error::MissingItem)?,
+            None => Err(self.de.read.wrap_syntax_error(crate::SyntaxError::Expected(crate::ExpectedKind::Value)).into())
         }
     }
 }
@@ -390,7 +390,7 @@ impl<'de, 'r, 'a, R: Reader<'de>> VariantAccess<'de> for Seq<'de, 'r, 'a, R> {
 
     fn newtype_variant_seed<T>(mut self, seed: T) -> Result<T::Value> where T: DeserializeSeed<'de> {
         match self.next_item(seed)? {
-            None => Err(crate::Error::MissingItem)?,
+            None => Err(self.de.read.wrap_syntax_error(crate::SyntaxError::Expected(crate::ExpectedKind::Value)).into()),
             Some(v) => {
                 self.skip_remainder()?;
                 Ok(v)

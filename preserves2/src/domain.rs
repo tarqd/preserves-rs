@@ -2,6 +2,8 @@ use std::io;
 
 use crate::Error;
 use crate::ExpectedKind;
+use crate::SyntaxError;
+use crate::reader::ReaderResult;
 
 use super::Reader;
 use super::Writer;
@@ -18,11 +20,11 @@ pub trait DomainDecode<D: Domain> {
         &mut self,
         r: &mut R,
         read_annotations: bool,
-    ) -> io::Result<D> {
+    ) -> ReaderResult<D> {
         self.decode_value(R::ValueReader::read(r, read_annotations)?)
     }
 
-    fn decode_value(&mut self, v: Value<D>) -> io::Result<D>;
+    fn decode_value(&mut self, v: Value<D>) -> ReaderResult<D>;
 }
 
 pub trait DomainEncode<D: Domain> {
@@ -42,11 +44,11 @@ impl<'a, D: Domain, T: DomainDecode<D>> DomainDecode<D> for &'a mut T {
         &mut self,
         r: &mut R,
         read_annotations: bool,
-    ) -> io::Result<D> {
+    ) -> ReaderResult<D> {
         (**self).decode_embedded(r, read_annotations)
     }
 
-    fn decode_value(&mut self, v: Value<D>) -> io::Result<D> {
+    fn decode_value(&mut self, v: Value<D>) -> ReaderResult<D> {
         (**self).decode_value(v)
     }
 }
@@ -73,11 +75,11 @@ impl<D: Domain> DomainDecode<D> for DefaultDomainCodec {
         &mut self,
         r: &mut R,
         read_annotations: bool,
-    ) -> io::Result<D> {
+    ) -> ReaderResult<D> {
         D::Decode::default().decode_embedded(r, read_annotations)
     }
 
-    fn decode_value(&mut self, v: Value<D>) -> io::Result<D> {
+    fn decode_value(&mut self, v: Value<D>) -> ReaderResult<D> {
         D::Decode::default().decode_value(v)
     }
 }
@@ -99,19 +101,19 @@ impl<D: Domain> DomainEncode<D> for DefaultDomainCodec {
 #[derive(Default)]
 pub struct DebugDomainCodec;
 
-impl<Err: Into<io::Error>, D: Domain + std::str::FromStr<Err = Err>> DomainDecode<D> for DebugDomainCodec {
+impl<Err: Into<Error>, D: Domain + std::str::FromStr<Err = Err>> DomainDecode<D> for DebugDomainCodec {
     fn decode_embedded<'de, R: Reader<'de> + ?Sized>(
         &mut self,
         r: &mut R,
         _read_annotations: bool,
-    ) -> io::Result<D> {
+    ) -> ReaderResult<D> {
         r.next_str()?.parse().map_err(|e: Err| e.into())
     }
 
-    fn decode_value(&mut self, v: Value<D>) -> io::Result<D> {
+    fn decode_value(&mut self, v: Value<D>) -> ReaderResult<D> {
         match v.as_string() {
             Some(s) => s.parse().map_err(|e: Err| e.into()),
-            None => Err(Error::Expected(ExpectedKind::String))?,
+            None => Err(SyntaxError::Expected(ExpectedKind::String).at(None)),
         }
     }
 }
@@ -134,8 +136,8 @@ impl<D: Domain> DomainEncode<D> for DebugDomainCodec {
 pub struct NoEmbeddedDomainCodec;
 
 impl<D: Domain> DomainDecode<D> for NoEmbeddedDomainCodec {
-    fn decode_value(&mut self, _v: Value<D>) -> io::Result<D> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "Embedded values not supported here"))
+    fn decode_value(&mut self, _v: Value<D>) -> ReaderResult<D> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "Embedded values not supported here"))?
     }
 }
 

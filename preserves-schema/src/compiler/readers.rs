@@ -139,10 +139,10 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                                     anglebrackets!["'de", "R: _support::Reader<'de>"]
                                 },
                                 "(r: &mut R) -> ",
-                                "std::result::Result<",
+                                "_support::ReaderResult<",
                                 names::render_constructor(n),
                                 ty.generic_arg(ctxt.m),
-                                ", _support::ParseError> ",
+                                "> ",
                                 codeblock(body)
                             ])
                         });
@@ -150,7 +150,7 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                         "match ",
                         fname,
                         "(r) { ",
-                        "Err(e) if e.is_conformance_error() => r.restore(_mark)?, ",
+                        "Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, ",
                         "result => return result }"
                     ]));
                 }
@@ -207,7 +207,7 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                 "fn deserialize",
                 anglebrackets!["'de", "R: _support::Reader<'de>"],
                 "(r: &mut R) -> ",
-                "std::result::Result<Self, _support::ParseError> ",
+                "_support::ReaderResult<Self> ",
                 codeblock(body)
             ]]
         ])
@@ -298,6 +298,7 @@ fn read_expected_literal_seqs(
     ctxt: &mut FunctionContext,
     body: &mut Vec<Item>,
     possibilities: LiteralSeqCases,
+    failure_k: &Item,
 ) {
     let grouped = group_by(possibilities, |(vs, _f)| {
         if vs.is_empty() {
@@ -326,22 +327,24 @@ fn read_expected_literal_seqs(
                         (vs, f)
                     })
                     .collect();
+                let failure_k = failure_k.clone();
                 nested.push((
                     h,
-                    Box::new(|ctxt: &mut FunctionContext, b: &'_ mut Vec<Item>| {
-                        read_expected_literal_seqs(ctxt, b, tails)
+                    Box::new(move |ctxt: &mut FunctionContext, b: &'_ mut Vec<Item>| {
+                        read_expected_literal_seqs(ctxt, b, tails, &failure_k)
                     }),
                 ));
             }
         }
     }
-    cases.extend(read_expected_literals_cases(ctxt, nested));
+    cases.extend(read_expected_literals_cases(ctxt, nested, failure_k));
     body.push(item(seq!["match r.next_full_token()? ", codeblock(cases)]));
 }
 
 fn read_expected_literals_cases(
     ctxt: &mut FunctionContext,
     possibilities: LiteralCases,
+    failure_k: &Item,
 ) -> Vec<Item> {
     let grouped = group_by(possibilities, |(v, _f)| v.value_class());
     let mut cases = grouped.into_iter().map(|(n, group)| {
@@ -372,7 +375,8 @@ fn read_expected_literals_cases(
                         " => ",
                         codeblock(inner)]));
                 }
-                subcases.push(item(seq!["_ => return ", ctxt.err_code(), "?,"]));
+                // subcases.push(item(seq!["_ => return ", ctxt.err_code(), "?,"]));
+                subcases.push(item(seq!["_ => {", failure_k.clone(), "}"]));
                 item(seq!["preserves2::reader::FullToken::Atom(v) => match v ", codeblock(subcases)])
             }
             ValueClass::Compound(CompoundClass::Record) => {
@@ -380,7 +384,7 @@ fn read_expected_literals_cases(
                 read_expected_literal_seqs(ctxt, &mut subcases, group.into_iter().map(|(v, f)| {
                     let r = v.value().to_record(None).unwrap();
                     (r.0.clone(), f)
-                }).collect());
+                }).collect(), failure_k);
                 item(seq![
                     "preserves2::reader::FullToken::Compound(preserves2::types::CompoundClass::Record) => ",
                     codeblock(subcases)])
@@ -390,7 +394,7 @@ fn read_expected_literals_cases(
                 read_expected_literal_seqs(ctxt, &mut subcases, group.into_iter().map(|(v, f)| {
                     let s = v.value().to_sequence().unwrap().clone();
                     (s, f)
-                }).collect());
+                }).collect(), failure_k);
                 item(seq![
                     "preserves2::reader::FullToken::Compound(preserves2::types::CompoundClass::Sequence) => ",
                     codeblock(subcases)])
@@ -406,7 +410,8 @@ fn read_expected_literals_cases(
             }
         }
     }).collect::<Vec<_>>();
-    cases.push(item(seq!["_ => return ", ctxt.err_code(), "?,"]));
+    // cases.push(item(seq!["_ => return ", ctxt.err_code(), "?,"]));
+    cases.push(item(seq!["_ => {", failure_k.clone(), "}"]));
     cases
 }
 
@@ -414,8 +419,9 @@ fn read_expected_literals(
     ctxt: &mut FunctionContext,
     body: &mut Vec<Item>,
     possibilities: LiteralCases,
+    failure_k: &Item,
 ) {
-    let cases = read_expected_literals_cases(ctxt, possibilities);
+    let cases = read_expected_literals_cases(ctxt, possibilities, failure_k);
     body.push(item(seq!["match r.next_full_token()? ", codeblock(cases)]));
 }
 
@@ -447,13 +453,14 @@ fn simple_pattern_reader(
             ctxt.define_atom(
                 body,
                 &dest,
-                item("<R::ValueReader<_D> as preserves2::ValueReader<_D>>::read(r, true)?.to_embedded()?.into_owned()"),
+                item("_support::_expect(<R::ValueReader<_D> as preserves2::ValueReader<_D>>::read(r, true)?.to_embedded())?.into_owned()"),
             );
             dest
         }
         SimplePattern::Lit { value } => {
             let f = Box::new(|_ctxt: &mut FunctionContext, _: &'_ mut Vec<Item>| ());
-            read_expected_literals(ctxt, body, vec![(value.clone(), f)]);
+            read_expected_literals(ctxt, body, vec![(value.clone(), f)],
+                                   &item(seq!["return ", ctxt.err_code()]));
             ctxt.define_atom(body, &dest, item("()"));
             dest
         }
@@ -595,7 +602,7 @@ fn pattern_reader(
                         named_pattern_reader(ctxt, p, None, body);
                     }
                     body.push(item(seq![
-                        "r.ensure_complete",
+                        "r.discard_until_complete",
                         parens![
                             boundary_tracker.tracker_name.clone(),
                             seq!["&", boundary_tracker.item_expr]
@@ -638,7 +645,7 @@ fn pattern_reader(
                                     innerinner.push(item("continue;"));
                                 });
                             (key_lit.clone(), f)
-                        }).collect());
+                        }).collect(), &item("()"));
                     }));
                     boundary_tracker.emit_loop(body, inner);
                 }

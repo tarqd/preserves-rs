@@ -1,12 +1,12 @@
-use std::{io, sync::Arc};
+use std::sync::Arc;
 
-use preserves2::{BinarySource, BytesBinarySource, IOValue, IOValueDomainDecode, IOValues, PackedWriter, View};
+use preserves2::{BinarySource, BytesBinarySource, IOValue, IOValueDomainDecode, IOValues, PackedWriter, ReaderResult, View};
 
-fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
+fn decode_all(bytes: &'_ [u8]) -> ReaderResult<Vec<IOValue>> {
     IOValues::new(BytesBinarySource::new(bytes).into_packed()).collect()
 }
 
-#[test] fn test_embed1() -> io::Result<()> {
+#[test] fn test_embed1() -> Result<(), Box<dyn std::error::Error>> {
     let bin: Vec<u8> = vec![134, 134, 176, 0];
     let val = IOValue::new(View::new(Arc::from(bin.clone()), Some(&mut IOValueDomainDecode))?);
     assert_eq!(

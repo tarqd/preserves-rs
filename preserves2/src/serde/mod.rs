@@ -21,17 +21,17 @@ mod decoder_tests {
 
     fn expect_number_out_of_range<T: Debug>(r: Result<T, crate::serde::Error>) {
         match r {
-            Ok(v) => panic!("Expected NumberOutOfRange, but got a parse of {:?}", v),
-            Err(crate::serde::Error::Preserves(crate::Error::NumberOutOfRange(_))) => (),
-            Err(e) => panic!("Expected NumberOutOfRange, but got an error of {:?}", e),
+            Err(crate::serde::Error::Preserves(crate::Error::SyntaxError {
+                detail: crate::SyntaxError::NumberOutOfRange(_), .. })) => (),
+            _ => panic!("Expected NumberOutOfRange, but got {:?}", r),
         }
     }
 
     fn expect_expected<T: Debug>(k: ExpectedKind, r: Result<T, crate::serde::Error>) {
         match r {
-            Ok(v) => panic!("Expected Expected({:?}), but got a parse of {:?}", k, v),
-            Err(crate::serde::Error::Preserves(crate::Error::Expected(k1))) if k1 == k => (),
-            Err(e) => panic!("Expected Expected({:?}), but got an error of {:?}", k, e),
+            Err(crate::serde::Error::Preserves(crate::Error::SyntaxError {
+                detail: crate::SyntaxError::Expected(k1), .. })) if k1 == k => (),
+            _ => panic!("Expected Expected({:?}), but got {:?}", k, r)
         }
     }
 

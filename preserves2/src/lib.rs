@@ -22,7 +22,9 @@ pub mod serde;
 pub use atom::Atom;
 pub use domain::*;
 pub use error::Error;
+pub use error::SyntaxError;
 pub use error::ExpectedKind;
+pub use error::UnexpectedKind;
 pub use iovalue::IOValue;
 pub use iovalue::IOValueDomainDecode;
 pub use iovalue::IOValueDomainEncode;
@@ -32,7 +34,10 @@ pub use merge::merge;
 pub use packed::PackedReader;
 pub use packed::PackedWriter;
 pub use packed::View;
+pub use packed::view::ViewValueReader;
+pub use reader::IOValueReader;
 pub use reader::Reader;
+pub use reader::ReaderResult;
 pub use reader::ValueReader;
 pub use repr::Value;
 pub use repr::ValueImpl;
@@ -51,7 +56,7 @@ pub use shell::Map;
 pub use shell::Record;
 pub use shell::Set;
 pub use shell::Symbol;
-pub use shell::TreeReader;
+pub use shell::TreeValueReader;
 pub use signed_integer::SignedInteger;
 pub use source::BinarySource;
 pub use source::BytesBinarySource;
@@ -146,7 +151,7 @@ mod test_domain {
     struct DomCodec;
 
     impl DomainDecode<Dom> for DomCodec {
-        fn decode_value(&mut self, v: Value<Dom>) -> io::Result<Dom> {
+        fn decode_value(&mut self, v: Value<Dom>) -> reader::ReaderResult<Dom> {
             if v.as_bytestring().is_some() {
                 Ok(Dom::One)
             } else {

@@ -2,8 +2,9 @@ use crate::Domain;
 use crate::ValueClass;
 use crate::AtomClass;
 use crate::Atom;
+use crate::error::Error;
 use crate::error::ExpectedKind;
-use crate::error;
+use crate::error::SyntaxError;
 
 use num_bigint::BigInt;
 use num_traits::cast::{FromPrimitive, ToPrimitive};
@@ -52,11 +53,11 @@ impl<'de, S: BinarySource<'de>> BinarySource<'de> for PackedReader<'de, S> {
         self.source.peek()
     }
     #[inline(always)]
-    fn readbytes(&mut self, count: u64) -> io::Result<Cow<'de, [u8]>> {
+    fn readbytes(&mut self, count: u64) -> ReaderResult<Cow<'de, [u8]>> {
         self.source.readbytes(count)
     }
     #[inline(always)]
-    fn readbytes_into(&mut self, bs: &mut [u8]) -> io::Result<()> {
+    fn readbytes_into(&mut self, bs: &mut [u8]) -> ReaderResult<()> {
         self.source.readbytes_into(bs)
     }
     #[inline(always)]
@@ -64,17 +65,13 @@ impl<'de, S: BinarySource<'de>> BinarySource<'de> for PackedReader<'de, S> {
         self.source.input_position()
     }
     #[inline(always)]
-    fn discard(&mut self, count: u64) -> io::Result<()> {
+    fn discard(&mut self, count: u64) -> ReaderResult<()> {
         self.source.discard(count)
     }
     #[inline(always)]
-    fn read_to_end(&mut self) -> io::Result<Cow<'de, [u8]>> {
+    fn read_to_end(&mut self) -> ReaderResult<Cow<'de, [u8]>> {
         self.source.read_to_end()
     }
-}
-
-fn out_of_range<I: Into<BigInt>>(i: I) -> error::Error {
-    error::Error::NumberOutOfRange(i.into())
 }
 
 pub fn signed_integer_from_slice(bs: &[u8]) -> SignedInteger {
@@ -115,22 +112,34 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
         PackedReader { source, phantom: PhantomData }
     }
 
+    fn out_of_range<I: Into<BigInt>>(&mut self, i: I) -> Error {
+        Reader::wrap_syntax_error(self, SyntaxError::NumberOutOfRange(i.into()))
+    }
+
+    fn syntax_error(&mut self, message: &str) -> Error {
+        Reader::wrap_syntax_error(self, SyntaxError::Message(message.to_string()))
+    }
+
+    fn expected(&mut self, k: ExpectedKind) -> Error {
+        Reader::wrap_syntax_error(self, SyntaxError::Expected(k))
+    }
+
     #[inline(always)]
-    fn varint(&mut self) -> io::Result<u64> {
+    fn varint(&mut self) -> ReaderResult<u64> {
         let mut shift = 0;
         let mut acc: u64 = 0;
         loop {
             let v = self.read()?;
-            if shift == 63 && v > 1 { Err(error::Error::Message("PackedReader length too long".to_string()))? }
+            if shift == 63 && v > 1 { Err(self.syntax_error("PackedReader length too long"))? }
             acc |= ((v & 0x7f) as u64) << shift;
             shift += 7;
             if v & 0x80 == 0 { return Ok(acc) }
-            if shift >= 70 { Err(error::Error::Message("PackedReader length too long".to_string()))? }
+            if shift >= 70 { Err(self.syntax_error("PackedReader length too long"))? }
         }
     }
 
     #[inline(always)]
-    fn peekend(&mut self) -> io::Result<bool> {
+    fn peekend(&mut self) -> ReaderResult<bool> {
         if self.peek()? == Some(Tag::End.into()) {
             self.skip()?;
             Ok(true)
@@ -139,10 +148,14 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
         }
     }
 
+    fn invalid_tag(&mut self, i: super::constants::InvalidTag) -> Error {
+        Reader::wrap_syntax_error(self, SyntaxError::from(i))
+    }
+
     #[inline(always)]
     fn peek_next_nonannotation_tag(&mut self) -> ReaderResult<Tag> {
         loop {
-            match Tag::try_from(self.peek_noeof()?)? {
+            match Tag::try_from(self.peek_noeof()?).map_err(|i| self.invalid_tag(i))? {
                 Tag::Annotation => {
                     self.skip()?;
                     self.skip_value()?;
@@ -159,7 +172,7 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
             let count = self.varint()?;
             Ok(self.readbytes(count)?)
         } else {
-            Err(error::Error::Expected(k))
+            Err(self.expected(k))
         }
     }
 
@@ -170,15 +183,15 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
             self.skip()?;
             Ok(())
         } else {
-            Err(error::Error::Expected(k))
+            Err(self.expected(k))
         }
     }
 
     #[inline(always)]
-    fn read_signed_integer(&mut self, count: u64) -> io::Result<SignedInteger> {
+    fn read_signed_integer(&mut self, count: u64) -> ReaderResult<SignedInteger> {
         let count_u64 = count;
         let count: usize = count.try_into().map_err(
-            |_| error::Error::Message("Signed integer too long".to_string()))?;
+            |_| self.syntax_error("Signed integer too long"))?;
 
         if count == 0 {
             return Ok(SignedInteger::from(0_i128));
@@ -208,10 +221,10 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
                 self.skip()?;
                 let count = self.varint()?;
                 let n = &self.read_signed_integer(count)?;
-                let i = n.try_into().map_err(|_| out_of_range(n))?;
-                f(i).ok_or_else(|| out_of_range(i))
+                let i = n.try_into().map_err(|_| self.out_of_range(n))?;
+                f(i).ok_or_else(|| self.out_of_range(i))
             }
-            _ => Err(error::Error::Expected(ExpectedKind::SignedInteger))
+            _ => Err(self.expected(ExpectedKind::SignedInteger)),
         }
     }
 
@@ -226,15 +239,15 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
                 self.skip()?;
                 let count = self.varint()?;
                 let n = &self.read_signed_integer(count)?;
-                let i = n.try_into().map_err(|_| out_of_range(n))?;
-                f(i).ok_or_else(|| out_of_range(i))
+                let i = n.try_into().map_err(|_| self.out_of_range(n))?;
+                f(i).ok_or_else(|| self.out_of_range(i))
             }
-            _ => Err(error::Error::Expected(ExpectedKind::SignedInteger))
+            _ => Err(self.expected(ExpectedKind::SignedInteger)),
         }
     }
 
     #[inline(always)]
-    fn decodestr<'a>(&mut self, cow: Cow<'a, [u8]>) -> io::Result<Cow<'a, str>> {
+    fn decodestr<'a>(&mut self, cow: Cow<'a, [u8]>) -> ReaderResult<Cow<'a, str>> {
         match cow {
             Cow::Borrowed(bs) =>
                 Ok(Cow::Borrowed(std::str::from_utf8(bs).map_err(|_| self.syntax_error("Invalid UTF-8"))?)),
@@ -268,21 +281,22 @@ impl From<Tag> for NextToken {
 
 impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
     type ValueReader<D: Domain> = ViewValueReader;
+    type IOValueReader = ViewValueReader;
 
-    fn peek_class(&mut self) -> io::Result<Option<NextToken>> {
+    fn peek_class(&mut self) -> ReaderResult<Option<NextToken>> {
         let tag = Tag::try_from(match self.peek()? {
             None => return Ok(None),
             Some(b) => b,
-        })?;
+        }).map_err(|i| self.invalid_tag(i))?;
         Ok(Some(tag.into()))
     }
 
-    fn unexpected_end_token_error(&mut self) -> io::Error {
-        self.syntax_error("Unexpected end-compound token")
+    fn wrap_syntax_error(&mut self, e: SyntaxError) -> Error {
+        self.source.wrap_syntax_error(e)
     }
 
     fn next_atom(&mut self) -> ReaderResult<Atom<'de>> {
-        match Tag::try_from(self.read()?)? {
+        match Tag::try_from(self.read()?).map_err(|i| self.invalid_tag(i))? {
             Tag::False => Ok(Atom::Boolean(false)),
             Tag::True => Ok(Atom::Boolean(true)),
             Tag::Ieee754 => match self.varint()? {
@@ -370,7 +384,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
         match self.peek_next_nonannotation_tag()? {
             Tag::False => { self.skip()?; Ok(false) }
             Tag::True => { self.skip()?; Ok(true) }
-            _ => Err(error::Error::Expected(ExpectedKind::Boolean)),
+            _ => Err(self.expected(ExpectedKind::Boolean)),
         }
     }
 
@@ -382,7 +396,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
                 let count = self.varint()?;
                 Ok(Cow::Owned(self.read_signed_integer(count)?))
             }
-            _ => Err(error::Error::Expected(ExpectedKind::SignedInteger))
+            _ => Err(self.expected(ExpectedKind::SignedInteger)),
         }
     }
 
@@ -411,7 +425,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
                     other => Err(self.syntax_error(&format!("Invalid IEEE754 size {}", other)))?,
                 }
             }
-            _ => Err(error::Error::Expected(ExpectedKind::Double)),
+            _ => Err(self.expected(ExpectedKind::Double)),
         }
     }
 
@@ -430,10 +444,10 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
     }
 
     fn open_annotation(&mut self) -> ReaderResult<()> {
-        if let Tag::Annotation = Tag::try_from(self.peek_noeof()?)? {
+        if let Tag::Annotation = Tag::try_from(self.peek_noeof()?).map_err(|i| self.invalid_tag(i))? {
             Ok(self.skip()?)
         } else {
-            Err(error::Error::Expected(ExpectedKind::Annotation))
+            Err(self.expected(ExpectedKind::Annotation))
         }
     }
 
