@@ -720,6 +720,7 @@ fn pattern_reader(
                     let mut inner = Vec::new();
                     let mut val_boundary_tracker = boundary_tracker.clone();
                     val_boundary_tracker.item_expr = "_support::B::Item::DictionaryValue";
+                    let mut success_vars: Vec<Item> = Vec::new();
                     body.extend(ctxt.with_indefinite_mode(|ctxt| {
                         let fk: Box<LiteralFailureContinuationFn> = {
                             let val_boundary_tracker = val_boundary_tracker.clone();
@@ -729,19 +730,33 @@ fn pattern_reader(
                                 match_failure_body.push(item("continue;"));
                             })
                         };
-                        read_expected_literals(ctxt, &mut inner, entries.0.iter().map(move |(key_lit, value_pat)| {
+                        let mut possibilities = Vec::new();
+                        for (key_lit, value_pat) in entries.0.iter() {
                             let value_pat = value_pat.clone();
                             let val_boundary_tracker = val_boundary_tracker.clone();
+                            let successvar = ctxt.gentempname();
+                            success_vars.push(item(successvar.clone()));
                             let f: LiteralContinuation = Box::new(
                                 move |ctxt: &mut FunctionContext, innerinner: &mut Vec<Item>| {
                                     val_boundary_tracker.emit_boundary(innerinner);
                                     named_pattern_reader(ctxt, &promote(&value_pat), None, innerinner);
+                                    innerinner.push(item(seq![successvar, " = true;"]));
                                     innerinner.push(item("continue;"));
                                 });
-                            (key_lit.clone(), f)
-                        }).collect(), &LiteralFailureContinuation::Handler(fk.into()));
+                            possibilities.push((key_lit.clone(), f));
+                        }
+                        read_expected_literals(ctxt,
+                                               &mut inner,
+                                               possibilities,
+                                               &LiteralFailureContinuation::Handler(fk.into()));
                     }));
+                    for v in success_vars.clone().into_iter() {
+                        body.push(item(seq!["let mut ", v, " = false;"]));
+                    }
                     boundary_tracker.emit_loop(body, inner);
+                    for v in success_vars.into_iter() {
+                        body.push(item(seq!["if !", v, " { return ", ctxt.err_code(), "; }"]));
+                    }
                 }
             }
             None
