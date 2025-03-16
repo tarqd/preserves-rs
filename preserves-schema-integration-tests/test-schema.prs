@@ -55,6 +55,7 @@ LiteralSequence2 = <<lit> [1 2]> .
 
 ListOfInts = @cons [@value int @more ListOfInts] / @nil [] .
 ListOfInts2 = <nil> / <cons @value int @more ListOfInts2> .
+ListOfInts3 = @cons [@value int @more ListOfInts3] / @nil <<lit> []> .
 
 AnyBool = bool .
 AnyDouble = double .

@@ -7,15 +7,21 @@ use preserves2::BinarySource;
 #[cfg(test)]
 use preserves2::Error;
 #[cfg(test)]
+use preserves2::IOValueReader;
+#[cfg(test)]
 use preserves2::ReaderResult;
+#[cfg(test)]
+use preserves2::Symbol;
 #[cfg(test)]
 use preserves2::SyntaxError;
 #[cfg(test)]
-use preserves2::IOValueReader;
+use preserves2::Value;
 #[cfg(test)]
 use preserves_schema::support2::Deserialize;
 #[cfg(test)]
 use preserves_schema::support2::Parse;
+#[cfg(test)]
+use preserves_schema::support2::Unparse;
 
 mod schemas {
     include!(concat!(env!("OUT_DIR"), "/src/test_schema/schemas/mod.rs"));
@@ -162,6 +168,7 @@ fn merge_matching4() {
 fn set_matching() {
     expect_parse("#{}", Ok(Set(Default::default())));
     expect_parse("#{1}", Ok(Set(vec![1.into()].into_iter().collect())));
+    expect_parse::<Set>("#{a}", Err(SyntaxError::new(None, "test-schema.Set")));
     expect_parse("#{1 2 3}", Ok(Set(vec![3.into(), 2.into(), 1.into()].into_iter().collect())));
     expect_parse::<Set>("[1 2 3]", Err(SyntaxError::new(None, "preserves2::error::ExpectedKind")));
 }
@@ -363,6 +370,28 @@ fn literal_dictionary3_matching5() {
 }
 
 #[test]
+fn literal_set_matching() {
+    expect_parse("#{1 2}}", Ok(LiteralSet));
+    expect_parse::<LiteralSet>("#{1 2 3}", Err(SyntaxError::new(None, "test-schema.LiteralSet")));
+    expect_parse::<LiteralSet>("#{1}", Err(SyntaxError::new(None, "test-schema.LiteralSet")));
+    expect_parse::<LiteralSet>("#{}", Err(SyntaxError::new(None, "test-schema.LiteralSet")));
+}
+
+#[test]
+fn literal_sequence1_matching() {
+    expect_parse::<LiteralSequence1>("[1]", Err(SyntaxError::new(None, "test-schema.LiteralSequence1")));
+    expect_parse("[1 2]", Ok(LiteralSequence1));
+    expect_parse("[1 2 3]", Ok(LiteralSequence1));
+}
+
+#[test]
+fn literal_sequence2_matching() {
+    expect_parse::<LiteralSequence2>("[1]", Err(SyntaxError::new(None, "test-schema.LiteralSequence2")));
+    expect_parse("[1 2]", Ok(LiteralSequence2));
+    expect_parse::<LiteralSequence2>("[1 2 3]", Err(SyntaxError::new(None, "test-schema.LiteralSequence2")));
+}
+
+#[test]
 fn list_of_ints_matching() {
     expect_parse("[1 [2 [3 []]]]", Ok(ListOfInts::Cons {
         value: 1.into(),
@@ -376,4 +405,120 @@ fn list_of_ints_matching() {
     }));
     expect_parse("[x [2 [3 []]]]", Ok(ListOfInts::Nil)); // extensibility!
     expect_parse::<ListOfInts>("x", Err(SyntaxError::new(None, "test-schema.ListOfInts")));
+}
+
+#[test]
+fn list_of_ints2_matching() {
+    expect_parse("<cons 1 <cons 2 <cons 3 <nil>>>>", Ok(ListOfInts2::Cons {
+        value: 1.into(),
+        more: Box::new(ListOfInts2::Cons {
+            value: 2.into(),
+            more: Box::new(ListOfInts2::Cons {
+                value: 3.into(),
+                more: Box::new(ListOfInts2::Nil),
+            }),
+        }),
+    }));
+    expect_parse("<nil x [2 [3 []]]>", Ok(ListOfInts2::Nil)); // extensibility!
+    expect_parse::<ListOfInts2>("x", Err(SyntaxError::new(None, "test-schema.ListOfInts2")));
+}
+
+#[test]
+fn any_x_matching() {
+    let e = |s: &str| SyntaxError::new(None, &format!("test-schema.{}", s));
+    for (i, input) in vec!["#t", "123.45", "99", "\"hi\"", "#[ffff]", "xyz"].iter().enumerate() {
+        expect_parse(input, if i == 0 { Ok(AnyBool(true)) } else { Err(e("AnyBool")) });
+        expect_parse(input, if i == 1 { Ok(AnyDouble(123.45.into())) } else { Err(e("AnyDouble")) });
+        expect_parse(input, if i == 2 { Ok(AnyInt(99.into())) } else { Err(e("AnyInt")) });
+        expect_parse(input, if i == 3 { Ok(AnyString("hi".to_string())) } else { Err(e("AnyString")) });
+        expect_parse(input, if i == 4 { Ok(AnyBytes(vec![125, 247, 223])) } else { Err(e("AnyBytes")) });
+        expect_parse(input, if i == 5 { Ok(AnySymbol("xyz".to_string())) } else { Err(e("AnySymbol")) });
+    }
+}
+
+#[test]
+fn record_with_int_label_matching() {
+    expect_parse("<1 2 #t []>", Ok(RecordWithIntLabel {
+        label: 1.into(),
+        fields: vec![Value::new(2), Value::new(true), Value::new(Vec::<IOValue>::new())],
+    }));
+}
+
+#[test]
+fn any_dictionary_matching() {
+    let input = "{a: 1}";
+    let d = input.parse::<IOValue>().unwrap();
+    let v = IOValue::new(vec![(IOValue::new(Symbol::new("a")), IOValue::new(1))]
+                         .into_iter().collect::<preserves2::Map<_,_>>());
+    assert_eq!(&d, &v);
+    expect_parse(input, Ok(AnyDictionary));
+    let p = AnyDictionary::parse(language(), (&d).into()).unwrap();
+    assert_ne!(&p.unparse(language()), d.value());
+    assert_eq!(format!("{:?}", p.unparse(language())), "{}");
+}
+
+#[test]
+fn any_list_matching() {
+    let input = "[a, 1]";
+    let d = input.parse::<IOValue>().unwrap();
+    let v = IOValue::new(vec![IOValue::new(Symbol::new("a")), IOValue::new(1)]);
+    assert_eq!(&d, &v);
+    expect_parse(input, Ok(AnyList));
+    let p = AnyList::parse(language(), (&d).into()).unwrap();
+    assert_ne!(&p.unparse(language()), d.value());
+    assert_eq!(format!("{:?}", p.unparse(language())), "[]");
+}
+
+#[test]
+fn any_record_matching() {
+    let input = "<a 1>";
+    let d = input.parse::<IOValue>().unwrap();
+    let v = IOValue::new(preserves2::Record::new(Value::new(Symbol::new("a")), vec![Value::new(1)]));
+    assert_eq!(&d, &v);
+    expect_parse(input, Ok(AnyRecord { label: Value::new(Symbol::new("a")) }));
+    let p = AnyRecord::parse(language(), (&d).into()).unwrap();
+    assert_ne!(&p.unparse(language()), d.value());
+    assert_eq!(format!("{:?}", p.unparse(language())), "<a>");
+}
+
+#[test]
+fn anyish_set_matching() {
+    expect_parse("#{}", Ok(AnyishSet(preserves2::Set::new())));
+    expect_parse("#{hi 1.23}", Ok(AnyishSet(preserves2::Set::from([
+        Value::new(Symbol::new("hi")),
+        Value::new(preserves2::Double(1.23))]))));
+}
+
+#[test]
+fn anyish_record_matching() {
+    let input = "<a 1 2>";
+    let d = input.parse::<IOValue>().unwrap();
+    let v = IOValue::new(preserves2::Record::new(
+        Value::new(Symbol::new("a")),
+        vec![Value::new(1), Value::new(2)]));
+    assert_eq!(&d, &v);
+    expect_parse(input, Ok(AnyishRecord {
+        label: Value::new(Symbol::new("a")),
+        fields: vec![Value::new(1), Value::new(2)],
+    }));
+    let p = AnyishRecord::parse(language(), (&d).into()).unwrap();
+    assert_eq!(&p.unparse(language()), d.value());
+    assert_eq!(format!("{:?}", p.unparse(language())), "<a 1 2>");
+}
+
+#[test]
+fn list_of_ints3_matching() {
+    expect_parse("[1 [2 [3 []]]]", Ok(ListOfInts3::Cons {
+        value: 1.into(),
+        more: Box::new(ListOfInts3::Cons {
+            value: 2.into(),
+            more: Box::new(ListOfInts3::Cons {
+                value: 3.into(),
+                more: Box::new(ListOfInts3::Nil),
+            }),
+        }),
+    }));
+    expect_parse::<ListOfInts3>("[x [2 [3 []]]]", Err(SyntaxError::new(None, "test-schema.ListOfInts")));
+    // ^ deliberate non-extensibility!
+    expect_parse::<ListOfInts3>("x", Err(SyntaxError::new(None, "test-schema.ListOfInts")));
 }
