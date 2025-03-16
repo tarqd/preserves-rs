@@ -191,6 +191,22 @@ impl<D: Domain> Value<D> {
             Some(v) => v,
         }
     }
+
+    pub fn record(label: Value<D>, fields: Vec<Value<D>>) -> Self {
+        Self::new(Record::new(label, fields))
+    }
+
+    pub fn symbol<T: AsRef<str> + Clone + std::fmt::Debug + Sync + Send + 'static>(t: T) -> Self {
+        Self::new(Symbol::new(t))
+    }
+
+    pub fn bytes<T: AsRef<[u8]> + Clone + std::fmt::Debug + Sync + Send + 'static>(t: T) -> Self {
+        Self::new(Bytes::new(t))
+    }
+
+    pub fn embedded(d: D) -> Self {
+        Self::new(Embedded::new(d))
+    }
 }
 
 impl<D: Domain> ValueImpl<D> for Value<D> {
@@ -380,7 +396,7 @@ pub fn value_cmp<D: Domain, V: ValueImpl<D> + ?Sized, W: ValueImpl<D> + ?Sized>(
 
 pub fn value_deepcopy<D: Domain>(v: &Value<D>) -> Value<D>
 {
-    value_deepcopy_via(v, &mut |d| Result::<_,()>::Ok(Value::new(Embedded::new(d.clone())))).unwrap()
+    value_deepcopy_via(v, &mut |d| Result::<_,()>::Ok(Value::embedded(d.clone()))).unwrap()
 }
 
 pub fn value_deepcopy_via<D: Domain, E: Domain, F, R: Into<Value<E>>, Err>(v: &Value<D>, f: &mut F) -> Result<Value<E>, Err>
@@ -393,13 +409,13 @@ where
             AtomClass::Double => Value::new(v.as_double().unwrap()),
             AtomClass::SignedInteger => Value::new(v.as_signed_integer().unwrap().into_owned()),
             AtomClass::String => Value::new(v.as_string().unwrap().into_owned()),
-            AtomClass::ByteString => Value::new(Bytes::new(v.as_bytestring().unwrap().into_owned())),
-            AtomClass::Symbol => Value::new(Symbol::new(v.as_symbol().unwrap().into_owned())),
+            AtomClass::ByteString => Value::bytes(v.as_bytestring().unwrap().into_owned()),
+            AtomClass::Symbol => Value::symbol(v.as_symbol().unwrap().into_owned()),
         }),
         ValueClass::Compound(c) => Ok(match c {
-            CompoundClass::Record => Value::new(Record::new(
+            CompoundClass::Record => Value::record(
                 value_deepcopy_via(&v.label(), f)?,
-                v.iter().map(|w| value_deepcopy_via(&w, f)).collect::<Result<Vec<_>, _>>()?)),
+                v.iter().map(|w| value_deepcopy_via(&w, f)).collect::<Result<Vec<_>, _>>()?),
             CompoundClass::Sequence => Value::new(
                 v.iter().map(|w| value_deepcopy_via(&w, f)).collect::<Result<Vec<_>, _>>()?),
             CompoundClass::Set => Value::new(
@@ -417,7 +433,7 @@ pub fn value_map_embedded<D: Domain, E: Domain, F, Err>(v: &Value<D>, f: &mut F)
 where
     F: FnMut(&D) -> Result<E, Err>
 {
-    value_deepcopy_via(v, &mut |d| Ok(Value::new(Embedded::new(f(d)?))))
+    value_deepcopy_via(v, &mut |d| Ok(Value::embedded(f(d)?)))
 }
 
 #[macro_export]

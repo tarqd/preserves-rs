@@ -98,6 +98,12 @@ impl<D: Domain> ValueImpl<D> for SignedInteger {
 #[repr(transparent)]
 pub struct Double(pub f64);
 
+impl Double {
+    pub fn new(value: f64) -> Self {
+        Self(value)
+    }
+}
+
 impl From<f64> for Double {
     fn from(value: f64) -> Self {
         Double(value)

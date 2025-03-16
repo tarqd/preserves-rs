@@ -9,11 +9,7 @@ fn decode_all(bytes: &'_ [u8]) -> ReaderResult<Vec<IOValue>> {
 #[test] fn test_embed1() -> Result<(), Box<dyn std::error::Error>> {
     let bin: Vec<u8> = vec![134, 134, 176, 0];
     let val = IOValue::new(View::new(Arc::from(bin.clone()), Some(&mut IOValueDomainDecode))?);
-    assert_eq!(
-        val,
-        IOValue::new(preserves2::Embedded::new(
-            IOValue::new(preserves2::Embedded::new(
-                IOValue::new(0))))));
+    assert_eq!(val, IOValue::embedded(IOValue::embedded(IOValue::new(0))));
 
     let encoded = PackedWriter::encode(&val)?;
     assert_eq!(&decode_all(&encoded[..])?, &[val.clone()]);

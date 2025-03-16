@@ -159,6 +159,14 @@ pub trait Reader<'de> {
 
     //---------------------------------------------------------------------------
 
+    fn next<D: Domain>(&mut self, read_annotations: bool) -> ReaderResult<Value<D>> {
+        Self::ValueReader::read(self, read_annotations)
+    }
+
+    fn next_iovalue(&mut self, read_annotations: bool) -> ReaderResult<IOValue> {
+        Self::IOValueReader::read_iovalue(self, read_annotations)
+    }
+
     fn next_full_token(&mut self) -> ReaderResult<FullToken<'de>> {
         match self.skip_annotations() {
             Ok(Some(ValueClass::Atomic(_))) => Ok(FullToken::Atom(self.next_atom()?)),

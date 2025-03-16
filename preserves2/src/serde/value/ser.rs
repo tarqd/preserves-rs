@@ -1,4 +1,4 @@
-use crate::{Value, Record, Bytes, Symbol, Map, IOValue};
+use crate::{Value, Record, Map, IOValue};
 use serde::Serialize;
 
 #[derive(Debug)]
@@ -96,7 +96,7 @@ impl serde::Serializer for Serializer {
     }
 
     fn serialize_bytes(self, v: &[u8]) -> Result<Self::Ok> {
-        Ok(IOValue::new(Bytes::new(v.to_vec())))
+        Ok(IOValue::bytes(v.to_vec()))
     }
 
     fn serialize_none(self) -> Result<Self::Ok> {
@@ -212,7 +212,7 @@ impl serde::ser::SerializeMap for SerializeDictionary {
 
 impl SerializeRecord {
     fn new(label: &str) -> Self {
-        SerializeRecord { label_and_fields: vec![Value::new(Symbol::new(label.to_owned()))] }
+        SerializeRecord { label_and_fields: vec![Value::symbol(label.to_owned())] }
     }
 
     fn push<T: ?Sized>(&mut self, value: &T)

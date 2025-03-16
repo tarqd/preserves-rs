@@ -2,7 +2,6 @@ use crate::Annotations;
 use crate::CompoundClass;
 use crate::Domain;
 use crate::Map;
-use crate::Record;
 use crate::Value;
 use crate::ValueClass;
 use crate::ValueImpl;
@@ -42,8 +41,8 @@ pub fn merge2<D: Domain>(v: Value<D>, w: Value<D>) -> Option<Value<D>> {
             ValueClass::Atomic(_) => None,
             ValueClass::Embedded => None,
             ValueClass::Compound(CompoundClass::Record) => if w.is_record() {
-                Some(Value::new(Record::new(merge2(v.label(), w.label())?,
-                                            merge_seqs(v.iter().collect(), w.iter().collect())?)))
+                Some(Value::record(merge2(v.label(), w.label())?,
+                                   merge_seqs(v.iter().collect(), w.iter().collect())?))
             } else {
                 None
             }

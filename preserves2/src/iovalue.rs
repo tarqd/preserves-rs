@@ -7,10 +7,12 @@ use std::str::FromStr;
 
 use bytemuck::TransparentWrapper;
 
+use crate::Bytes;
 use crate::Domain;
 use crate::DomainDecode;
 use crate::Reader;
 use crate::DomainEncode;
+use crate::Embedded;
 use crate::Error;
 use crate::Record;
 use crate::SignedInteger;
@@ -34,11 +36,6 @@ pub type IOValueImpl = Value<IOValue>;
 
 unsafe impl TransparentWrapper<IOValueImpl> for IOValue {}
 
-// pub fn copy_iovalue<V: ValueImpl<'de, D>>(v: &<V::Mapped<V::IOEmbedded> as ValueImpl<'de, D>>::Handle) -> IOValue {
-//     Shell::copy::<V::Mapped<V::IOEmbedded>, _, _>(v, &mut |a| Result::<_, ()>::Ok(
-//         copy_iovalue::<V>(a.as_ref()).into())).unwrap().into()
-// }
-
 impl Domain for IOValue {
     type Decode = IOValueDomainDecode;
     type Encode = IOValueDomainEncode;
@@ -60,8 +57,16 @@ impl IOValue {
                               fields.into_iter().map(|f| f.into()).collect()))
     }
 
-    pub fn symbol(s: &str) -> Self {
-        Self::new(Symbol::new(s.to_owned()))
+    pub fn symbol<T: AsRef<str> + Clone + std::fmt::Debug + Sync + Send + 'static>(t: T) -> Self {
+        Self::new(Symbol::new(t))
+    }
+
+    pub fn bytes<T: AsRef<[u8]> + Clone + Debug + Sync + Send + 'static>(t: T) -> Self {
+        Self::new(Bytes::new(t))
+    }
+
+    pub fn embedded(d: IOValue) -> Self {
+        Self::new(Embedded::new(d))
     }
 
     pub fn value(&self) -> &IOValueImpl {

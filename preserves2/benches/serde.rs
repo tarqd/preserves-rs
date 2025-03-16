@@ -3,9 +3,10 @@ use preserves2 as preserves;
 use criterion::{criterion_group, criterion_main, Criterion};
 use preserves::IOValue;
 use preserves::IOValueDomainDecode;
+use preserves::IOValueReader;
 use preserves::PackedWriter;
+use preserves::TreeValueReader;
 use preserves::Value;
-use preserves::ValueReader;
 use preserves::packed::view::View;
 use std::fs::File;
 use std::io::Read;
@@ -39,7 +40,7 @@ pub fn bench_decoder_de(c: &mut Criterion) {
     fh.read_to_end(&mut bs).ok();
     c.bench_function("decode-then-deserialize samples.bin", |b| b.iter_with_large_drop(
         || preserves::serde::from_value::<TestCases>(
-            &IOValue::read_iovalue_from_bytes(&bs[..]).unwrap()).unwrap()));
+            &TreeValueReader::read_iovalue_from_bytes(&bs[..]).unwrap()).unwrap()));
 }
 
 pub fn bench_ser_encoder(c: &mut Criterion) {

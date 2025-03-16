@@ -163,23 +163,23 @@ mod test_domain {
     impl DomainEncode<Dom> for DomCodec {
         fn encode_value(&mut self, d: &Dom) -> io::Result<Value<Dom>> {
             Ok(match d {
-                Dom::One => Value::new(Bytes::new(vec![255, 255, 255, 255])),
-                Dom::Two => Value::new(Symbol::new(format!("Dom::{:?}", d))),
+                Dom::One => Value::bytes(vec![255, 255, 255, 255]),
+                Dom::Two => Value::symbol(format!("Dom::{:?}", d)),
             })
         }
     }
 
     fn dom_as_preserves(v: &Dom) -> io::Result<IOValue> {
         Ok(match v {
-            Dom::One => IOValue::new(Bytes::new(vec![255, 255, 255, 255])),
-            Dom::Two => IOValue::new(Symbol::new(format!("Dom::{:?}", v))),
+            Dom::One => IOValue::bytes(vec![255, 255, 255, 255]),
+            Dom::Two => IOValue::symbol(format!("Dom::{:?}", v)),
         })
     }
 
     #[test] fn test_one() {
         let v = Value::new(
             vec![Value::new(SignedInteger::from(1)),
-                 Value::new(Embedded::new(Dom::One)),
+                 Value::embedded(Dom::One),
                  Value::new(SignedInteger::from(2))]);
         assert_eq!(PackedWriter::encode(&value_deepcopy_via(&v, &mut dom_as_preserves).unwrap()).unwrap(),
                    [0xb5,
@@ -198,7 +198,7 @@ mod test_domain {
     #[test] fn test_two() {
         let v = Value::new(
             vec![Value::new(SignedInteger::from(1)),
-                 Value::new(Embedded::new(Dom::Two)),
+                 Value::embedded(Dom::Two),
                  Value::new(SignedInteger::from(2))]);
         assert_eq!(PackedWriter::encode(&value_deepcopy_via(&v, &mut dom_as_preserves).unwrap()).unwrap(),
                    [0xb5,
