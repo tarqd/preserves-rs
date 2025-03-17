@@ -46,11 +46,11 @@ mod tests {
         use crate::gen::schema::*;
         use crate::support2::Parse;
         use crate::support2::Unparse;
-        use preserves2::{BinarySource, IOBinarySource, IOValues};
+        use preserves2::{BinarySource, IOBinarySource, Reader};
 
         let mut f = std::fs::File::open("./schema.bin")?;
-        let mut i = IOValues::new(IOBinarySource::new(&mut f).into_packed());
-        let schema = i.next().expect("eof").expect("ok");
+        let mut reader = IOBinarySource::new(&mut f).into_packed();
+        let schema = reader.next_iovalue(true).expect("ok");
         let language = crate::gen::Language::default();
         let parsed = Schema::parse(&language, (&schema).into()).expect("successful parse");
         assert_eq!(schema, parsed.unparse(&language).into());

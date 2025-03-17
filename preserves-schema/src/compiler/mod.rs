@@ -11,7 +11,7 @@
 //!
 //! const PATH_TO_PRB_FILE: &'static str = "your-metaschema-instance-file.prb";
 //!
-//! fn main() -> Result<(), std::io::Error> {
+//! fn main() -> Result<(), Box<dyn std::error::Error>> {
 //!     let buildroot = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
 //!
 //!     let mut gen_dir = buildroot.clone();
@@ -20,7 +20,7 @@
 //!
 //!     let inputs = expand_inputs(&vec![PATH_TO_PRB_FILE.to_owned()])?;
 //!     c.load_schemas_and_bundles(&inputs, &vec![])?;
-//!     compile(&c, &mut CodeCollector::files(gen_dir))
+//!     Ok(compile(&c, &mut CodeCollector::files(gen_dir))?)
 //! }
 //! ```
 //!

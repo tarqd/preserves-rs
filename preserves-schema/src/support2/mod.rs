@@ -91,7 +91,7 @@ where
 /// Extracts a simple literal term from a byte array using
 /// [View][preserves2::packed::view::View]. No embedded values are permitted.
 pub fn decode_lit<D: Domain, P: Packed + 'static>(bs: P) -> ReaderResult<Value<D>> {
-    preserves2::packed::view(bs, Some(&mut NoEmbeddedDomainCodec))
+    preserves2::packed::view(bs, Some(&mut NoEmbeddedDomainCodec), false)
 }
 
 /// When `D` can parse itself from an [IOValue], this function parses all embedded [IOValue]s
