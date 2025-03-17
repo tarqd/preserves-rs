@@ -3,11 +3,8 @@ use crate::schemas::path;
 use crate::step::Node;
 use crate::CompilationError;
 
-use preserves::value::BinarySource;
-use preserves::value::BytesBinarySource;
-use preserves::value::IOValue;
-use preserves::value::NestedValue;
-use preserves::value::Reader;
+use preserves2::IOValue;
+use preserves2::ValueImpl;
 
 use std::iter::Iterator;
 
@@ -19,7 +16,7 @@ enum Binop {
 
 fn split_values_by_symbol<'a>(tokens: &'a [IOValue], separator: &str) -> Vec<&'a [IOValue]> {
     tokens
-        .split(|t| matches!(t.value().as_symbol(), Some(s) if s == separator))
+        .split(|t| matches!(t.as_symbol(), Some(s) if s == separator))
         .collect()
 }
 
@@ -63,9 +60,9 @@ pub fn parse_predicate(env: &Env, tokens: &[IOValue]) -> Result<path::Predicate,
 
 fn parse_non_binop(env: &Env, tokens: &[IOValue]) -> Result<path::Predicate, CompilationError> {
     if !tokens.is_empty() {
-        let t = tokens[0].value();
+        let t = &tokens[0];
 
-        if let Some("!") = t.as_symbol().map(|s| s.as_str()) {
+        if let Some("!") = t.as_symbol().as_ref().map(|s| s.as_ref()) {
             return Ok(path::Predicate::Not {
                 pred: Box::new(parse_non_binop(env, &tokens[1..])?),
             });
@@ -81,10 +78,7 @@ fn parse_schema_definition_name(
     env: &Env,
     token: &IOValue,
 ) -> Result<(Vec<String>, String), CompilationError> {
-    let defpath = token
-        .value()
-        .to_symbol()
-        .map_err(|_| CompilationError::InvalidStep)?;
+    let defpath = token.to_symbol().map_err(|_| CompilationError::InvalidStep)?;
     let mut module: Vec<String> = defpath.split('.').map(|s| s.to_string()).collect();
     let name = module
         .pop()
@@ -108,39 +102,39 @@ fn parse_step<'a>(
 
     let remainder = &tokens[1..];
 
-    if tokens[0].value().is_sequence() {
+    if tokens[0].is_sequence() {
         return Ok(Some((
             path::Step::Filter(Box::new(path::Filter::Test {
                 pred: Box::new(parse_predicate(
                     env,
-                    tokens[0].value().as_sequence().unwrap(),
+                    &tokens[0].iter().map(|v| v.into()).collect::<Vec<_>>()
                 )?),
             })),
             remainder,
         )));
     }
 
-    match tokens[0].value().as_record(None) {
-        None => (),
-        Some(r) => match r.label().value().as_symbol() {
+    if tokens[0].is_record() {
+        let r = &tokens[0];
+        match r.label().as_symbol() {
             None => return Err(CompilationError::InvalidStep),
-            Some(t) => match t.as_str() {
+            Some(t) => match t.as_ref() {
                 "count" => {
                     return Ok(Some((
                         path::Step::Function(Box::new(path::Function {
-                            selector: parse_selector(env, r.fields())?,
+                            selector: parse_selector(env, &r.iter().map(|v| v.into()).collect::<Vec<_>>())?,
                         })),
                         remainder,
                     )))
                 }
                 _ => return Err(CompilationError::InvalidStep),
             },
-        },
+        }
     }
 
-    match tokens[0].value().as_symbol() {
+    match tokens[0].as_symbol() {
         None => return Err(CompilationError::InvalidStep),
-        Some(t) => match t.as_str() {
+        Some(t) => match t.as_ref() {
             "/" => Ok(Some((
                 path::Step::Axis(Box::new(path::Axis::Values)),
                 remainder,
@@ -152,7 +146,7 @@ fn parse_step<'a>(
             "." => {
                 let (key, remainder) = pop_step_arg(remainder)?;
                 Ok(Some((
-                    path::Step::Axis(Box::new(path::Axis::At { key })),
+                    path::Step::Axis(Box::new(path::Axis::At { key: key.into() })),
                     remainder,
                 )))
             }
@@ -205,10 +199,9 @@ fn parse_step<'a>(
             "re" | "=r" => {
                 let (regex_val, remainder) = pop_step_arg(remainder)?;
                 let regex = regex_val
-                    .value()
-                    .to_string()
+                    .to_str()
                     .map_err(|_| CompilationError::InvalidStep)?
-                    .clone();
+                    .to_string();
                 let _ = regex::Regex::new(&regex)?;
                 Ok(Some((
                     path::Step::Filter(Box::new(path::Filter::Regex { regex })),
@@ -223,7 +216,7 @@ fn parse_step<'a>(
                             path::Step::Axis(Box::new(path::Axis::Label)),
                             path::Step::Filter(Box::new(path::Filter::Compare {
                                 op: Box::new(path::Comparison::Eq),
-                                literal,
+                                literal: literal.into(),
                             })),
                         ])))),
                     })),
@@ -296,7 +289,7 @@ fn parse_comparison(
     Ok(Some((
         path::Step::Filter(Box::new(path::Filter::Compare {
             op: Box::new(op),
-            literal,
+            literal: literal.into(),
         })),
         remainder,
     )))
@@ -306,11 +299,7 @@ impl path::Selector {
     pub fn from_str(env: &Env, s: &str) -> Result<Self, CompilationError> {
         parse_selector(
             env,
-            &(BytesBinarySource::new(s.as_bytes())
-                .text_iovalues()
-                .configured(false)
-                .collect::<Result<Vec<_>, _>>()?),
-        )
+            &preserves2::read_all_iovalues_text(s, false)?)
     }
 }
 

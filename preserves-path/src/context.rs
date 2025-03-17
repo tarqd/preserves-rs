@@ -1,12 +1,11 @@
-use preserves::value::IOValue;
+use preserves2::IOValue;
+use preserves2::ReaderResult;
 
 use preserves_schema::compiler::load_schema_or_bundle;
 use preserves_schema::gen::schema::Definition;
 
-use std::io;
-
 #[derive(Default)]
-pub struct Env(pub preserves_schema::support::interpret::Env<IOValue>);
+pub struct Env(pub preserves_schema::support2::interpret::Env<IOValue>);
 
 pub struct Context<'a> {
     pub env: &'a Env,
@@ -34,7 +33,7 @@ impl Env {
         Default::default()
     }
 
-    pub fn load_bundle(&mut self, filename: &std::path::PathBuf) -> io::Result<bool> {
+    pub fn load_bundle(&mut self, filename: &std::path::PathBuf) -> ReaderResult<bool> {
         load_schema_or_bundle(&mut self.0, filename)
     }
 

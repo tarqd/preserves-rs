@@ -11,14 +11,14 @@ use num::bigint::BigInt;
 use num::traits::cast::FromPrimitive;
 use num::traits::cast::ToPrimitive;
 
-use preserves::value::AtomClass;
-use preserves::value::CompoundClass;
-use preserves::value::IOValue;
-use preserves::value::NestedValue;
-use preserves::value::Value;
-use preserves::value::ValueClass;
+use preserves2::AtomClass;
+use preserves2::CompoundClass;
+use preserves2::IOValue;
+use preserves2::SignedInteger;
+use preserves2::ValueClass;
+use preserves2::ValueImpl;
 
-use preserves_schema::support::interpret;
+use preserves_schema::support2::interpret;
 
 use std::cell::RefCell;
 use std::iter::Iterator;
@@ -170,8 +170,8 @@ impl StepMaker for path::Axis {
 
 fn descendants(ctxt: &mut Context, step: &mut Node, v: &IOValue) {
     step.accept(ctxt, v);
-    for c in v.value().children() {
-        ctxt.with_path_step(&c, |ctxt| descendants(ctxt, step, &c));
+    for c in v.children() {
+        ctxt.with_path_step(c.as_ref(), |ctxt| descendants(ctxt, step, c.as_ref()));
     }
 }
 
@@ -180,80 +180,92 @@ impl Step for AxisStep {
         ctxt.with_path_step(value, |ctxt| match &self.axis {
             path::Axis::Values => {
                 for c in value.value().children() {
-                    self.step.accept(ctxt, &c)
+                    self.step.accept(ctxt, c.as_ref())
                 }
             }
             path::Axis::Descendants => descendants(ctxt, &mut self.step, value),
-            path::Axis::At { key } => match value.value() {
-                Value::String(s) | Value::Symbol(s) => step_index(
-                    ctxt,
-                    s.chars(),
-                    &key,
-                    |c| IOValue::new(String::from(c)),
-                    &mut self.step,
-                ),
-                Value::Record(r) => {
-                    step_index(ctxt, r.fields().iter(), &key, |v| v.clone(), &mut self.step)
-                }
-                Value::Sequence(vs) => {
-                    step_index(ctxt, vs.iter(), &key, |v| v.clone(), &mut self.step)
-                }
-                Value::Dictionary(d) => {
-                    if let Some(v) = d.get(&key) {
-                        self.step.accept(ctxt, v)
+            path::Axis::At { key } => match value.value_class() {
+                ValueClass::Atomic(AtomClass::String) =>
+                    step_index(ctxt,
+                               value.as_string().unwrap().chars(),
+                               key.into(),
+                               |c| IOValue::new(String::from(c)),
+                               &mut self.step),
+                ValueClass::Atomic(AtomClass::Symbol) =>
+                    step_index(ctxt,
+                               value.as_symbol().unwrap().chars(),
+                               key.into(),
+                               |c| IOValue::new(String::from(c)),
+                               &mut self.step),
+                ValueClass::Compound(CompoundClass::Record) |
+                ValueClass::Compound(CompoundClass::Sequence) =>
+                    step_index(ctxt, value.iter(), key.into(), |v| v.into(), &mut self.step),
+                ValueClass::Compound(CompoundClass::Dictionary) => {
+                    if let Some(v) = value.get(&key) {
+                        self.step.accept(ctxt, &v.into())
                     }
                 }
                 _ => (),
             },
             path::Axis::Label => {
-                if let Some(r) = value.value().as_record(None) {
-                    self.step.accept(ctxt, r.label())
+                if value.is_record() {
+                    self.step.accept(ctxt, value.label().as_ref())
                 }
             }
-            path::Axis::Keys => match value.value() {
-                Value::String(s) | Value::Symbol(s) => step_keys(ctxt, s.len(), &mut self.step),
-                Value::ByteString(bs) => step_keys(ctxt, bs.len(), &mut self.step),
-                Value::Record(r) => step_keys(ctxt, r.arity(), &mut self.step),
-                Value::Sequence(vs) => step_keys(ctxt, vs.len(), &mut self.step),
-                Value::Dictionary(d) => {
-                    for k in d.keys() {
-                        self.step.accept(ctxt, k)
+            path::Axis::Keys => match value.value_class() {
+                ValueClass::Atomic(AtomClass::String) =>
+                    step_keys(ctxt, value.as_string().unwrap().len(), &mut self.step),
+                ValueClass::Atomic(AtomClass::Symbol) =>
+                    step_keys(ctxt, value.as_symbol().unwrap().len(), &mut self.step),
+                ValueClass::Atomic(AtomClass::ByteString) =>
+                    step_keys(ctxt, value.as_bytestring().unwrap().len(), &mut self.step),
+                ValueClass::Compound(CompoundClass::Record) |
+                ValueClass::Compound(CompoundClass::Sequence) =>
+                    step_keys(ctxt, value.len(), &mut self.step),
+                ValueClass::Compound(CompoundClass::Dictionary) => {
+                    for k in value.keys() {
+                        self.step.accept(ctxt, k.as_ref())
                     }
                 }
                 _ => (),
             },
-            path::Axis::Length => match value.value() {
-                Value::String(s) | Value::Symbol(s) => {
-                    self.step.accept(ctxt, &IOValue::new(s.len()))
-                }
-                Value::ByteString(bs) => self.step.accept(ctxt, &IOValue::new(bs.len())),
-                Value::Record(r) => self.step.accept(ctxt, &IOValue::new(r.arity())),
-                Value::Sequence(vs) => self.step.accept(ctxt, &IOValue::new(vs.len())),
-                Value::Dictionary(d) => self.step.accept(ctxt, &IOValue::new(d.len())),
+            path::Axis::Length => match value.value_class() {
+                ValueClass::Atomic(AtomClass::String) =>
+                    self.step.accept(ctxt, &IOValue::new(value.as_string().unwrap().len())),
+                ValueClass::Atomic(AtomClass::Symbol) =>
+                    self.step.accept(ctxt, &IOValue::new(value.as_symbol().unwrap().len())),
+                ValueClass::Atomic(AtomClass::ByteString) =>
+                    self.step.accept(ctxt, &IOValue::new(value.as_bytestring().unwrap().len())),
+                ValueClass::Compound(CompoundClass::Record) |
+                ValueClass::Compound(CompoundClass::Sequence) |
+                ValueClass::Compound(CompoundClass::Dictionary) =>
+                    self.step.accept(ctxt, &IOValue::new(value.len())),
                 _ => self.step.accept(ctxt, &IOValue::new(0)),
             },
             path::Axis::Annotations => {
-                for c in value.annotations().slice() {
-                    self.step.accept(ctxt, &c)
+                if let Some(cs) = value.annotations() {
+                    for c in cs.iter() {
+                        self.step.accept(ctxt, c)
+                    }
                 }
             }
             path::Axis::Embedded => {
-                if let Some(d) = value.value().as_embedded() {
-                    self.step.accept(ctxt, d)
+                if let Some(d) = value.as_embedded() {
+                    self.step.accept(ctxt, &d)
                 }
             }
             path::Axis::Parse { module, name } => {
                 if let Some(p) =
-                    interpret::Context::new(&ctxt.env.0).dynamic_parse(module, name, value)
+                    interpret::Context::new(&ctxt.env.0).dynamic_parse(module, name, value.into())
                 {
-                    self.step.accept(ctxt, &p)
+                    self.step.accept(ctxt, p.as_ref())
                 }
             }
             path::Axis::Unparse { module, name } => {
                 if let Some(p) =
-                    interpret::Context::new(&ctxt.env.0).dynamic_unparse(module, name, value)
+                    interpret::Context::new(&ctxt.env.0).dynamic_unparse(module, name, value.into())
                 {
-                    self.step.accept(ctxt, &p)
+                    self.step.accept(ctxt, p.as_ref())
                 }
             }
         })
@@ -269,7 +281,7 @@ fn step_index<T, Ts: Iterator<Item = T>, F: FnOnce(T) -> IOValue>(
     f: F,
     step: &mut Node,
 ) {
-    if let Some(i) = key.value().as_usize() {
+    if let Some(Ok(i)) = key.value().as_usize() {
         match vs.nth(i) {
             None => (),
             Some(v) => step.accept(ctxt, &f(v)),
@@ -289,7 +301,7 @@ impl StepMaker for path::Filter {
             path::Filter::Nop => Ok(step),
             path::Filter::Compare { op, literal } => Ok(Node::new(CompareStep {
                 op: (**op).clone(),
-                literal: literal.clone(),
+                literal: literal.clone().into(),
                 step,
             })),
             path::Filter::Regex { regex } => Ok(Node::new(RegexStep {
@@ -341,13 +353,10 @@ impl Step for CompareStep {
 
 impl Step for RegexStep {
     fn accept(&mut self, ctxt: &mut Context, value: &IOValue) {
-        match value.value() {
-            Value::String(s) | Value::Symbol(s) => {
-                if self.regex.is_match(s) {
-                    self.step.accept(ctxt, value)
-                }
+        if let Some(s) = value.as_string().or_else(|| value.as_symbol()) {
+            if self.regex.is_match(&s) {
+                self.step.accept(ctxt, value)
             }
-            _ => (),
         }
     }
 
@@ -366,14 +375,12 @@ impl Step for TestStep {
 
 impl Step for RealStep {
     fn accept(&mut self, ctxt: &mut Context, value: &IOValue) {
-        match value.value() {
-            Value::SignedInteger(i) => {
-                if let Some(r) = BigInt::from(i).to_f64() {
-                    self.step.accept(ctxt, &IOValue::new(r))
-                }
+        if let Some(i) = value.as_signed_integer() {
+            if let Some(r) = BigInt::from(i.as_ref()).to_f64() {
+                self.step.accept(ctxt, &IOValue::new(r))
             }
-            Value::Double(_) => self.step.accept(ctxt, value),
-            _ => (),
+        } else if let Some(_) = value.as_double() {
+            self.step.accept(ctxt, value)
         }
     }
 
@@ -382,14 +389,12 @@ impl Step for RealStep {
 
 impl Step for IntStep {
     fn accept(&mut self, ctxt: &mut Context, value: &IOValue) {
-        match value.value() {
-            Value::SignedInteger(_) => self.step.accept(ctxt, value),
-            Value::Double(d) => {
-                if let Some(i) = BigInt::from_f64(f64::from(*d)) {
-                    self.step.accept(ctxt, &IOValue::new(i))
-                }
+        if let Some(_) = value.as_signed_integer() {
+            self.step.accept(ctxt, value)
+        } else if let Some(d) = value.as_double() {
+            if let Some(i) = BigInt::from_f64(f64::from(d)) {
+                self.step.accept(ctxt, &IOValue::new(SignedInteger::from(i)))
             }
-            _ => (),
         }
     }
 

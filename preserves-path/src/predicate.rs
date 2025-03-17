@@ -5,7 +5,7 @@ use crate::step::Node;
 use crate::step::StepMaker;
 use crate::CompilationError;
 
-use preserves::value::IOValue;
+use preserves2::IOValue;
 
 pub trait Predicate: std::fmt::Debug {
     fn test(&mut self, ctxt: &mut Context, value: &IOValue) -> bool;
