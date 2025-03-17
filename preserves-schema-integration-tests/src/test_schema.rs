@@ -82,10 +82,10 @@ fn expect_parse<
                T::parse(language(), (&text_value).into()));
 
     let binary = preserves2::PackedWriter::encode(&text_value).expect("Did not encode to binary");
-    let binary_value = preserves2::ViewValueReader::read_iovalue_from_bytes(&binary)
+    let binary_value = preserves2::ViewValueReader::read_iovalue_packed(&binary, true)
         .expect("Did not decode as view from binary");
     assert_eq!(binary_value, text_value);
-    let binary_value2 = preserves2::TreeValueReader::read_iovalue_from_bytes(&binary)
+    let binary_value2 = preserves2::TreeValueReader::read_iovalue_packed(&binary, true)
         .expect("Did not decode as tree from binary");
     assert_eq!(binary_value2, text_value);
 
