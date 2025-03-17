@@ -108,40 +108,53 @@ pub fn read_iovalue_packed(bs: &[u8], read_annotations: bool) -> ReaderResult<IO
     ViewValueReader::read_iovalue_packed(bs, read_annotations)
 }
 
+pub fn stream<'de, R: Reader<'de>, D: Domain>(
+    r: R,
+    read_annotations: bool,
+) -> ValueStream<'de, R, D, ViewValueReader> {
+    ValueStream::new(r).read_annotations(read_annotations)
+}
+
+pub fn stream_text<'de, D: Domain>(
+    s: &'de str,
+    read_annotations: bool,
+) -> ValueStream<'de, TextReader<'de, BytesBinarySource<'de>>, D, ViewValueReader> {
+    stream(BytesBinarySource::new(s.as_bytes()).into_text(), read_annotations)
+}
+
+pub fn stream_packed<'de, D: Domain>(
+    s: &'de [u8],
+    read_annotations: bool,
+) -> ValueStream<'de, PackedReader<'de, BytesBinarySource<'de>>, D, ViewValueReader> {
+    stream(BytesBinarySource::new(s).into_packed(), read_annotations)
+}
+
 pub fn read_all_packed<D: Domain>(
     bs: &[u8],
     read_annotations: bool,
 ) -> ReaderResult<Vec<Value<D>>> {
-    ValueStream::<_, _, ViewValueReader>::new(BytesBinarySource::new(bs).into_packed())
-        .read_annotations(read_annotations)
-        .read_all()
+    stream_packed(bs, read_annotations).read_all()
 }
 
 pub fn read_all_text<D: Domain>(
     s: &str,
     read_annotations: bool,
 ) -> ReaderResult<Vec<Value<D>>> {
-    ValueStream::<_, _, TreeValueReader>::new(BytesBinarySource::new(s.as_bytes()).into_text())
-        .read_annotations(read_annotations)
-        .read_all()
+    stream_text(s, read_annotations).read_all()
 }
 
 pub fn read_all_iovalues_packed(
     bs: &[u8],
     read_annotations: bool,
 ) -> ReaderResult<Vec<IOValue>> {
-    ValueStream::<_, _, ViewValueReader>::new(BytesBinarySource::new(bs).into_packed())
-        .read_annotations(read_annotations)
-        .read_all_iovalues()
+    stream_packed(bs, read_annotations).read_all_iovalues()
 }
 
 pub fn read_all_iovalues_text(
     s: &str,
     read_annotations: bool,
 ) -> ReaderResult<Vec<IOValue>> {
-    ValueStream::<_, _, TreeValueReader>::new(BytesBinarySource::new(s.as_bytes()).into_text())
-        .read_annotations(read_annotations)
-        .read_all_iovalues()
+    stream_text(s, read_annotations).read_all_iovalues()
 }
 
 pub fn write_packed_into_domain<D: Domain, Enc: DomainEncode<D>, W: std::io::Write>(

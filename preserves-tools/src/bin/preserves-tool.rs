@@ -5,21 +5,16 @@ use bytes::BytesMut;
 use clap::{value_parser, ArgEnum, Command, IntoApp, Parser};
 use clap_complete::{generate, Generator, Shell};
 
-use preserves::value::IOBinarySource;
-use preserves::value::IOValue;
-use preserves::value::IOValueDomainCodec;
-use preserves::value::NestedValue;
-use preserves::value::PackedReader;
-use preserves::value::PackedWriter;
-use preserves::value::Reader;
-use preserves::value::Set;
-use preserves::value::TextReader;
-use preserves::value::TextWriter;
-use preserves::value::Value;
-use preserves::value::ViaCodec;
-use preserves::value::Writer;
+use preserves2::BinarySource;
+use preserves2::IOBinarySource;
+use preserves2::IOValue;
+use preserves2::PackedWriter;
+use preserves2::ReaderResult;
+use preserves2::Set;
+use preserves2::TextWriter;
+use preserves2::ValueImpl;
 
-use preserves::value::text::writer::CommaStyle;
+use preserves2::text::writer::CommaStyle;
 
 use std::io;
 use std::io::Read;
@@ -193,7 +188,7 @@ fn print_completions<G: Generator>(gen: G, cmd: &mut Command) {
     generate(gen, cmd, cmd.get_name().to_string(), &mut io::stdout());
 }
 
-fn main() -> io::Result<()> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = CommandLine::parse();
     Ok(match args.command {
         Some(subcommand) => match subcommand {
@@ -345,7 +340,7 @@ impl<R: io::Read> ValueStream<R> {
         }
     }
 
-    fn read(&mut self) -> io::Result<Option<IOValue>> {
+    fn read(&mut self) -> ReaderResult<Option<IOValue>> {
         let is_text = {
             let peek_buf = self.source.read.peek_buf()?;
             if peek_buf.is_empty() {
@@ -358,25 +353,28 @@ impl<R: io::Read> ValueStream<R> {
             match self.input_format {
                 InputFormat::AutoDetect | InputFormat::Text => (),
                 InputFormat::Binary => {
-                    return Err(io::Error::new(
+                    Err(io::Error::new(
                         io::ErrorKind::InvalidData,
                         "Expected binary input, saw text input",
-                    ))
+                    ))?
                 }
             }
-            TextReader::new(&mut self.source, ViaCodec::new(IOValueDomainCodec))
-                .next(self.read_annotations)?
+            preserves2::stream(self.source.text(), self.read_annotations)
+                .next()
+                .transpose()?.map(|v| v.into())
         } else {
             match self.input_format {
                 InputFormat::AutoDetect | InputFormat::Binary => (),
                 InputFormat::Text => {
-                    return Err(io::Error::new(
+                    Err(io::Error::new(
                         io::ErrorKind::InvalidData,
                         "Expected text input, saw binary input",
-                    ))
+                    ))?
                 }
             }
-            PackedReader::new(&mut self.source, IOValueDomainCodec).next(self.read_annotations)?
+            preserves2::stream(self.source.packed(), self.read_annotations)
+                .next()
+                .transpose()?.map(|v| v.into())
         };
 
         match maybe_value {
@@ -391,21 +389,21 @@ impl<R: io::Read> ValueStream<R> {
 }
 
 impl<R: io::Read> std::iter::Iterator for ValueStream<R> {
-    type Item = io::Result<IOValue>;
+    type Item = ReaderResult<IOValue>;
     fn next(&mut self) -> Option<Self::Item> {
         self.read().transpose()
     }
 }
 
 fn print_unquoted(v: &IOValue) {
-    match v.value() {
-        Value::String(s) => println!("{}", &s),
-        Value::Symbol(s) => println!("{}", &s),
-        _ => (),
+    if let Some(s) = v.as_string() {
+        println!("{}", s);
+    } else if let Some(s) = v.as_symbol() {
+        println!("{}", s);
     }
 }
 
-fn convert(c: Convert) -> io::Result<()> {
+fn convert(c: Convert) -> ReaderResult<()> {
     let mut env = preserves_path::Env::new();
     for f in c.bundle.iter() {
         env.load_bundle(f)?;
@@ -422,30 +420,21 @@ fn convert(c: Convert) -> io::Result<()> {
         OutputFormat::Text => {
             let mut t = TextWriter::new(io::stdout())
                 .set_escape_spaces(c.escape_spaces)
-                .set_comma_style(c.commas.into());
+                .set_comma_style(c.commas.into())
+                .set_write_annotations(write_ann);
             if c.indent.into() {
                 t.indentation = 2;
             }
             Box::new(move |v| {
-                if write_ann {
-                    t.write(&mut IOValueDomainCodec, v)?;
-                } else {
-                    t.write(&mut IOValueDomainCodec, &v.strip_annotations::<IOValue>())?;
-                }
+                v.write(&mut t)?;
                 println!();
                 Ok(())
             })
         }
         OutputFormat::Binary => {
-            let mut p = PackedWriter::new(io::stdout());
-            Box::new(move |v| {
-                if write_ann {
-                    p.write(&mut IOValueDomainCodec, v)?;
-                } else {
-                    p.write(&mut IOValueDomainCodec, &v.strip_annotations::<IOValue>())?;
-                }
-                Ok(())
-            })
+            let mut p = PackedWriter::new(io::stdout())
+                .set_write_annotations(write_ann);
+            Box::new(move |v| v.write(&mut p))
         }
         OutputFormat::Unquoted => Box::new(|v| {
             print_unquoted(v);
@@ -494,11 +483,11 @@ impl Quote {
 
 fn output_one(q: &Quote, v: &IOValue) -> io::Result<()> {
     match q.output_format {
-        OutputFormat::Binary => PackedWriter::new(io::stdout()).write(&mut IOValueDomainCodec, v),
+        OutputFormat::Binary => v.write(&mut PackedWriter::new(io::stdout())),
         OutputFormat::Text => {
-            TextWriter::new(io::stdout())
-                .set_escape_spaces(q.escape_spaces())
-                .write(&mut IOValueDomainCodec, v)?;
+            v.write(
+                &mut TextWriter::new(io::stdout())
+                    .set_escape_spaces(q.escape_spaces()))?;
             println!();
             Ok(())
         }
@@ -514,7 +503,7 @@ fn quote(q: Quote) -> io::Result<()> {
         QuotationOutput::ByteString => {
             let mut buf = Vec::new();
             io::stdin().read_to_end(&mut buf)?;
-            output_one(&q, &IOValue::new(&buf[..]))
+            output_one(&q, &IOValue::bytes(buf))
         }
         QuotationOutput::String(s) | QuotationOutput::Symbol(s) => match s.input_terminator {
             StringInputTerminator::EOF => {
@@ -530,7 +519,7 @@ fn quote(q: Quote) -> io::Result<()> {
 
 fn quote_chunk(q: &Quote, buf: String) -> io::Result<()> {
     match q.output {
-        QuotationOutput::Symbol(_) => output_one(q, &IOValue::symbol(&buf)),
+        QuotationOutput::Symbol(_) => output_one(q, &IOValue::symbol(buf)),
         _ => output_one(q, &IOValue::new(buf)),
     }
 }
