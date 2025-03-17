@@ -28,7 +28,6 @@ pub use error::UnexpectedKind;
 pub use iovalue::IOValue;
 pub use iovalue::IOValueDomainDecode;
 pub use iovalue::IOValueDomainEncode;
-pub use iovalue::IOValues;
 pub use merge::merge2;
 pub use merge::merge;
 pub use packed::PackedReader;
@@ -36,9 +35,11 @@ pub use packed::PackedWriter;
 pub use packed::View;
 pub use packed::view::ViewValueReader;
 pub use reader::IOValueReader;
+pub use reader::IOValueStream;
 pub use reader::Reader;
 pub use reader::ReaderResult;
 pub use reader::ValueReader;
+pub use reader::ValueStream;
 pub use repr::Value;
 pub use repr::ValueImpl;
 pub use repr::ValueObject;
@@ -68,6 +69,178 @@ pub use types::CompoundClass;
 pub use types::ValueClass;
 pub use writer::Writer;
 pub use writer::write_value;
+
+pub fn read_text_domain<D: Domain, Dec: DomainDecode<D>>(
+    s: &str,
+    read_annotations: bool,
+    dec: &mut Dec,
+) -> ReaderResult<Value<D>> {
+    TreeValueReader::read_text_domain(s, read_annotations, dec)
+}
+
+pub fn read_text<D: Domain>(
+    s: &str,
+    read_annotations: bool,
+) -> ReaderResult<Value<D>> {
+    TreeValueReader::read_text(s, read_annotations)
+}
+
+pub fn read_packed_domain<D: Domain, Dec: DomainDecode<D>>(
+    bs: &[u8],
+    read_annotations: bool,
+    dec: &mut Dec,
+) -> ReaderResult<Value<D>> {
+    ViewValueReader::read_packed_domain(bs, read_annotations, dec)
+}
+
+pub fn read_packed<D: Domain>(
+    bs: &[u8],
+    read_annotations: bool,
+) -> ReaderResult<Value<D>> {
+    ViewValueReader::read_packed(bs, read_annotations)
+}
+
+pub fn read_iovalue_text(s: &str, read_annotations: bool) -> ReaderResult<IOValue> {
+    TreeValueReader::read_iovalue_text(s, read_annotations)
+}
+
+pub fn read_iovalue_packed(bs: &[u8], read_annotations: bool) -> ReaderResult<IOValue> {
+    ViewValueReader::read_iovalue_packed(bs, read_annotations)
+}
+
+pub fn read_all_packed<D: Domain>(
+    bs: &[u8],
+    read_annotations: bool,
+) -> ReaderResult<Vec<Value<D>>> {
+    ValueStream::<_, _, ViewValueReader>::new(BytesBinarySource::new(bs).into_packed())
+        .read_annotations(read_annotations)
+        .read_all()
+}
+
+pub fn read_all_text<D: Domain>(
+    s: &str,
+    read_annotations: bool,
+) -> ReaderResult<Vec<Value<D>>> {
+    ValueStream::<_, _, TreeValueReader>::new(BytesBinarySource::new(s.as_bytes()).into_text())
+        .read_annotations(read_annotations)
+        .read_all()
+}
+
+pub fn read_all_iovalues_packed(
+    bs: &[u8],
+    read_annotations: bool,
+) -> ReaderResult<Vec<IOValue>> {
+    ValueStream::<_, _, ViewValueReader>::new(BytesBinarySource::new(bs).into_packed())
+        .read_annotations(read_annotations)
+        .read_all_iovalues()
+}
+
+pub fn read_all_iovalues_text(
+    s: &str,
+    read_annotations: bool,
+) -> ReaderResult<Vec<IOValue>> {
+    ValueStream::<_, _, TreeValueReader>::new(BytesBinarySource::new(s.as_bytes()).into_text())
+        .read_annotations(read_annotations)
+        .read_all_iovalues()
+}
+
+pub fn write_packed_into_domain<D: Domain, Enc: DomainEncode<D>, W: std::io::Write>(
+    v: &Value<D>,
+    write_annotations: bool,
+    enc: &mut Enc,
+    sink: &mut W,
+) -> std::io::Result<()> {
+    v.write_domain(&mut PackedWriter::new(sink).set_write_annotations(write_annotations), enc)
+}
+
+pub fn write_packed_into<D: Domain, W: std::io::Write>(
+    v: &Value<D>,
+    write_annotations: bool,
+    sink: &mut W,
+) -> std::io::Result<()> {
+    write_packed_into_domain(v, write_annotations, &mut D::Encode::default(), sink)
+}
+
+pub fn write_iovalue_packed_into<W: std::io::Write>(
+    v: &IOValue,
+    write_annotations: bool,
+    sink: &mut W,
+) -> std::io::Result<()> {
+    write_packed_into(v.into(), write_annotations, sink)
+}
+
+pub fn write_packed_domain<D: Domain, Enc: DomainEncode<D>>(
+    v: &Value<D>,
+    write_annotations: bool,
+    enc: &mut Enc,
+) -> std::io::Result<Vec<u8>> {
+    let mut sink = Vec::new();
+    write_packed_into_domain(v, write_annotations, enc, &mut sink)?;
+    Ok(sink)
+}
+
+pub fn write_packed<D: Domain>(
+    v: &Value<D>,
+    write_annotations: bool,
+) -> std::io::Result<Vec<u8>> {
+    write_packed_domain(v, write_annotations, &mut D::Encode::default())
+}
+
+pub fn write_iovalue_packed(
+    v: &IOValue,
+    write_annotations: bool,
+) -> std::io::Result<Vec<u8>> {
+    write_packed(v.into(), write_annotations)
+}
+
+pub fn write_text_into_domain<D: Domain, Enc: DomainEncode<D>, W: std::io::Write>(
+    v: &Value<D>,
+    write_annotations: bool,
+    enc: &mut Enc,
+    sink: &mut W,
+) -> std::io::Result<()> {
+    v.write_domain(&mut TextWriter::new(sink).set_write_annotations(write_annotations), enc)
+}
+
+pub fn write_text_into<D: Domain, W: std::io::Write>(
+    v: &Value<D>,
+    write_annotations: bool,
+    sink: &mut W,
+) -> std::io::Result<()> {
+    write_text_into_domain(v, write_annotations, &mut D::Encode::default(), sink)
+}
+
+pub fn write_iovalue_text_into<W: std::io::Write>(
+    v: &IOValue,
+    write_annotations: bool,
+    sink: &mut W,
+) -> std::io::Result<()> {
+    write_text_into(v.into(), write_annotations, sink)
+}
+
+pub fn write_text_domain<D: Domain, Enc: DomainEncode<D>>(
+    v: &Value<D>,
+    write_annotations: bool,
+    enc: &mut Enc,
+) -> std::io::Result<String> {
+    let mut sink = Vec::new();
+    write_text_into_domain(v, write_annotations, enc, &mut sink)?;
+    Ok(unsafe { String::from_utf8_unchecked(sink) })
+}
+
+pub fn write_text<D: Domain>(
+    v: &Value<D>,
+    write_annotations: bool,
+) -> std::io::Result<String> {
+    write_text_domain(v, write_annotations, &mut D::Encode::default())
+}
+
+pub fn write_iovalue_text(
+    v: &IOValue,
+    write_annotations: bool,
+) -> std::io::Result<String> {
+    write_text(v.into(), write_annotations)
+}
 
 #[cfg(test)]
 mod demo {

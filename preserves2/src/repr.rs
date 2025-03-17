@@ -86,6 +86,9 @@ pub trait ValueImpl<D: Domain> {
     fn is_dictionary(&self) -> bool { false }
     fn get(&self, _k: &Value<D>) -> Option<Value<D>> { panic!("Not a dictionary") }
     fn entries(&self) -> Box<dyn Iterator<Item = (Value<D>, Value<D>)> + '_> { panic!("Not a dictionary") }
+    fn keys(&self) -> Box<dyn Iterator<Item = Value<D>> + '_> {
+        Box::new(self.entries().map(|(k, _v)| k))
+    }
 
     fn as_embedded(&self) -> Option<Cow<'_, D>> { None }
 
@@ -158,6 +161,18 @@ pub trait ValueImpl<D: Domain> {
             Some(s) => s.as_ref() == name && (arity.is_none() || arity.unwrap() == self.len())
         }
     }
+
+    /// Retrieve a vector of the "children" of `self`.
+    ///
+    /// For atoms, this is an empty vector. For records, it's all the fields (but not the
+    /// label). For sequences and sets, it's the contained values. For dictionaries, it's all
+    /// the values in the key-value mappings (but not the keys).
+    fn children(&self) -> Vec<Value<D>> {
+        match self.value_class() {
+            ValueClass::Atomic(_) | ValueClass::Embedded => vec![],
+            ValueClass::Compound(_) => self.iter().collect(),
+        }
+    }
 }
 
 impl<D: Domain> Deref for Value<D> {
@@ -172,7 +187,7 @@ impl<Err: Into<Error>, D: Domain + FromStr<Err = Err>> FromStr for Value<D> {
     type Err = Error;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        TreeValueReader::read_from_str(s, true)
+        TreeValueReader::read_text(s, true)
     }
 }
 

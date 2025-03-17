@@ -15,6 +15,7 @@ use crate::ValueImpl;
 pub trait Writer {
     fn boundary(&mut self, b: &B::Type) -> io::Result<()>;
 
+    fn should_write_annotations(&self) -> bool;
     fn start_annotations(&mut self) -> io::Result<()>;
     fn end_annotations(&mut self) -> io::Result<()>;
 
@@ -80,7 +81,7 @@ pub fn write_value<D: Domain, V: ValueImpl<D> + ?Sized>(
     let mut annotation_b = B::Type::default();
 
     let has_annotations = if let Some(anns) = annotations {
-        if anns.is_empty() {
+        if anns.is_empty() || !w.should_write_annotations() {
             false
         } else {
             w.start_annotations()?;

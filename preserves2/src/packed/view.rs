@@ -48,7 +48,7 @@ impl Packed for Arc<[u8]> {}
 pub struct View<D: Domain, P: Packed> {
     packed: P,
     embedded: EmbeddedIndex<D>,
-    annotation_offset: usize,
+    annotation_offset_and_flags: usize,
     value_range: Range<usize>,
 }
 
@@ -135,7 +135,7 @@ impl<'de, 'dec, D: Domain, Dec: DomainDecode<D>> Indexer<'de, 'dec, D, Dec> {
                     self.offset += 1;
                     if let Some(p) = &mut self.index {
                         let mut r = BytesBinarySource::new(&self.packed[self.offset ..]).into_packed();
-                        let d = p.dec.decode_embedded(&mut r, true)?;
+                        let d = p.dec.decode_embedded::<_, ViewValueReader>(&mut r, true)?;
                         let endpos = self.offset + r.source.index as usize;
                         p.embedded.push((pos .. endpos, d));
                         self.offset = endpos;
@@ -166,6 +166,20 @@ impl<'de, 'dec, D: Domain, Dec: DomainDecode<D>> Indexer<'de, 'dec, D, Dec> {
     }
 }
 
+impl<'dec, D, Dec> IndexInProgress<'dec, D, Dec> {
+    fn embedded_index(self) -> EmbeddedIndex<D> {
+        if self.embedded.is_empty() {
+            None
+        } else {
+            Some(Box::new(Arc::from(self.embedded)))
+        }
+    }
+}
+
+const fn mk_annotation_offset_and_flags(annotation_offset: usize, include_annotations: bool) -> usize {
+    (annotation_offset << 1) | (if include_annotations { 1 } else { 0 })
+}
+
 impl<D: Domain> View<D, &'static [u8]> {
 // TODO: make schema codegen use this?
     /// Unsafe: assumes the packed data given to it is valid and well-formed and
@@ -174,36 +188,74 @@ impl<D: Domain> View<D, &'static [u8]> {
         View {
             packed,
             embedded: None,
-            annotation_offset: 0,
+            annotation_offset_and_flags: mk_annotation_offset_and_flags(0, true),
             value_range: (0 .. packed.len()),
         }
     }
 }
 
 impl<D: Domain, P: Packed> View<D, P> {
-    pub fn new<Dec: DomainDecode<D>>(packed: P, dec: Option<&mut Dec>) -> ReaderResult<Self> {
-        Self::new_offset(packed, dec, 0)
+    #[inline(always)]
+    fn mk(
+        packed: P,
+        embedded: EmbeddedIndex<D>,
+        annotation_offset: usize,
+        include_annotations: bool,
+        value_range: Range<usize>,
+    ) -> Self {
+        let result = View {
+            packed,
+            embedded,
+            annotation_offset_and_flags: mk_annotation_offset_and_flags(annotation_offset,
+                                                                        include_annotations),
+            value_range,
+        };
+        // eprintln!("E len={} embedded={:?} a_off={} v_range={:?}",
+        //           result.packed.len(),
+        //           result.embedded,
+        //           result.annotation_offset,
+        //           result.value_range);
+        result
+    }
+
+    fn annotation_offset(&self) -> usize {
+        self.annotation_offset_and_flags >> 1
+    }
+
+    fn include_annotations(&self) -> bool {
+        (self.annotation_offset_and_flags & 1) != 0
+    }
+
+    pub fn new<Dec: DomainDecode<D>>(packed: P, dec: Option<&mut Dec>, read_annotations: bool) -> ReaderResult<Self> {
+        Self::new_offset(packed, dec, 0, read_annotations)
+    }
+
+    fn embedded_slice(&self) -> Option<&[(Range<usize>, D)]> {
+        match &self.embedded {
+            None => None,
+            Some(e) => {
+                let lo = e.partition_point(|(r, _)| r.end <= self.annotation_offset());
+                let hi = e.partition_point(|(r, _)| r.start < self.value_range.end);
+                if hi > lo {
+                    Some(&e[lo..hi])
+                } else {
+                    None
+                }
+            }
+        }
     }
 
     pub fn trim(&self) -> View<D, Arc<[u8]>> {
-        View {
-            packed: self.packed[self.annotation_offset .. self.value_range.end].into(),
-            embedded: match self.embedded.as_ref() {
-                Some(e) => {
-                    let lo = e.partition_point(|(r, _)| r.end <= self.annotation_offset);
-                    let hi = e.partition_point(|(r, _)| r.start < self.value_range.end);
-                    if hi > lo {
-                        Some(Box::new(Arc::from(e[lo..hi].to_vec())))
-                    } else {
-                        None
-                    }
-                }
-                None => None,
-            },
-            annotation_offset: 0,
-            value_range: (self.value_range.start - self.annotation_offset
-                          .. self.value_range.end - self.annotation_offset),
-        }
+        View::mk(
+            self.packed[self.annotation_offset() .. self.value_range.end].into(),
+            self.embedded_slice().map(|es| Box::new(Arc::from(es.iter().map(|(r, v)| {
+                ((r.start - self.annotation_offset()) .. (r.end - self.annotation_offset()),
+                 v.clone())
+            }).collect::<Vec<_>>()))),
+            0,
+            self.include_annotations(),
+            self.value_range.start - self.annotation_offset()
+                .. self.value_range.end - self.annotation_offset())
     }
 
     /// Drops the cache of parsed embedded values of type `D`; if `E` is not the same as `D`,
@@ -215,15 +267,19 @@ impl<D: Domain, P: Packed> View<D, P> {
     /// many calls to those methods supply no [DomainDecode] instance, and so build no cache.
     ///
     pub fn flush_embedded_cache<E: Domain>(&self) -> View<E, P> {
-        View {
-            packed: self.packed.clone(),
-            embedded: None,
-            annotation_offset: self.annotation_offset,
-            value_range: self.value_range.clone(),
-        }
+        View::mk(self.packed.clone(),
+                 None,
+                 self.annotation_offset(),
+                 self.include_annotations(),
+                 self.value_range.clone())
     }
 
-    pub fn new_offset<Dec: DomainDecode<D>>(packed: P, dec: Option<&mut Dec>, offset: usize) -> ReaderResult<Self> {
+    pub fn new_offset<Dec: DomainDecode<D>>(
+        packed: P,
+        dec: Option<&mut Dec>,
+        offset: usize,
+        read_annotations: bool,
+    ) -> ReaderResult<Self> {
         let mut indexer = Indexer {
             packed: &packed[..],
             offset,
@@ -237,14 +293,12 @@ impl<D: Domain, P: Packed> View<D, P> {
         indexer.skip_value()?;
         let value_end = indexer.offset;
         if value_end > packed.len() { Err(io_eof().at(None))? }
-        let index = indexer.index.and_then(
-            |i| if i.embedded.is_empty() { None } else { Some(Box::new(Arc::from(i.embedded))) });
-        Ok(View {
-            packed,
-            embedded: index,
-            annotation_offset: offset,
-            value_range: (value_start .. value_end),
-        })
+        let index = indexer.index.and_then(|i| i.embedded_index());
+        Ok(View::mk(packed,
+                    index,
+                    if read_annotations { offset } else { value_start },
+                    read_annotations,
+                    value_start .. value_end))
     }
 
     fn inner_new(&self, offset: usize) -> ReaderResult<Self> {
@@ -257,12 +311,11 @@ impl<D: Domain, P: Packed> View<D, P> {
         let value_start = indexer.offset;
         indexer.skip_value()?;
         let value_end = indexer.offset;
-        Ok(View {
-            packed: self.packed.clone(),
-            embedded: self.embedded.clone(),
-            annotation_offset: offset,
-            value_range: (value_start .. value_end),
-        })
+        Ok(View::mk(self.packed.clone(),
+                    self.embedded.clone(),
+                    offset,
+                    self.include_annotations(),
+                    value_start .. value_end))
     }
 
     #[inline(always)]
@@ -307,19 +360,22 @@ impl<D: Domain, P: Packed + 'static> Deref for View<D, P> {
 
 impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
     fn write_domain(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
+        let should_write_annotations = w.should_write_annotations() && self.include_annotations();
         match w.specialized() {
-            Some(("packed", mut w)) => {
-                if let Some(embedded) = &self.embedded {
+            Some(("packed", mut wr)) if should_write_annotations => {
+                if self.embedded.is_some() {
                     let packed = self.packed.as_ref();
-                    let mut lo = self.annotation_offset;
-                    for (range, d) in embedded.iter() {
-                        w.write_all(&packed[lo .. range.start + 1 /* get the Tag::Embedded too */])?;
-                        lo = range.end;
-                        enc.encode_embedded(&mut PackedWriter::new(&mut w), d)?;
+                    let mut lo = self.annotation_offset();
+                    if let Some(es) = self.embedded_slice() {
+                        for (range, d) in es.iter() {
+                            wr.write_all(&packed[lo .. range.start + 1 /* get the Tag::Embedded too */])?;
+                            lo = range.end;
+                            enc.encode_embedded(&mut PackedWriter::new(&mut wr), d)?;
+                        }
                     }
-                    w.write_all(&packed[lo .. self.value_range.end])
+                    wr.write_all(&packed[lo .. self.value_range.end])
                 } else {
-                    w.write_all(&self.packed.as_ref()[self.annotation_offset .. self.value_range.end])
+                    wr.write_all(&self.packed.as_ref()[self.annotation_offset() .. self.value_range.end])
                 }
             }
             _ => write_value(w, self, enc)
@@ -468,33 +524,32 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
                 let mut r = BytesBinarySource::new(
                     &self.packed.as_ref()[self.value_range.start + 1 .. self.value_range.end])
                     .into_packed();
-                let d = D::Decode::default().decode_embedded(&mut r, true).unwrap();
+                let d = D::Decode::default().decode_embedded::<_, ViewValueReader>(&mut r, true).unwrap();
                 Some(Cow::Owned(d))
             }
         }
     }
 
     fn annotations(&self) -> Option<Cow<'_, [IOValue]>> {
-        if self.value_range.start == self.annotation_offset {
+        if self.value_range.start == self.annotation_offset() || !self.include_annotations() {
             None
         } else {
             let io_container = self.flush_embedded_cache::<IOValue>();
             let anns: Vec<IOValue> =
-                AnnotationAdapter(ViewIterator::inner_new(io_container, self.annotation_offset)).collect();
+                AnnotationAdapter(ViewIterator::inner_new(io_container, self.annotation_offset())).collect();
             Some(Cow::Owned(anns))
         }
     }
 
     fn inner_peeled(&self) -> Option<Value<D>> {
-        if self.value_range.start == self.annotation_offset {
+        if self.value_range.start == self.annotation_offset() {
             None
         } else {
-            Some(Value::new(View {
-                packed: self.packed.clone(),
-                embedded: self.embedded.clone(),
-                annotation_offset: self.value_range.start,
-                value_range: self.value_range.clone(),
-            }))
+            Some(Value::new(View::mk(self.packed.clone(),
+                                     self.embedded.clone(),
+                                     self.value_range.start,
+                                     self.include_annotations(),
+                                     self.value_range.clone())))
         }
     }
 }
@@ -505,17 +560,28 @@ pub struct ViewStream<'dec, D: Domain, P: Packed, Dec: DomainDecode<D> = <D as D
     buf: P,
     dec: Option<&'dec mut Dec>,
     offset: usize,
+    read_annotations: bool,
     phantom: PhantomData<D>,
 }
 
 impl<'dec, D: Domain, P: Packed, Dec: DomainDecode<D>> ViewStream<'dec, D, P, Dec> {
-    pub fn new(buf: P, dec: Option<&'dec mut Dec>) -> Self {
+    pub fn new(buf: P, dec: Option<&'dec mut Dec>, read_annotations: bool) -> Self {
         ViewStream {
             buf,
             dec,
             offset: 0,
+            read_annotations,
             phantom: PhantomData,
         }
+    }
+
+    pub fn read_annotations(mut self, read_annotations: bool) -> Self {
+        self.read_annotations = read_annotations;
+        self
+    }
+
+    pub fn read_all(&mut self) -> ReaderResult<Vec<View<D, P>>> {
+        self.collect()
     }
 }
 
@@ -526,7 +592,12 @@ impl<'dec, D: Domain, P: Packed, Dec: DomainDecode<D>> Iterator for ViewStream<'
         if self.offset >= self.buf.len() {
             None
         } else {
-            match View::new_offset(self.buf.clone(), self.dec.as_mut().map(|dec| &mut *dec), self.offset) {
+            match View::new_offset(
+                self.buf.clone(),
+                self.dec.as_mut().map(|dec| &mut *dec),
+                self.offset,
+                self.read_annotations,
+            ) {
                 Ok(v) => {
                     self.offset = v.value_range.end;
                     Some(Ok(v))
@@ -592,7 +663,7 @@ impl<P: Packed + 'static> Iterator for AnnotationAdapter<View<IOValue, P>> {
 pub struct ViewValueReader;
 
 impl<D: Domain> ValueReader<D> for ViewValueReader {
-    fn read_impl<'de, R: crate::Reader<'de> + ?Sized, Dec: DomainDecode<D>>(
+    fn read_domain<'de, R: crate::Reader<'de> + ?Sized, Dec: DomainDecode<D>>(
         r: &mut R,
         read_annotations: bool,
         dec: &mut Dec,
@@ -607,9 +678,9 @@ impl<D: Domain> ValueReader<D> for ViewValueReader {
                 source.restore(start)?;
                 let bs = source.readbytes(count)?;
                 source.restore(end)?;
-                Ok(Value::new(View::new(Arc::from(bs), Some(dec))?))
+                Ok(Value::new(View::new(Arc::from(bs), Some(dec), read_annotations)?))
             }
-            _ => TreeValueReader::read_impl(r, read_annotations, dec),
+            _ => TreeValueReader::read_domain(r, read_annotations, dec),
         }
     }
 }
@@ -619,6 +690,6 @@ impl IOValueReader for ViewValueReader {
         r: &mut R,
         read_annotations: bool,
     ) -> ReaderResult<IOValue> {
-        Ok(ViewValueReader::read_impl(r, read_annotations, &mut IOValueDomainDecode)?.into())
+        Ok(ViewValueReader::read_domain(r, read_annotations, &mut IOValueDomainDecode)?.into())
     }
 }

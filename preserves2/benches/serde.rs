@@ -40,7 +40,7 @@ pub fn bench_decoder_de(c: &mut Criterion) {
     fh.read_to_end(&mut bs).ok();
     c.bench_function("decode-then-deserialize samples.bin", |b| b.iter_with_large_drop(
         || preserves::serde::from_value::<TestCases>(
-            &TreeValueReader::read_iovalue_from_bytes(&bs[..]).unwrap()).unwrap()));
+            &TreeValueReader::read_iovalue_packed(&bs[..], true).unwrap()).unwrap()));
 }
 
 pub fn bench_ser_encoder(c: &mut Criterion) {
@@ -57,7 +57,7 @@ pub fn bench_view_de(c: &mut Criterion) {
     let bs = Arc::from(bs);
     c.bench_function("view-decode-then-deserialize samples.bin", |b| b.iter_with_large_drop(
         || preserves::serde::from_value::<TestCases>(
-            &IOValue(Value::new(View::new::<IOValueDomainDecode>(Arc::clone(&bs), None).unwrap())))));
+            &IOValue(Value::new(View::new::<IOValueDomainDecode>(Arc::clone(&bs), None, true).unwrap())))));
 }
 
 criterion_group!(serde, bench_de, bench_ser);

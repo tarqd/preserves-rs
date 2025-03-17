@@ -13,6 +13,7 @@ use crate::Domain;
 use crate::DomainDecode;
 use crate::DomainEncode;
 use crate::IOValue;
+use crate::IOValueDomainDecode;
 use crate::IOValueDomainEncode;
 use crate::IOValueReader;
 use crate::Reader;
@@ -326,10 +327,16 @@ impl<D: Domain, K: Borrow<Value<D>> + Ord + Sync + Send + 'static, V: ValueImpl<
     fn value_class(&self) -> ValueClass { ValueClass::Compound(CompoundClass::Dictionary) }
     fn is_dictionary(&self) -> bool { true }
     fn len(&self) -> usize { self.len() }
+    fn iter(&self) -> Box<dyn Iterator<Item = Value<D>> + '_> {
+        Box::new(self.values().map(|v| v.borrow().owned_value()))
+    }
     fn has(&self, v: &Value<D>) -> bool { self.contains_key(v) }
     fn get(&self, k: &Value<D>) -> Option<Value<D>> { Map::get(self, k).map(|v| v.owned_value()) }
     fn entries(&self) -> Box<dyn Iterator<Item = (Value<D>, Value<D>)> + '_> {
         Box::new(self.iter().map(|(k,v)| (k.borrow().owned_value(), v.owned_value())))
+    }
+    fn keys(&self) -> Box<dyn Iterator<Item = Value<D>> + '_> {
+        Box::new(self.keys().map(|k| k.borrow().owned_value()))
     }
 }
 
@@ -374,7 +381,7 @@ impl<D: Domain> ValueImpl<D> for Annotations<D> {
     fn owned_value(&self) -> Value<D> { Value::new(self.clone()) }
 
     fn write_domain(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
-        if !self.1.is_empty() {
+        if !self.1.is_empty() && w.should_write_annotations() {
             w.start_annotations()?;
             let mut b = B::Type::default();
             for ann in &self.1 {
@@ -411,6 +418,7 @@ impl<D: Domain> ValueImpl<D> for Annotations<D> {
     fn is_dictionary(&self) -> bool { self.value().is_dictionary() }
     fn get(&self, k: &Value<D>) -> Option<Value<D>> { self.value().get(k) }
     fn entries(&self) -> Box<dyn Iterator<Item = (Value<D>, Value<D>)> + '_> { self.value().entries() }
+    fn keys(&self) -> Box<dyn Iterator<Item = Value<D>> + '_> { self.value().keys() }
     fn as_embedded(&self) -> Option<Cow<'_, D>> { self.value().as_embedded() }
     fn annotations(&self) -> Option<Cow<'_, [IOValue]>> { Some(Cow::Borrowed(&self.1)) }
     fn inner_peeled(&self) -> Option<Value<D>> { Some(self.0.clone()) }
@@ -448,7 +456,7 @@ pub fn read<'de, R: Reader<'de> + ?Sized, D: Domain, Dec: DomainDecode<D>>(
     dec: &mut Dec,
 ) -> ReaderResult<Value<D>> {
     let (anns, v) = match read_annotations {
-        true => IOValue::gather_annotations(r)?.ok_or_else(|| r.wrap_syntax_error(io_eof()))?,
+        true => TreeValueReader::gather_annotations(r)?.ok_or_else(|| r.wrap_syntax_error(io_eof()))?,
         false => (Vec::new(), r.skip_annotations()?.ok_or_else(|| r.wrap_syntax_error(io_eof()))?),
     };
     let value: Value<D> = match v {
@@ -462,7 +470,7 @@ pub fn read<'de, R: Reader<'de> + ?Sized, D: Domain, Dec: DomainDecode<D>>(
         },
         ValueClass::Embedded => {
             r.open_embedded()?;
-            let v = dec.decode_embedded(r, read_annotations)?;
+            let v = dec.decode_embedded::<R, TreeValueReader>(r, read_annotations)?;
             r.close_embedded()?;
             Value::new(Embedded(v))
         }
@@ -522,14 +530,6 @@ pub fn read<'de, R: Reader<'de> + ?Sized, D: Domain, Dec: DomainDecode<D>>(
 }
 
 impl<D: Domain> ValueReader<D> for TreeValueReader {
-    fn read_impl<'de, R: Reader<'de> + ?Sized, Dec: DomainDecode<D>>(
-        r: &mut R,
-        read_annotations: bool,
-        dec: &mut Dec,
-    ) -> ReaderResult<Value<D>> {
-        Ok(read(r, read_annotations, dec)?)
-    }
-
     fn read_domain<'de, R: Reader<'de> + ?Sized, Dec: DomainDecode<D>>(
         r: &mut R,
         read_annotations: bool,
@@ -544,6 +544,6 @@ impl IOValueReader for TreeValueReader {
         r: &mut R,
         read_annotations: bool,
     ) -> ReaderResult<IOValue> {
-        IOValue::read_iovalue(r, read_annotations)
+        Self::read_domain(r, read_annotations, &mut IOValueDomainDecode).map(|v| v.into())
     }
 }

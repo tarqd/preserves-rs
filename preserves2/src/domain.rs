@@ -5,6 +5,7 @@ use crate::ExpectedKind;
 use crate::SyntaxError;
 use crate::reader::ReaderResult;
 
+use super::IOValueReader;
 use super::Reader;
 use super::Writer;
 use super::Value;
@@ -16,12 +17,12 @@ pub trait Domain: std::fmt::Debug + Eq + std::hash::Hash + Ord + Clone + Sync + 
 }
 
 pub trait DomainDecode<D: Domain> {
-    fn decode_embedded<'de, R: Reader<'de> + ?Sized>(
+    fn decode_embedded<'de, R: Reader<'de> + ?Sized, VR: IOValueReader + ValueReader<D> + ?Sized>(
         &mut self,
         r: &mut R,
         read_annotations: bool,
     ) -> ReaderResult<D> {
-        self.decode_value(R::ValueReader::read(r, read_annotations)?)
+        self.decode_value(VR::read(r, read_annotations)?)
     }
 
     fn decode_value(&mut self, v: Value<D>) -> ReaderResult<D>;
@@ -40,12 +41,12 @@ pub trait DomainEncode<D: Domain> {
 }
 
 impl<'a, D: Domain, T: DomainDecode<D>> DomainDecode<D> for &'a mut T {
-    fn decode_embedded<'de, R: Reader<'de> + ?Sized>(
+    fn decode_embedded<'de, R: Reader<'de> + ?Sized, VR: IOValueReader + ValueReader<D> + ?Sized>(
         &mut self,
         r: &mut R,
         read_annotations: bool,
     ) -> ReaderResult<D> {
-        (**self).decode_embedded(r, read_annotations)
+        (**self).decode_embedded::<R, VR>(r, read_annotations)
     }
 
     fn decode_value(&mut self, v: Value<D>) -> ReaderResult<D> {
@@ -71,12 +72,12 @@ impl<'a, D: Domain, T: DomainEncode<D>> DomainEncode<D> for &'a mut T {
 pub struct DefaultDomainCodec;
 
 impl<D: Domain> DomainDecode<D> for DefaultDomainCodec {
-    fn decode_embedded<'de, R: Reader<'de> + ?Sized>(
+    fn decode_embedded<'de, R: Reader<'de> + ?Sized, VR: IOValueReader + ValueReader<D> + ?Sized>(
         &mut self,
         r: &mut R,
         read_annotations: bool,
     ) -> ReaderResult<D> {
-        D::Decode::default().decode_embedded(r, read_annotations)
+        D::Decode::default().decode_embedded::<R, VR>(r, read_annotations)
     }
 
     fn decode_value(&mut self, v: Value<D>) -> ReaderResult<D> {
@@ -102,7 +103,7 @@ impl<D: Domain> DomainEncode<D> for DefaultDomainCodec {
 pub struct DebugDomainCodec;
 
 impl<Err: Into<Error>, D: Domain + std::str::FromStr<Err = Err>> DomainDecode<D> for DebugDomainCodec {
-    fn decode_embedded<'de, R: Reader<'de> + ?Sized>(
+    fn decode_embedded<'de, R: Reader<'de> + ?Sized, VR: IOValueReader + ValueReader<D> + ?Sized>(
         &mut self,
         r: &mut R,
         _read_annotations: bool,

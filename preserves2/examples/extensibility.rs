@@ -1,7 +1,10 @@
+use preserves2::BinarySource;
+use preserves2::IOBinarySource;
+use preserves2::Reader;
 use preserves2 as preserves;
 
-use preserves::{IOBinarySource, BinarySource, IOValue, IOValueReader};
-use serde::{Serialize, Deserialize};
+use serde::Serialize;
+use serde::Deserialize;
 use std::fs::File;
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
@@ -34,7 +37,7 @@ enum Variety {
 }
 
 fn try_file(kind: &str, path: &str) -> Result<(), Box<dyn std::error::Error>> {
-    let fruits_value = IOValue::read_iovalue(&mut IOBinarySource::new(&mut File::open(path)?).into_packed(), true)?;
+    let fruits_value = IOBinarySource::new(&mut File::open(path)?).into_packed().next_iovalue(true)?;
     println!("{:#?}", fruits_value);
 
     let fruits1: Vec<Fruit> = preserves::serde::from_value(&fruits_value)?;

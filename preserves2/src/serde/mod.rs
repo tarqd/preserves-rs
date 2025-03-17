@@ -36,14 +36,14 @@ mod decoder_tests {
     }
 
     #[test] fn skip_annotations_noskip() {
-        let v: IOValue = IOValue::read_from_bytes(b"\x85\xb0\x01\x02\xb0\x01\x01", true).unwrap().into();
+        let v: IOValue = read_iovalue_packed(b"\x85\xb0\x01\x02\xb0\x01\x01", true).unwrap().into();
         assert_eq!(v.annotations().unwrap().len(), 1);
         assert_eq!(v.annotations().unwrap()[0], IOValue::new(2));
         assert_eq!(v, IOValue::new(1));
     }
 
     #[test] fn skip_annotations_skip() {
-        let v: IOValue = IOValue::read_from_bytes(b"\x85\xb0\x01\x02\xb0\x01\x01", false).unwrap().into();
+        let v: IOValue = read_iovalue_packed(b"\x85\xb0\x01\x02\xb0\x01\x01", false).unwrap().into();
         assert!(v.annotations().is_none());
         assert_eq!(v, IOValue::new(1));
     }
@@ -51,11 +51,11 @@ mod decoder_tests {
     #[test] fn multiple_values_buf_advanced() {
         let buf = &b"\xb4\xb3\x04Ping\x84\xb4\xb3\x04Pong\x84"[..];
         assert_eq!(buf.len(), 16);
-        let mut d = IOValues::new(BytesBinarySource::new(&buf).into_packed());
+        let mut d = IOValueStream::new(BytesBinarySource::new(&buf).into_packed());
         assert_eq!(d.reader.source.index, 0);
-        assert_eq!(d.next().unwrap().unwrap(), IOValue::record(IOValue::symbol("Ping"), vec![]));
+        assert_eq!(d.next().unwrap().unwrap(), IOValue::record(IOValue::symbol("Ping"), vec![]).into());
         assert_eq!(d.reader.source.index, 8);
-        assert_eq!(d.next().unwrap().unwrap(), IOValue::record(IOValue::symbol("Pong"), vec![]));
+        assert_eq!(d.next().unwrap().unwrap(), IOValue::record(IOValue::symbol("Pong"), vec![]).into());
         assert_eq!(d.reader.source.index, 16);
         assert!(d.next().is_none());
     }

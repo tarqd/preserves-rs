@@ -32,7 +32,10 @@ impl<W: io::Write> io::Write for Buffers<W> {
     }
 }
 
-pub struct PackedWriter<W: io::Write>(Buffers<W>);
+pub struct PackedWriter<W: io::Write> {
+    buffers: Buffers<W>,
+    write_annotations: bool,
+}
 
 impl PackedWriter<&mut Vec<u8>> {
     #[inline(always)]
@@ -68,15 +71,24 @@ pub fn varint<W: io::Write>(w: &mut W, mut v: u64) -> io::Result<usize> {
 impl<W: io::Write> PackedWriter<W> {
     #[inline(always)]
     pub fn new(write: W) -> Self {
-        PackedWriter(Buffers {
-            base: write,
-            stack: vec![],
-        })
+        PackedWriter {
+            buffers: Buffers {
+                base: write,
+                stack: vec![],
+            },
+            write_annotations: true,
+        }
+    }
+
+    #[inline(always)]
+    pub fn set_write_annotations(mut self, v: bool) -> Self {
+        self.write_annotations = v;
+        self
     }
 
     #[inline(always)]
     pub fn write_byte(&mut self, b: u8) -> io::Result<()> {
-        self.0.write_all(&[b])
+        self.buffers.write_all(&[b])
     }
 
     #[inline(always)]
@@ -87,27 +99,27 @@ impl<W: io::Write> PackedWriter<W> {
     #[inline(always)]
     pub fn write_atom(&mut self, tag: Tag, bs: &[u8]) -> io::Result<()> {
         self.write_byte(tag.into())?;
-        varint(&mut self.0, bs.len().try_into().unwrap())?;
-        self.0.write_all(bs)
+        varint(&mut self.buffers, bs.len().try_into().unwrap())?;
+        self.buffers.write_all(bs)
     }
 
     fn push(&mut self) -> io::Result<()> {
-        self.0.stack.push(vec![vec![]]);
+        self.buffers.stack.push(vec![vec![]]);
         Ok(())
     }
 
     fn shift(&mut self) {
-        match self.0.stack.last_mut() {
+        match self.buffers.stack.last_mut() {
             Some(bss) => bss.push(vec![]),
             None => panic!("Internal error: Preserves PackedWriter stack underflow"),
         }
     }
 
     fn pop(&mut self, sorted: bool) -> io::Result<()> {
-        match self.0.stack.pop() {
+        match self.buffers.stack.pop() {
             Some(mut bss) => {
                 if sorted { bss.sort(); }
-                for bs in bss { self.0.write_all(&bs)? }
+                for bs in bss { self.buffers.write_all(&bs)? }
                 Ok(())
             }
             None =>
@@ -146,6 +158,11 @@ impl<W: io::Write> Writer for PackedWriter<W>
                 ()
         }
         Ok(())
+    }
+
+    #[inline(always)]
+    fn should_write_annotations(&self) -> bool {
+        self.write_annotations
     }
 
     #[inline(always)]
@@ -289,9 +306,9 @@ impl<W: io::Write> Writer for PackedWriter<W>
         if let Ok(w) = v.try_into() { return self.write_i128(w) }
         let bs: [u8; 16] = v.to_be_bytes();
         self.write_tag(Tag::SignedInteger)?;
-        varint(&mut self.0, 17)?;
+        varint(&mut self.buffers, 17)?;
         self.write_byte(0)?;
-        self.0.write_all(&bs)
+        self.buffers.write_all(&bs)
     }
 
     #[inline(always)]
@@ -378,10 +395,10 @@ impl<W: io::Write> Writer for PackedWriter<W>
 
     #[inline(always)]
     fn flush(&mut self) -> io::Result<()> {
-        self.0.flush()
+        self.buffers.flush()
     }
 
     fn specialized(&mut self) -> Option<(&str, &mut dyn io::Write)> {
-        Some(("packed", &mut self.0))
+        Some(("packed", &mut self.buffers))
     }
 }

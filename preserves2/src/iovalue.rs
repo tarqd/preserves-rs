@@ -2,7 +2,6 @@ use std::borrow::Borrow;
 use std::borrow::Cow;
 use std::fmt::Debug;
 use std::io;
-use std::marker::PhantomData;
 use std::str::FromStr;
 
 use bytemuck::TransparentWrapper;
@@ -10,7 +9,6 @@ use bytemuck::TransparentWrapper;
 use crate::Bytes;
 use crate::Domain;
 use crate::DomainDecode;
-use crate::Reader;
 use crate::DomainEncode;
 use crate::Embedded;
 use crate::Error;
@@ -21,10 +19,8 @@ use crate::Value;
 use crate::ValueClass;
 use crate::ValueImpl;
 use crate::Writer;
-use crate::reader::IOValueReader;
-use crate::reader::ValueReader;
 use crate::reader::ReaderResult;
-use crate::shell::read;
+use crate::read_iovalue_text;
 
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[repr(transparent)]
@@ -104,7 +100,7 @@ impl FromStr for IOValue {
     type Err = Error;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        IOValue::read_iovalue_from_str(s)
+        read_iovalue_text(s, true)
     }
 }
 
@@ -213,6 +209,10 @@ impl ValueImpl<IOValue> for IOValue {
         self.value().entries()
     }
 
+    fn keys(&self) -> Box<dyn Iterator<Item = Value<IOValue>> + '_> {
+        self.value().keys()
+    }
+
     fn as_embedded(&self) -> Option<Cow<'_, IOValue>> {
         self.value().as_embedded()
     }
@@ -235,57 +235,5 @@ impl DomainDecode<IOValue> for IOValueDomainDecode {
 impl DomainEncode<IOValue> for IOValueDomainEncode {
     fn encode_value(&mut self, d: &IOValue) -> io::Result<Value<IOValue>> {
         Ok(d.clone().into())
-    }
-}
-
-pub struct IOValues<'de, R: Reader<'de>> {
-    pub reader: R,
-    pub read_annotations: bool,
-    phantom: PhantomData<&'de ()>,
-}
-
-impl<'de, R: Reader<'de>> IOValues<'de, R> {
-    pub fn new(reader: R) -> Self {
-        IOValues {
-            reader,
-            read_annotations: true,
-            phantom: PhantomData,
-        }
-    }
-
-    pub fn read_annotations(mut self, read_annotations: bool) -> Self {
-        self.read_annotations = read_annotations;
-        self
-    }
-}
-
-impl<'de, R: Reader<'de>> Iterator for IOValues<'de, R> {
-    type Item = ReaderResult<IOValue>;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        match self.reader.peek_class() {
-            Err(e) => Some(Err(e)),
-            Ok(None) => None,
-            Ok(Some(_)) => Some(IOValue::read_iovalue(&mut self.reader, self.read_annotations)),
-        }
-    }
-}
-
-impl ValueReader<IOValue> for IOValue {
-    fn read_impl<'de, R: Reader<'de> + ?Sized, Dec: DomainDecode<IOValue>>(
-        r: &mut R,
-        read_annotations: bool,
-        dec: &mut Dec,
-    ) -> ReaderResult<Value<IOValue>> {
-        Ok(IOValue(read(r, read_annotations, dec)?).into())
-    }
-}
-
-impl IOValueReader for IOValue {
-    fn read_iovalue<'de, R: Reader<'de> + ?Sized>(
-        r: &mut R,
-        read_annotations: bool,
-    ) -> ReaderResult<IOValue> {
-        Ok(Self::read_impl(r, read_annotations, &mut IOValueDomainDecode::default())?.into())
     }
 }

@@ -4,28 +4,20 @@ use preserves::BinarySource;
 use preserves::BytesBinarySource;
 use preserves::Error;
 use preserves::IOBinarySource;
-use preserves::IOValue;
-use preserves::IOValueReader;
-use preserves::IOValues;
+use preserves::IOValueStream;
 use preserves::PackedWriter;
 use preserves::Reader;
-use preserves::ReaderResult;
 use preserves::SyntaxError;
 use preserves::TextWriter;
 use preserves::UnexpectedKind;
+use preserves::read_iovalue_text;
+use preserves::read_all_iovalues_text;
+use preserves::read_all_iovalues_packed;
 use std::io;
 use std::iter::Iterator;
 
 mod samples;
 use samples::*;
-
-fn parse_all(text: &str) -> ReaderResult<Vec<IOValue>> {
-    IOValues::new(BytesBinarySource::new(text.as_bytes()).into_text()).collect()
-}
-
-fn decode_all(bytes: &'_ [u8]) -> ReaderResult<Vec<IOValue>> {
-    IOValues::new(BytesBinarySource::new(bytes).into_packed()).collect()
-}
 
 #[test] fn compare_text_with_packed() -> Result<(), Box<dyn std::error::Error>> {
     use io::prelude::*;
@@ -33,11 +25,11 @@ fn decode_all(bytes: &'_ [u8]) -> ReaderResult<Vec<IOValue>> {
         let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
         let mut contents = String::new();
         fh.read_to_string(&mut contents)?;
-        IOValue::read_iovalue_from_str(&contents)?
+        read_iovalue_text(&contents, true)?
     };
     let from_packed = {
         let mut fh = std::fs::File::open("./tests/samples.bin").unwrap();
-        IOValue::read_iovalue(&mut IOBinarySource::new(&mut fh).into_packed(), true)?
+        IOBinarySource::new(&mut fh).into_packed().next_iovalue(true)?
     };
     assert_eq!(from_text, from_packed);
     Ok(())
@@ -67,14 +59,14 @@ fn decode_all(bytes: &'_ [u8]) -> ReaderResult<Vec<IOValue>> {
         let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
         let mut contents = String::new();
         fh.read_to_string(&mut contents)?;
-        IOValue::read_iovalue_from_str(&contents)?
+        read_iovalue_text(&contents, true)?
     };
     let roundtripped = {
         let mut bs = Vec::new();
         let mut w = TextWriter::new(&mut bs);
         preserves::serde::to_writer(&mut w, &from_text)?;
         let s = String::from_utf8(bs).unwrap();
-        IOValue::read_iovalue_from_str(&s)?
+        read_iovalue_text(&s, true)?
     };
     let roundtripped_indented = {
         let mut bs = Vec::new();
@@ -82,7 +74,7 @@ fn decode_all(bytes: &'_ [u8]) -> ReaderResult<Vec<IOValue>> {
         w.indentation = 4;
         preserves::serde::to_writer(&mut w, &from_text)?;
         let s = String::from_utf8(bs).unwrap();
-        IOValue::read_iovalue_from_str(&s)?
+        read_iovalue_text(&s, true)?
     };
     assert_eq!(from_text, roundtripped);
     assert_eq!(from_text, roundtripped_indented);
@@ -111,15 +103,15 @@ fn decode_all(bytes: &'_ [u8]) -> ReaderResult<Vec<IOValue>> {
 
 #[test] fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut fh = std::fs::File::open("./tests/samples.bin").unwrap();
-    let mut d = IOValues::new(IOBinarySource::new(&mut fh).into_packed()).read_annotations(true);
-    let tests: TestCases = preserves::serde::from_value(&d.next().unwrap().unwrap()).unwrap();
+    let mut d = IOValueStream::new(IOBinarySource::new(&mut fh).into_packed()).read_annotations(true);
+    let tests: TestCases = preserves::serde::from_value(&d.next().unwrap().unwrap().into()).unwrap();
 
     for (ref name, ref case) in tests.tests {
         println!("{:?} ==> {:?}", name, case);
         match case {
             TestCase::Test(ref bin, ref val) => {
-                assert_eq!(&decode_all(&PackedWriter::encode(val)?[..])?, &[val.clone()]);
-                assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
+                assert_eq!(&read_all_iovalues_packed(&PackedWriter::encode(val)?[..], true)?, &[val.clone()]);
+                assert_eq!(&read_all_iovalues_packed(&bin[..], true)?, &[val.clone()]);
                 assert_eq!(&PackedWriter::encode(val)?, bin);
             }
             TestCase::NondeterministicTest(ref bin, ref val) => {
@@ -128,15 +120,15 @@ fn decode_all(bytes: &'_ [u8]) -> ReaderResult<Vec<IOValue>> {
                 // order of keys in encoded dictionaries follows
                 // Preserves canonical order.
                 assert_eq!(&PackedWriter::encode(val)?, bin);
-                assert_eq!(&decode_all(&PackedWriter::encode(val)?[..])?, &[val.clone()]);
-                assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
+                assert_eq!(&read_all_iovalues_packed(&PackedWriter::encode(val)?[..], true)?, &[val.clone()]);
+                assert_eq!(&read_all_iovalues_packed(&bin[..], true)?, &[val.clone()]);
             }
             TestCase::DecodeTest(ref bin, ref val) => {
-                assert_eq!(&decode_all(&PackedWriter::encode(val)?[..])?, &[val.clone()]);
-                assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
+                assert_eq!(&read_all_iovalues_packed(&PackedWriter::encode(val)?[..], true)?, &[val.clone()]);
+                assert_eq!(&read_all_iovalues_packed(&bin[..], true)?, &[val.clone()]);
             }
             TestCase::ParseError(text) => {
-                match parse_all(&text) {
+                match read_all_iovalues_text(&text, true) {
                     Ok(vs) => panic!("Unexpected success: {:?}", vs),
                     Err(Error::SyntaxError { .. }) => (), // all is OK
                     Err(e) => panic!("Unexpected error {:?}", e),
@@ -144,7 +136,7 @@ fn decode_all(bytes: &'_ [u8]) -> ReaderResult<Vec<IOValue>> {
             }
             TestCase::ParseShort(text) => {
                 let mut r = BytesBinarySource::new(text.as_bytes()).into_text();
-                match IOValue::read_iovalue(&mut r, true) {
+                match r.next_iovalue(true) {
                     Err(Error::SyntaxError { detail: SyntaxError::Unexpected(UnexpectedKind::Eof), .. }) =>
                         (), // all is OK
                     r =>
@@ -155,7 +147,7 @@ fn decode_all(bytes: &'_ [u8]) -> ReaderResult<Vec<IOValue>> {
                 assert!(BytesBinarySource::new(text.as_bytes()).into_text().peek_class()?.is_none());
             }
             TestCase::DecodeError(ref bin) => {
-                match decode_all(&bin[..]) {
+                match read_all_iovalues_packed(&bin[..], true) {
                     Ok(vs) => panic!("Unexpected success: {:?}", vs),
                     Err(Error::SyntaxError { .. }) => (), // all is OK
                     Err(e) => panic!("Unexpected error {:?}", e),
@@ -163,8 +155,8 @@ fn decode_all(bytes: &'_ [u8]) -> ReaderResult<Vec<IOValue>> {
             }
             TestCase::DecodeShort(ref bin) => {
                 let mut r = BytesBinarySource::new(bin).into_packed();
-                assert!(r.peek_class()?.is_some());
-                match IOValue::read_iovalue(&mut r, true) {
+                assert!(r.has_next()?);
+                match r.next_iovalue(true) {
                     Err(Error::SyntaxError { detail: SyntaxError::Unexpected(UnexpectedKind::Eof), .. }) =>
                         (), // all is OK
                     r =>

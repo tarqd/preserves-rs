@@ -24,6 +24,7 @@ pub struct TextWriter<W: io::Write> {
     pub comma_style: CommaStyle,
     pub indentation: usize,
     pub escape_spaces: bool,
+    pub write_annotations: bool,
     indent: String,
 }
 
@@ -64,8 +65,14 @@ impl<W: io::Write> TextWriter<W> {
             comma_style: CommaStyle::default(),
             indentation: 0,
             escape_spaces: false,
+            write_annotations: true,
             indent: "\n".to_owned(),
         }
+    }
+
+    pub fn set_write_annotations(mut self, v: bool) -> Self {
+        self.write_annotations = v;
+        self
     }
 
     pub fn set_comma_style(mut self, v: CommaStyle) -> Self {
@@ -190,6 +197,10 @@ impl<W: io::Write> Writer for TextWriter<W> {
         }
 
         Ok(())
+    }
+
+    fn should_write_annotations(&self) -> bool {
+        self.write_annotations
     }
 
     fn start_annotations(&mut self) -> io::Result<()> {

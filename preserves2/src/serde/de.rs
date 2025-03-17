@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::io;
 use std::marker::PhantomData;
 
-use crate::{boundary as B, IOValue, IOValueReader};
+use crate::boundary as B;
 use crate::PackedReader;
 use crate::TextReader;
 use crate::Reader;
@@ -219,7 +219,7 @@ impl<'r, 'de, 'a, R: Reader<'de>>
                                      -> Result<V::Value> where V: Visitor<'de>
     {
         match super::value::magic::transmit_input_value(
-            name, || Ok(IOValue::read_iovalue(self.read, true)?))?
+            name, || Ok(self.read.next_iovalue(true)?))?
         {
             Some(v) => visitor.visit_u64(v),
             None => {
