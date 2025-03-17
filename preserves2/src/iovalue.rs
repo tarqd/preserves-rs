@@ -74,6 +74,18 @@ impl IOValue {
     }
 }
 
+impl AsRef<IOValue> for IOValueImpl {
+    fn as_ref(&self) -> &IOValue {
+        self.into()
+    }
+}
+
+impl AsRef<IOValueImpl> for IOValue {
+    fn as_ref(&self) -> &IOValueImpl {
+        self.into()
+    }
+}
+
 impl Borrow<IOValueImpl> for IOValue {
     fn borrow(&self) -> &IOValueImpl {
         &self.0
