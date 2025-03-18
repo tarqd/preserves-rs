@@ -119,11 +119,26 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                 let mut ps = vec![&**pattern_0, &**pattern_1];
                 ps.extend(pattern_n);
                 ctxt.define_atom(&mut body, "_mark", item("r.mark()?"));
-                for NamedAlternative {
-                    variant_label: name,
-                    pattern: pat,
-                } in ps
-                {
+                let (generic_decls, formal_parameters, actual_parameters) =
+                    if ty.has_embedded(ctxt.m.bundle) {
+                        (
+                            anglebrackets![
+                                "'de",
+                                "R: _support::Reader<'de>",
+                                seq![ctxt.m.dom_type(), ": _support::preserves::Domain"],
+                                seq!["Dec: _support::preserves::DomainDecode<", ctxt.m.dom_type(), ">"]
+                            ],
+                            "(r: &mut R, _dec: &mut Dec)",
+                            "(r, _dec)"
+                        )
+                    } else {
+                        (
+                            anglebrackets!["'de", "R: _support::Reader<'de>"],
+                            "(r: &mut R)",
+                            "(r)"
+                        )
+                    };
+                for NamedAlternative { variant_label: name, pattern: pat } in ps {
                     let fname = seq![
                         "read_",
                         names::render_fieldname_unescaped(n),
@@ -143,16 +158,9 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                             item(seq![
                                 "fn ",
                                 fname.clone(),
-                                if ty.has_embedded(ctxt.m.bundle) {
-                                    anglebrackets![
-                                        "'de", "R: _support::Reader<'de>",
-                                        seq![ctxt.m.dom_type(), ": preserves::Domain"]
-                                    ]
-                                } else {
-                                    anglebrackets!["'de", "R: _support::Reader<'de>"]
-                                },
-                                "(r: &mut R) -> ",
-                                "_support::ReaderResult<",
+                                generic_decls.clone(),
+                                formal_parameters,
+                                " -> _support::ReaderResult<",
                                 names::render_constructor(n),
                                 ty.generic_arg(ctxt.m),
                                 "> ",
@@ -162,7 +170,8 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                     body.push(item(seq![
                         "match ",
                         fname,
-                        "(r) { ",
+                        actual_parameters,
+                        " { ",
                         "Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, ",
                         "result => return result }"
                     ]));
@@ -639,8 +648,13 @@ fn simple_pattern_reader(
             dest
         }
         SimplePattern::Ref(r) => {
-            let tf = name![ctxt.m.render_ref(&**r, RefRenderStyle::Bare), "deserialize"];
-            ctxt.define_atom(body, &dest, item(seq![tf, "(r)?"]));
+            if ctxt.m.ref_has_embedded(&**r) {
+                let tf = name![ctxt.m.render_ref(&**r, RefRenderStyle::Bare), "deserialize_domain"];
+                ctxt.define_atom(body, &dest, item(seq![tf, "(r, _dec)?"]));
+            } else {
+                let tf = name![ctxt.m.render_ref(&**r, RefRenderStyle::Bare), "deserialize"];
+                ctxt.define_atom(body, &dest, item(seq![tf, "(r)?"]))
+            }
             dest
         }
     }

@@ -195,7 +195,7 @@ impl<_D: preserves::Domain> _support::Deserialize for Binding<_D> {
         let _tmp2 = r.next_symbol()?.into_owned();
         _tmp0.shift(Some(_support::B::Item::RecordField));
         r.boundary(&_tmp0)?;
-        let _tmp3 = SimplePattern::deserialize(r)?;
+        let _tmp3 = SimplePattern::deserialize_domain(r, _dec)?;
         r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
         Ok(Binding {name: _tmp2, pattern: _tmp3})
     }
@@ -253,7 +253,7 @@ impl<_D: preserves::Domain> _support::Deserialize for Bundle<_D> {
         let _tmp1 = ();
         _tmp0.shift(Some(_support::B::Item::RecordField));
         r.boundary(&_tmp0)?;
-        let _tmp2 = Modules::deserialize(r)?;
+        let _tmp2 = Modules::deserialize_domain(r, _dec)?;
         r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
         Ok(Bundle {modules: _tmp2})
     }
@@ -301,7 +301,12 @@ pub enum CompoundPattern<_D: preserves::Domain = preserves::IOValue> {
     }
 }
 
-fn read_compound_pattern_rec<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<CompoundPattern<_D>> {
+fn read_compound_pattern_rec<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<CompoundPattern<_D>> {
     r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
     _tmp0.shift(Some(_support::B::Item::RecordLabel));
@@ -315,15 +320,20 @@ fn read_compound_pattern_rec<'de, R: _support::Reader<'de>, _D: preserves::Domai
     let _tmp1 = ();
     _tmp0.shift(Some(_support::B::Item::RecordField));
     r.boundary(&_tmp0)?;
-    let _tmp2 = NamedPattern::deserialize(r)?;
+    let _tmp2 = NamedPattern::deserialize_domain(r, _dec)?;
     _tmp0.shift(Some(_support::B::Item::RecordField));
     r.boundary(&_tmp0)?;
-    let _tmp3 = NamedPattern::deserialize(r)?;
+    let _tmp3 = NamedPattern::deserialize_domain(r, _dec)?;
     r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(CompoundPattern::Rec {label: std::boxed::Box::new(_tmp2), fields: std::boxed::Box::new(_tmp3)})
 }
 
-fn read_compound_pattern_tuple<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<CompoundPattern<_D>> {
+fn read_compound_pattern_tuple<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<CompoundPattern<_D>> {
     r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
     _tmp0.shift(Some(_support::B::Item::RecordLabel));
@@ -341,7 +351,7 @@ fn read_compound_pattern_tuple<'de, R: _support::Reader<'de>, _D: preserves::Dom
     let mut _tmp4 = _support::B::Type::default();
     let mut _tmp3 = std::vec::Vec::new();
     while !r.close_compound(&mut _tmp4, &_support::B::Item::SequenceValue)? {
-        let _tmp5 = NamedPattern::deserialize(r)?;
+        let _tmp5 = NamedPattern::deserialize_domain(r, _dec)?;
         _tmp3.push(_tmp5);
     }
     let _tmp2 = _tmp3;
@@ -349,7 +359,12 @@ fn read_compound_pattern_tuple<'de, R: _support::Reader<'de>, _D: preserves::Dom
     Ok(CompoundPattern::Tuple {patterns: _tmp2})
 }
 
-fn read_compound_pattern_tuple_prefix<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<CompoundPattern<_D>> {
+fn read_compound_pattern_tuple_prefix<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<CompoundPattern<_D>> {
     r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
     _tmp0.shift(Some(_support::B::Item::RecordLabel));
@@ -367,18 +382,23 @@ fn read_compound_pattern_tuple_prefix<'de, R: _support::Reader<'de>, _D: preserv
     let mut _tmp4 = _support::B::Type::default();
     let mut _tmp3 = std::vec::Vec::new();
     while !r.close_compound(&mut _tmp4, &_support::B::Item::SequenceValue)? {
-        let _tmp5 = NamedPattern::deserialize(r)?;
+        let _tmp5 = NamedPattern::deserialize_domain(r, _dec)?;
         _tmp3.push(_tmp5);
     }
     let _tmp2 = _tmp3;
     _tmp0.shift(Some(_support::B::Item::RecordField));
     r.boundary(&_tmp0)?;
-    let _tmp6 = NamedSimplePattern::deserialize(r)?;
+    let _tmp6 = NamedSimplePattern::deserialize_domain(r, _dec)?;
     r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(CompoundPattern::TuplePrefix {fixed: _tmp2, variable: std::boxed::Box::new(_tmp6)})
 }
 
-fn read_compound_pattern_dict<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<CompoundPattern<_D>> {
+fn read_compound_pattern_dict<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<CompoundPattern<_D>> {
     r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
     _tmp0.shift(Some(_support::B::Item::RecordLabel));
@@ -392,7 +412,7 @@ fn read_compound_pattern_dict<'de, R: _support::Reader<'de>, _D: preserves::Doma
     let _tmp1 = ();
     _tmp0.shift(Some(_support::B::Item::RecordField));
     r.boundary(&_tmp0)?;
-    let _tmp2 = DictionaryEntries::deserialize(r)?;
+    let _tmp2 = DictionaryEntries::deserialize_domain(r, _dec)?;
     r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(CompoundPattern::Dict {entries: std::boxed::Box::new(_tmp2)})
 }
@@ -405,10 +425,10 @@ impl<_D: preserves::Domain> _support::Deserialize for CompoundPattern<_D> {
         Dec: _support::preserves::DomainDecode<<Self as _support::Deserialize>::Embedded>
     >(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<Self> {
         let _mark = r.mark()?;
-        match read_compound_pattern_rec(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
-        match read_compound_pattern_tuple(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
-        match read_compound_pattern_tuple_prefix(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
-        match read_compound_pattern_dict(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_compound_pattern_rec(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_compound_pattern_tuple(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_compound_pattern_tuple_prefix(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_compound_pattern_dict(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
         Err(_support::SyntaxError::new(None, "schema.CompoundPattern"))
     }
 }
@@ -541,7 +561,12 @@ pub enum Definition<_D: preserves::Domain = preserves::IOValue> {
     Pattern(std::boxed::Box<Pattern<_D>>)
 }
 
-fn read_definition_or<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<Definition<_D>> {
+fn read_definition_or<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<Definition<_D>> {
     r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
     _tmp0.shift(Some(_support::B::Item::RecordLabel));
@@ -559,13 +584,13 @@ fn read_definition_or<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &
     let mut _tmp2 = _support::B::Type::default();
     _tmp2.shift(Some(_support::B::Item::SequenceValue));
     r.boundary(&_tmp2)?;
-    let _tmp3 = NamedAlternative::deserialize(r)?;
+    let _tmp3 = NamedAlternative::deserialize_domain(r, _dec)?;
     _tmp2.shift(Some(_support::B::Item::SequenceValue));
     r.boundary(&_tmp2)?;
-    let _tmp4 = NamedAlternative::deserialize(r)?;
+    let _tmp4 = NamedAlternative::deserialize_domain(r, _dec)?;
     let mut _tmp6 = std::vec::Vec::new();
     while !r.close_compound(&mut _tmp2, &_support::B::Item::SequenceValue)? {
-        let _tmp7 = NamedAlternative::deserialize(r)?;
+        let _tmp7 = NamedAlternative::deserialize_domain(r, _dec)?;
         _tmp6.push(_tmp7);
     }
     let _tmp5 = _tmp6;
@@ -577,7 +602,12 @@ fn read_definition_or<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &
     })
 }
 
-fn read_definition_and<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<Definition<_D>> {
+fn read_definition_and<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<Definition<_D>> {
     r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
     _tmp0.shift(Some(_support::B::Item::RecordLabel));
@@ -595,13 +625,13 @@ fn read_definition_and<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: 
     let mut _tmp2 = _support::B::Type::default();
     _tmp2.shift(Some(_support::B::Item::SequenceValue));
     r.boundary(&_tmp2)?;
-    let _tmp3 = NamedPattern::deserialize(r)?;
+    let _tmp3 = NamedPattern::deserialize_domain(r, _dec)?;
     _tmp2.shift(Some(_support::B::Item::SequenceValue));
     r.boundary(&_tmp2)?;
-    let _tmp4 = NamedPattern::deserialize(r)?;
+    let _tmp4 = NamedPattern::deserialize_domain(r, _dec)?;
     let mut _tmp6 = std::vec::Vec::new();
     while !r.close_compound(&mut _tmp2, &_support::B::Item::SequenceValue)? {
-        let _tmp7 = NamedPattern::deserialize(r)?;
+        let _tmp7 = NamedPattern::deserialize_domain(r, _dec)?;
         _tmp6.push(_tmp7);
     }
     let _tmp5 = _tmp6;
@@ -613,8 +643,13 @@ fn read_definition_and<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: 
     })
 }
 
-fn read_definition_pattern<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<Definition<_D>> {
-    let _tmp0 = Pattern::deserialize(r)?;
+fn read_definition_pattern<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<Definition<_D>> {
+    let _tmp0 = Pattern::deserialize_domain(r, _dec)?;
     Ok(Definition::Pattern(std::boxed::Box::new(_tmp0)))
 }
 
@@ -626,9 +661,9 @@ impl<_D: preserves::Domain> _support::Deserialize for Definition<_D> {
         Dec: _support::preserves::DomainDecode<<Self as _support::Deserialize>::Embedded>
     >(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<Self> {
         let _mark = r.mark()?;
-        match read_definition_or(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
-        match read_definition_and(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
-        match read_definition_pattern(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_definition_or(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_definition_and(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_definition_pattern(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
         Err(_support::SyntaxError::new(None, "schema.Definition"))
     }
 }
@@ -750,7 +785,7 @@ impl<_D: preserves::Domain> _support::Deserialize for Definitions<_D> {
             let _tmp3 = r.next_symbol()?.into_owned();
             _tmp2.shift(Some(_support::B::Item::DictionaryValue));
             r.boundary(&_tmp2)?;
-            let _tmp4 = Definition::deserialize(r)?;
+            let _tmp4 = Definition::deserialize_domain(r, _dec)?;
             _tmp1.insert(_tmp3, _tmp4);
         }
         let _tmp0 = _tmp1;
@@ -798,7 +833,7 @@ impl<_D: preserves::Domain> _support::Deserialize for DictionaryEntries<_D> {
             let _tmp3 = <R::ValueReader<_D> as preserves::ValueReader<_D>>::read(r, true)?;
             _tmp2.shift(Some(_support::B::Item::DictionaryValue));
             r.boundary(&_tmp2)?;
-            let _tmp4 = NamedSimplePattern::deserialize(r)?;
+            let _tmp4 = NamedSimplePattern::deserialize_domain(r, _dec)?;
             _tmp1.insert(_tmp3, _tmp4);
         }
         let _tmp0 = _tmp1;
@@ -954,7 +989,7 @@ impl<_D: preserves::Domain> _support::Deserialize for Modules<_D> {
             let _tmp3 = ModulePath::deserialize(r)?;
             _tmp2.shift(Some(_support::B::Item::DictionaryValue));
             r.boundary(&_tmp2)?;
-            let _tmp4 = Schema::deserialize(r)?;
+            let _tmp4 = Schema::deserialize_domain(r, _dec)?;
             _tmp1.insert(_tmp3, _tmp4);
         }
         let _tmp0 = _tmp1;
@@ -1002,7 +1037,7 @@ impl<_D: preserves::Domain> _support::Deserialize for NamedAlternative<_D> {
         let _tmp1 = r.next_str()?.into_owned();
         _tmp0.shift(Some(_support::B::Item::SequenceValue));
         r.boundary(&_tmp0)?;
-        let _tmp2 = Pattern::deserialize(r)?;
+        let _tmp2 = Pattern::deserialize_domain(r, _dec)?;
         r.discard_until_complete(_tmp0, &_support::B::Item::SequenceValue)?;
         Ok(NamedAlternative {variant_label: _tmp1, pattern: _tmp2})
     }
@@ -1037,13 +1072,23 @@ pub enum NamedPattern<_D: preserves::Domain = preserves::IOValue> {
     Anonymous(std::boxed::Box<Pattern<_D>>)
 }
 
-fn read_named_pattern_named<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<NamedPattern<_D>> {
-    let _tmp0 = Binding::deserialize(r)?;
+fn read_named_pattern_named<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<NamedPattern<_D>> {
+    let _tmp0 = Binding::deserialize_domain(r, _dec)?;
     Ok(NamedPattern::Named(std::boxed::Box::new(_tmp0)))
 }
 
-fn read_named_pattern_anonymous<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<NamedPattern<_D>> {
-    let _tmp0 = Pattern::deserialize(r)?;
+fn read_named_pattern_anonymous<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<NamedPattern<_D>> {
+    let _tmp0 = Pattern::deserialize_domain(r, _dec)?;
     Ok(NamedPattern::Anonymous(std::boxed::Box::new(_tmp0)))
 }
 
@@ -1055,8 +1100,8 @@ impl<_D: preserves::Domain> _support::Deserialize for NamedPattern<_D> {
         Dec: _support::preserves::DomainDecode<<Self as _support::Deserialize>::Embedded>
     >(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<Self> {
         let _mark = r.mark()?;
-        match read_named_pattern_named(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
-        match read_named_pattern_anonymous(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_named_pattern_named(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_named_pattern_anonymous(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
         Err(_support::SyntaxError::new(None, "schema.NamedPattern"))
     }
 }
@@ -1094,13 +1139,23 @@ pub enum NamedSimplePattern<_D: preserves::Domain = preserves::IOValue> {
     Anonymous(std::boxed::Box<SimplePattern<_D>>)
 }
 
-fn read_named_simple_pattern_named<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<NamedSimplePattern<_D>> {
-    let _tmp0 = Binding::deserialize(r)?;
+fn read_named_simple_pattern_named<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<NamedSimplePattern<_D>> {
+    let _tmp0 = Binding::deserialize_domain(r, _dec)?;
     Ok(NamedSimplePattern::Named(std::boxed::Box::new(_tmp0)))
 }
 
-fn read_named_simple_pattern_anonymous<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<NamedSimplePattern<_D>> {
-    let _tmp0 = SimplePattern::deserialize(r)?;
+fn read_named_simple_pattern_anonymous<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<NamedSimplePattern<_D>> {
+    let _tmp0 = SimplePattern::deserialize_domain(r, _dec)?;
     Ok(NamedSimplePattern::Anonymous(std::boxed::Box::new(_tmp0)))
 }
 
@@ -1112,8 +1167,8 @@ impl<_D: preserves::Domain> _support::Deserialize for NamedSimplePattern<_D> {
         Dec: _support::preserves::DomainDecode<<Self as _support::Deserialize>::Embedded>
     >(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<Self> {
         let _mark = r.mark()?;
-        match read_named_simple_pattern_named(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
-        match read_named_simple_pattern_anonymous(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_named_simple_pattern_named(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_named_simple_pattern_anonymous(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
         Err(_support::SyntaxError::new(None, "schema.NamedSimplePattern"))
     }
 }
@@ -1151,13 +1206,23 @@ pub enum Pattern<_D: preserves::Domain = preserves::IOValue> {
     CompoundPattern(std::boxed::Box<CompoundPattern<_D>>)
 }
 
-fn read_pattern_simple_pattern<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<Pattern<_D>> {
-    let _tmp0 = SimplePattern::deserialize(r)?;
+fn read_pattern_simple_pattern<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<Pattern<_D>> {
+    let _tmp0 = SimplePattern::deserialize_domain(r, _dec)?;
     Ok(Pattern::SimplePattern(std::boxed::Box::new(_tmp0)))
 }
 
-fn read_pattern_compound_pattern<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<Pattern<_D>> {
-    let _tmp0 = CompoundPattern::deserialize(r)?;
+fn read_pattern_compound_pattern<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<Pattern<_D>> {
+    let _tmp0 = CompoundPattern::deserialize_domain(r, _dec)?;
     Ok(Pattern::CompoundPattern(std::boxed::Box::new(_tmp0)))
 }
 
@@ -1169,8 +1234,8 @@ impl<_D: preserves::Domain> _support::Deserialize for Pattern<_D> {
         Dec: _support::preserves::DomainDecode<<Self as _support::Deserialize>::Embedded>
     >(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<Self> {
         let _mark = r.mark()?;
-        match read_pattern_simple_pattern(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
-        match read_pattern_compound_pattern(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_pattern_simple_pattern(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_pattern_compound_pattern(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
         Err(_support::SyntaxError::new(None, "schema.Pattern"))
     }
 }
@@ -1304,7 +1369,7 @@ impl<_D: preserves::Domain> _support::Deserialize for Schema<_D> {
                 preserves::reader::FullToken::Atom(preserves::Atom::Symbol(w)) if w == "definitions" => {
                     _tmp2.shift(Some(_support::B::Item::DictionaryValue));
                     r.boundary(&_tmp2)?;
-                    _tmp6 = Some(Definitions::deserialize(r)?);
+                    _tmp6 = Some(Definitions::deserialize_domain(r, _dec)?);
                     _tmp3 = true;
                     continue;
                 }
@@ -1422,7 +1487,12 @@ pub enum SimplePattern<_D: preserves::Domain = preserves::IOValue> {
     Ref(std::boxed::Box<Ref>)
 }
 
-fn read_simple_pattern_any<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
+fn read_simple_pattern_any<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<SimplePattern<_D>> {
     match r.next_full_token()? {
         preserves::reader::FullToken::Atom(preserves::Atom::Symbol(w)) if w == "any" => {}
         _ => {
@@ -1433,7 +1503,12 @@ fn read_simple_pattern_any<'de, R: _support::Reader<'de>, _D: preserves::Domain>
     Ok(SimplePattern::Any)
 }
 
-fn read_simple_pattern_atom<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
+fn read_simple_pattern_atom<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<SimplePattern<_D>> {
     r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
     _tmp0.shift(Some(_support::B::Item::RecordLabel));
@@ -1452,7 +1527,12 @@ fn read_simple_pattern_atom<'de, R: _support::Reader<'de>, _D: preserves::Domain
     Ok(SimplePattern::Atom {atom_kind: std::boxed::Box::new(_tmp2)})
 }
 
-fn read_simple_pattern_embedded<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
+fn read_simple_pattern_embedded<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<SimplePattern<_D>> {
     r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
     _tmp0.shift(Some(_support::B::Item::RecordLabel));
@@ -1466,12 +1546,17 @@ fn read_simple_pattern_embedded<'de, R: _support::Reader<'de>, _D: preserves::Do
     let _tmp1 = ();
     _tmp0.shift(Some(_support::B::Item::RecordField));
     r.boundary(&_tmp0)?;
-    let _tmp2 = SimplePattern::deserialize(r)?;
+    let _tmp2 = SimplePattern::deserialize_domain(r, _dec)?;
     r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(SimplePattern::Embedded {interface: std::boxed::Box::new(_tmp2)})
 }
 
-fn read_simple_pattern_lit<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
+fn read_simple_pattern_lit<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<SimplePattern<_D>> {
     r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
     _tmp0.shift(Some(_support::B::Item::RecordLabel));
@@ -1490,7 +1575,12 @@ fn read_simple_pattern_lit<'de, R: _support::Reader<'de>, _D: preserves::Domain>
     Ok(SimplePattern::Lit {value: _tmp2})
 }
 
-fn read_simple_pattern_seqof<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
+fn read_simple_pattern_seqof<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<SimplePattern<_D>> {
     r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
     _tmp0.shift(Some(_support::B::Item::RecordLabel));
@@ -1504,12 +1594,17 @@ fn read_simple_pattern_seqof<'de, R: _support::Reader<'de>, _D: preserves::Domai
     let _tmp1 = ();
     _tmp0.shift(Some(_support::B::Item::RecordField));
     r.boundary(&_tmp0)?;
-    let _tmp2 = SimplePattern::deserialize(r)?;
+    let _tmp2 = SimplePattern::deserialize_domain(r, _dec)?;
     r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(SimplePattern::Seqof {pattern: std::boxed::Box::new(_tmp2)})
 }
 
-fn read_simple_pattern_setof<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
+fn read_simple_pattern_setof<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<SimplePattern<_D>> {
     r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
     _tmp0.shift(Some(_support::B::Item::RecordLabel));
@@ -1523,12 +1618,17 @@ fn read_simple_pattern_setof<'de, R: _support::Reader<'de>, _D: preserves::Domai
     let _tmp1 = ();
     _tmp0.shift(Some(_support::B::Item::RecordField));
     r.boundary(&_tmp0)?;
-    let _tmp2 = SimplePattern::deserialize(r)?;
+    let _tmp2 = SimplePattern::deserialize_domain(r, _dec)?;
     r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(SimplePattern::Setof {pattern: std::boxed::Box::new(_tmp2)})
 }
 
-fn read_simple_pattern_dictof<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
+fn read_simple_pattern_dictof<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<SimplePattern<_D>> {
     r.open_record()?;
     let mut _tmp0 = _support::B::Type::default();
     _tmp0.shift(Some(_support::B::Item::RecordLabel));
@@ -1542,15 +1642,20 @@ fn read_simple_pattern_dictof<'de, R: _support::Reader<'de>, _D: preserves::Doma
     let _tmp1 = ();
     _tmp0.shift(Some(_support::B::Item::RecordField));
     r.boundary(&_tmp0)?;
-    let _tmp2 = SimplePattern::deserialize(r)?;
+    let _tmp2 = SimplePattern::deserialize_domain(r, _dec)?;
     _tmp0.shift(Some(_support::B::Item::RecordField));
     r.boundary(&_tmp0)?;
-    let _tmp3 = SimplePattern::deserialize(r)?;
+    let _tmp3 = SimplePattern::deserialize_domain(r, _dec)?;
     r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(SimplePattern::Dictof {key: std::boxed::Box::new(_tmp2), value: std::boxed::Box::new(_tmp3)})
 }
 
-fn read_simple_pattern_ref<'de, R: _support::Reader<'de>, _D: preserves::Domain>(r: &mut R) -> _support::ReaderResult<SimplePattern<_D>> {
+fn read_simple_pattern_ref<
+    'de,
+    R: _support::Reader<'de>,
+    _D: _support::preserves::Domain,
+    Dec: _support::preserves::DomainDecode<_D>
+>(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<SimplePattern<_D>> {
     let _tmp0 = Ref::deserialize(r)?;
     Ok(SimplePattern::Ref(std::boxed::Box::new(_tmp0)))
 }
@@ -1563,14 +1668,14 @@ impl<_D: preserves::Domain> _support::Deserialize for SimplePattern<_D> {
         Dec: _support::preserves::DomainDecode<<Self as _support::Deserialize>::Embedded>
     >(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<Self> {
         let _mark = r.mark()?;
-        match read_simple_pattern_any(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
-        match read_simple_pattern_atom(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
-        match read_simple_pattern_embedded(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
-        match read_simple_pattern_lit(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
-        match read_simple_pattern_seqof(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
-        match read_simple_pattern_setof(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
-        match read_simple_pattern_dictof(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
-        match read_simple_pattern_ref(r) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_simple_pattern_any(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_simple_pattern_atom(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_simple_pattern_embedded(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_simple_pattern_lit(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_simple_pattern_seqof(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_simple_pattern_setof(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_simple_pattern_dictof(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
+        match read_simple_pattern_ref(r, _dec) { Err(e) if _support::is_syntax_error(&e) => r.restore(_mark)?, result => return result }
         Err(_support::SyntaxError::new(None, "schema.SimplePattern"))
     }
 }
