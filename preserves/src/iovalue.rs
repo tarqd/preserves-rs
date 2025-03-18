@@ -6,6 +6,7 @@ use std::str::FromStr;
 
 use bytemuck::TransparentWrapper;
 
+use crate::Atom;
 use crate::Bytes;
 use crate::Domain;
 use crate::DomainDecode;
@@ -139,6 +140,10 @@ impl ValueImpl<IOValue> for IOValue {
 
     fn value_class(&self) -> ValueClass {
         self.value().value_class()
+    }
+
+    fn as_atom(&self) -> Option<Atom> {
+        self.value().as_atom()
     }
 
     fn as_boolean(&self) -> Option<bool> {

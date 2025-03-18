@@ -7,6 +7,7 @@ use std::ops::Deref;
 use std::ops::Range;
 use std::sync::Arc;
 
+use crate::Atom;
 use crate::BinarySource;
 use crate::BytesBinarySource;
 use crate::Domain;
@@ -391,6 +392,19 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
             NextToken::Annotation => unreachable!(),
             NextToken::Value(v) => v,
             NextToken::End => unreachable!(),
+        }
+    }
+
+    fn as_atom(&self) -> Option<Atom> {
+        match self.tag() {
+            Tag::False => Some(Atom::Boolean(false)),
+            Tag::True => Some(Atom::Boolean(true)),
+            Tag::Ieee754 => self.as_double().map(|f| Atom::Double(f)),
+            Tag::SignedInteger => self.as_signed_integer().map(|i| Atom::SignedInteger(i)),
+            Tag::String => self.as_string().map(|s| Atom::String(s)),
+            Tag::ByteString => self.as_bytestring().map(|bs| Atom::ByteString(bs)),
+            Tag::Symbol => self.as_symbol().map(|s| Atom::Symbol(s)),
+            _ => None,
         }
     }
 
