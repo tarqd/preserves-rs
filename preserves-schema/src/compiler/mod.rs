@@ -53,12 +53,12 @@ use crate::syntax::block::{Formatter, Item};
 use crate::*;
 
 use glob::glob;
-use preserves2::BinarySource;
-use preserves2::BytesBinarySource;
-use preserves2::Map;
-use preserves2::Reader;
-use preserves2::ReaderResult;
-use preserves2::Set;
+use preserves::BinarySource;
+use preserves::BytesBinarySource;
+use preserves::Map;
+use preserves::Reader;
+use preserves::ReaderResult;
+use preserves::Set;
 
 use std::fs::DirBuilder;
 use std::fs::File;
@@ -282,7 +282,7 @@ pub fn load_schema_or_bundle_bin(
         }
         Ok(false)
     } else {
-        Err(preserves2::SyntaxError::new(None, &format!("Invalid schema binary blob {:?}", prefix)))
+        Err(preserves::SyntaxError::new(None, &format!("Invalid schema binary blob {:?}", prefix)))
     }
 }
 
@@ -493,9 +493,9 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
                 "use _support::Deserialize;",
                 "use _support::Parse;",
                 "use _support::Unparse;",
-                "use _support::preserves2;",
-                "use preserves2::Domain;",
-                "use preserves2::ValueImpl;",
+                "use _support::preserves;",
+                "use preserves::Domain;",
+                "use preserves::ValueImpl;",
                 ""
             ],
         )));
@@ -545,7 +545,7 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
             "use {}::support2 as _support;",
             &config.support_crate
         ));
-        lines.push("use _support::preserves2;".to_owned());
+        lines.push("use _support::preserves;".to_owned());
         lines.push("".to_owned());
 
         let mut literals_mod = Vec::new();
@@ -555,13 +555,13 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
             literals_mod.push(item(format!(
                 "pub static _DATA_{}: &'static [u8] = &{:?};",
                 name,
-                preserves2::PackedWriter::encode(value).unwrap())));
+                preserves::PackedWriter::encode(value).unwrap())));
             literals_mod.push(item(format!(
-                "pub static _VIEW_{}: _support::preserves2::View<_support::preserves2::IOValue, &'static [u8]> = unsafe {{ _support::preserves2::View::static_unchecked(_DATA_{}) }};",
+                "pub static _VIEW_{}: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe {{ _support::preserves::View::static_unchecked(_DATA_{}) }};",
                 name,
                 name)));
             literals_mod.push(item(format!(
-                "pub static {}: &'static _support::preserves2::ValueObject<_support::preserves2::IOValue> = &_VIEW_{};",
+                "pub static {}: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_{};",
                 name,
                 name)));
         }
@@ -574,14 +574,14 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
         lines.push(Formatter::to_string(item(seq![
             "pub struct ",
             b.language_struct_name(),
-            anglebrackets!["D: preserves2::Domain"],
+            anglebrackets!["D: preserves::Domain"],
             " ",
             vertical(
                 false,
                 braces(
                     b.literals
                         .iter()
-                        .map(|(value, name)| item(format!("pub {}: preserves2::Value<D> /* {:?} */", name, value)))
+                        .map(|(value, name)| item(format!("pub {}: preserves::Value<D> /* {:?} */", name, value)))
                         .collect()
                 )
             )
@@ -589,7 +589,7 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
         lines.push("".to_owned());
         lines.push(Formatter::to_string(item(seq![
             "impl",
-            anglebrackets!["D: preserves2::Domain"],
+            anglebrackets!["D: preserves::Domain"],
             " Default for ",
             b.language_struct_name(),
             "<D> ",
@@ -604,7 +604,7 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
                             b.literals
                                 .iter()
                                 .map(|(value, name)| {
-                                    let bs = preserves2::PackedWriter::encode(value).unwrap();
+                                    let bs = preserves::PackedWriter::encode(value).unwrap();
                                     item(format!(
                                         "{}: /* {:?} */ _support::decode_lit(&{:?}[..]).unwrap()",
                                         name, value, bs
@@ -629,7 +629,7 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
                 }
             }
             let b_value = Language::default().unparse(&b);
-            let b_bin = preserves2::PackedWriter::encode(&b_value).unwrap();
+            let b_bin = preserves::PackedWriter::encode(&b_value).unwrap();
             let mut hex_encoded_bundle = String::new();
             let mut count = 0;
             for b in b_bin {

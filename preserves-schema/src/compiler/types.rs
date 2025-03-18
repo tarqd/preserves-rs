@@ -3,7 +3,7 @@ use crate::syntax::block::constructors::*;
 use crate::syntax::block::{Emittable, Item};
 use crate::*;
 
-use preserves2::Set;
+use preserves::Set;
 
 use super::context::BundleContext;
 use super::context::ModuleContext;
@@ -66,7 +66,7 @@ impl compiler::Plugin for TypePlugin {
                         ";"
                     ],
                     seq!["pub type _Ptr = std::sync::Arc<_Dom>;"],
-                    seq!["pub type _Any = preserves2::Value<_Ptr>;"]
+                    seq!["pub type _Any = preserves::Value<_Ptr>;"]
                 ],
             )));
         }
@@ -205,9 +205,9 @@ pub fn field_type(p: &SimplePattern) -> TField {
         SimplePattern::Any => TField::Any,
         SimplePattern::Atom { atom_kind: k } => match **k {
             AtomKind::Boolean => TField::Base("bool".to_owned()),
-            AtomKind::Double => TField::Base("preserves2::Double".to_owned()),
+            AtomKind::Double => TField::Base("preserves::Double".to_owned()),
             AtomKind::SignedInteger => {
-                TField::Base("preserves2::SignedInteger".to_owned())
+                TField::Base("preserves::SignedInteger".to_owned())
             }
             AtomKind::String => TField::Base("std::string::String".to_owned()),
             AtomKind::ByteString => TField::Base("std::vec::Vec<u8>".to_owned()),
@@ -233,9 +233,9 @@ impl TField {
             TField::Any => seq![ctxt.any_type()],
             TField::Embedded => seq![ctxt.dom_type()],
             TField::Array(t) => seq!["std::vec::Vec<", t.render(ctxt, false), ">"],
-            TField::Set(t) => seq!["preserves2::Set<", t.render(ctxt, false), ">"],
+            TField::Set(t) => seq!["preserves::Set<", t.render(ctxt, false), ">"],
             TField::Map(k, v) => seq![
-                "preserves2::Map",
+                "preserves::Map",
                 anglebrackets![k.render(ctxt, false), v.render(ctxt, false)]
             ],
             TField::Ref(r) => {
@@ -361,7 +361,7 @@ impl TDefinition {
         if self.has_embedded(ctxt.bundle) {
             item(anglebrackets![seq![
                 ctxt.dom_type(),
-                ": preserves2::Domain"
+                ": preserves::Domain"
             ]])
         } else {
             item("")
@@ -372,9 +372,9 @@ impl TDefinition {
         if self.has_embedded(ctxt.bundle) {
             item(anglebrackets![seq![
                 ctxt.dom_type(),
-                ": preserves2::Domain = ",
+                ": preserves::Domain = ",
                 match ctxt.schema.embedded_type {
-                    EmbeddedTypeName::False => "preserves2::IOValue",
+                    EmbeddedTypeName::False => "preserves::IOValue",
                     EmbeddedTypeName::Ref(_) => "_Ptr",
                 }
             ]])

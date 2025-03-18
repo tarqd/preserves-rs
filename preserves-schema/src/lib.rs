@@ -19,7 +19,7 @@ pub use support2::Deserialize;
 mod tests {
     #[test]
     fn can_access_preserves_core() {
-        use preserves2::*;
+        use preserves::*;
         assert_eq!(format!("{:?}", IOValue::new(3 + 4)), "7");
     }
 
@@ -46,7 +46,7 @@ mod tests {
         use crate::gen::schema::*;
         use crate::support2::Parse;
         use crate::support2::Unparse;
-        use preserves2::{BinarySource, IOBinarySource, Reader};
+        use preserves::{BinarySource, IOBinarySource, Reader};
 
         let mut f = std::fs::File::open("./schema.bin")?;
         let mut reader = IOBinarySource::new(&mut f).into_packed();
@@ -61,17 +61,17 @@ mod tests {
 #[macro_export]
 macro_rules! define_language {
     ($fname:ident () : $lang:ident < $default_domain:ty > { $($field:ident : $($type:ident)::+ ,)* }) => {
-        pub struct $lang<D: $crate::support2::preserves2::Domain> {
+        pub struct $lang<D: $crate::support2::preserves::Domain> {
             $(pub $field: std::sync::Arc<$($type)::*<D>>),*
         }
 
-        $(impl<'a, D: $crate::support2::preserves2::Domain> From<&'a $lang<D>> for &'a $($type)::*<D> {
+        $(impl<'a, D: $crate::support2::preserves::Domain> From<&'a $lang<D>> for &'a $($type)::*<D> {
             fn from(v: &'a $lang<D>) -> Self {
                 &v.$field
             }
         })*
 
-        impl<D: $crate::support2::preserves2::Domain> $crate::support2::ValueCodec
+        impl<D: $crate::support2::preserves::Domain> $crate::support2::ValueCodec
             for $lang<D> {}
 
         mod $fname {

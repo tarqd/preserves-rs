@@ -3,11 +3,11 @@
 
 use crate::gen::schema::*;
 
-use preserves2::Domain;
-use preserves2::Map;
-use preserves2::Value;
-use preserves2::ValueImpl;
-use preserves2::merge2;
+use preserves::Domain;
+use preserves::Map;
+use preserves::Value;
+use preserves::ValueImpl;
+use preserves::merge2;
 
 /// Represents an environment mapping schema module names to [Schema] instances.
 pub type Env<D> = Map<Vec<String>, Schema<D>>;

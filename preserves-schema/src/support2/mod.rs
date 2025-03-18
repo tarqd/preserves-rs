@@ -4,21 +4,21 @@
 /// Reexport lazy_static for generated code to use.
 pub use lazy_static::lazy_static;
 
-pub use preserves2;
-pub use preserves2::boundary as B;
-pub use preserves2::Error;
-pub use preserves2::Reader;
-pub use preserves2::ReaderResult;
-pub use preserves2::SyntaxError;
+pub use preserves;
+pub use preserves::boundary as B;
+pub use preserves::Error;
+pub use preserves::Reader;
+pub use preserves::ReaderResult;
+pub use preserves::SyntaxError;
 
 pub mod interpret;
 
-use preserves2::Domain;
-use preserves2::ExpectedKind;
-use preserves2::IOValue;
-use preserves2::NoEmbeddedDomainCodec;
-use preserves2::Value;
-use preserves2::packed::Packed;
+use preserves::Domain;
+use preserves::ExpectedKind;
+use preserves::IOValue;
+use preserves::NoEmbeddedDomainCodec;
+use preserves::Value;
+use preserves::packed::Packed;
 
 use std::convert::From;
 use std::convert::Into;
@@ -89,9 +89,9 @@ where
 }
 
 /// Extracts a simple literal term from a byte array using
-/// [View][preserves2::packed::view::View]. No embedded values are permitted.
+/// [View][preserves::packed::view::View]. No embedded values are permitted.
 pub fn decode_lit<D: Domain, P: Packed + 'static>(bs: P) -> ReaderResult<Value<D>> {
-    preserves2::packed::view(bs, Some(&mut NoEmbeddedDomainCodec), false)
+    preserves::packed::view(bs, Some(&mut NoEmbeddedDomainCodec), false)
 }
 
 /// When `D` can parse itself from an [IOValue], this function parses all embedded [IOValue]s
@@ -100,7 +100,7 @@ pub fn decode_embedded<D: Domain>(v: &IOValue) -> ReaderResult<Value<D>>
 where
     for<'a> D: TryFrom<&'a IOValue, Error = Error>,
 {
-    preserves2::value_deepcopy_via(v.into(), &mut |d| Ok(Value::new(preserves2::Embedded::new(D::try_from(d)?))))
+    preserves::value_deepcopy_via(v.into(), &mut |d| Ok(Value::new(preserves::Embedded::new(D::try_from(d)?))))
 }
 
 /// When `D` can unparse itself into an [IOValue], this function converts all embedded `D`s
@@ -109,8 +109,8 @@ pub fn encode_embedded<D: Domain>(v: &Value<D>) -> IOValue
 where
     for<'a> IOValue: From<&'a D>,
 {
-    preserves2::value_deepcopy_via(v, &mut |d| Result::<_, std::convert::Infallible>::Ok(
-        IOValue::new(preserves2::Embedded::new(IOValue::from(d)))))
+    preserves::value_deepcopy_via(v, &mut |d| Result::<_, std::convert::Infallible>::Ok(
+        IOValue::new(preserves::Embedded::new(IOValue::from(d)))))
         .unwrap().into()
 }
 

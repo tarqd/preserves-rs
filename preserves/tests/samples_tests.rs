@@ -1,212 +1,168 @@
-use preserves::error::{is_eof_io_error, is_syntax_io_error};
-use preserves::symbol::Symbol;
-use preserves::value::de::from_value as deserialize_from_value;
-use preserves::value::BinarySource;
-use preserves::value::BytesBinarySource;
-use preserves::value::IOBinarySource;
-use preserves::value::IOValue;
-use preserves::value::PackedWriter;
-use preserves::value::Reader;
-use preserves::value::ToplevelWhitespaceMode;
+use preserves::BinarySource;
+use preserves::BytesBinarySource;
+use preserves::Error;
+use preserves::IOBinarySource;
+use preserves::IOValueStream;
+use preserves::PackedWriter;
+use preserves::Reader;
+use preserves::SyntaxError;
+use preserves::TextWriter;
+use preserves::UnexpectedKind;
+use preserves::read_iovalue_text;
+use preserves::read_all_iovalues_text;
+use preserves::read_all_iovalues_packed;
 use std::io;
 use std::iter::Iterator;
 
 mod samples;
 use samples::*;
 
-fn decode_all(bytes: &'_ [u8]) -> io::Result<Vec<IOValue>> {
-    BytesBinarySource::new(bytes)
-        .packed_iovalues()
-        .configured(true)
-        .collect()
-}
-
-fn parse_all(text: &str) -> io::Result<Vec<IOValue>> {
-    BytesBinarySource::new(text.as_bytes())
-        .text_iovalues()
-        .configured(true)
-        .collect()
-}
-
-#[test]
-fn compare_text_with_packed() -> io::Result<()> {
+#[test] fn compare_text_with_packed() -> Result<(), Box<dyn std::error::Error>> {
     use io::prelude::*;
     let from_text = {
         let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
         let mut contents = String::new();
         fh.read_to_string(&mut contents)?;
-        BytesBinarySource::new(contents.as_bytes())
-            .text_iovalues()
-            .demand_next(true)?
+        read_iovalue_text(&contents, true)?
     };
     let from_packed = {
         let mut fh = std::fs::File::open("./tests/samples.bin").unwrap();
-        IOBinarySource::new(&mut fh)
-            .packed_iovalues()
-            .demand_next(true)?
+        IOBinarySource::new(&mut fh).into_packed().next_iovalue(true)?
     };
     assert_eq!(from_text, from_packed);
     Ok(())
 }
 
-#[test]
-fn compare_deserialize_text_with_packed() -> io::Result<()> {
+#[test] fn compare_deserialize_text_with_packed() -> Result<(), Box<dyn std::error::Error>> {
     use io::prelude::*;
     let from_text = {
         let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
         let mut contents = String::new();
         fh.read_to_string(&mut contents)?;
-        let tests: TestCases = preserves::de::from_text(&contents)?;
+        let tests: TestCases = preserves::serde::from_text(&contents)?;
         tests
     };
     let from_packed = {
         let mut fh = std::fs::File::open("./tests/samples.bin").unwrap();
-        let tests: TestCases = preserves::de::from_read(&mut fh)?;
+        let tests: TestCases = preserves::serde::from_read(&mut fh)?;
         tests
     };
     assert_eq!(from_text, from_packed);
     Ok(())
 }
 
-#[test]
-fn read_write_read_text() -> io::Result<()> {
+#[test] fn read_write_read_text() -> Result<(), Box<dyn std::error::Error>> {
     use io::prelude::*;
     let from_text = {
         let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
         let mut contents = String::new();
         fh.read_to_string(&mut contents)?;
-        preserves::value::text::annotated_iovalue_from_str(&contents)?
+        read_iovalue_text(&contents, true)?
     };
     let roundtripped = {
         let mut bs = Vec::new();
-        let mut w = preserves::value::TextWriter::new(&mut bs);
-        preserves::ser::to_writer(&mut w, &from_text)?;
+        let mut w = TextWriter::new(&mut bs);
+        preserves::serde::to_writer(&mut w, &from_text)?;
         let s = String::from_utf8(bs).unwrap();
-        preserves::value::text::annotated_iovalue_from_str(&s)?
+        read_iovalue_text(&s, true)?
     };
     let roundtripped_indented = {
         let mut bs = Vec::new();
-        let mut w = preserves::value::TextWriter::new(&mut bs);
+        let mut w = TextWriter::new(&mut bs);
         w.indentation = 4;
-        preserves::ser::to_writer(&mut w, &from_text)?;
+        preserves::serde::to_writer(&mut w, &from_text)?;
         let s = String::from_utf8(bs).unwrap();
-        preserves::value::text::annotated_iovalue_from_str(&s)?
+        read_iovalue_text(&s, true)?
     };
     assert_eq!(from_text, roundtripped);
     assert_eq!(from_text, roundtripped_indented);
     Ok(())
 }
 
-#[test]
-fn deserialize_serialize_deserialize_text() -> io::Result<()> {
+#[test] fn deserialize_serialize_deserialize_text() -> Result<(), preserves::serde::Error> {
     use io::prelude::*;
     let from_text = {
         let mut fh = std::fs::File::open("./tests/samples.pr").unwrap();
         let mut contents = String::new();
         fh.read_to_string(&mut contents)?;
-        let tests: TestCases = preserves::de::from_text(&contents)?;
+        let tests: TestCases = preserves::serde::from_text(&contents)?;
         tests
     };
     let roundtripped = {
         let mut bs = Vec::new();
-        let mut w = preserves::value::TextWriter::new(&mut bs);
-        preserves::ser::to_writer(&mut w, &from_text)?;
+        let mut w = TextWriter::new(&mut bs);
+        preserves::serde::to_writer(&mut w, &from_text)?;
         let s = String::from_utf8(bs).unwrap();
-        preserves::de::from_text(&s)?
+        preserves::serde::from_text(&s)?
     };
     assert_eq!(from_text, roundtripped);
     Ok(())
 }
 
-#[test]
-fn run() -> io::Result<()> {
+#[test] fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut fh = std::fs::File::open("./tests/samples.bin").unwrap();
-    let mut src = IOBinarySource::new(&mut fh);
-    let mut d = src.packed_iovalues().configured(true);
-    let tests: TestCases = deserialize_from_value(&d.next().unwrap().unwrap()).unwrap();
+    let mut d = IOValueStream::new(IOBinarySource::new(&mut fh).into_packed()).read_annotations(true);
+    let tests: TestCases = preserves::serde::from_value(&d.next().unwrap().unwrap().into()).unwrap();
 
-    for (Symbol(name), case) in tests.tests {
+    for (ref name, ref case) in tests.tests {
         println!("{:?} ==> {:?}", name, case);
         match case {
-            TestCase::Test(bin, val) => {
-                assert_eq!(
-                    &decode_all(&PackedWriter::encode_iovalue(&val)?[..])?,
-                    &[val.clone()]
-                );
-                assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
-                assert_eq!(&PackedWriter::encode_iovalue(&val)?, &bin);
+            TestCase::Test(ref bin, ref val) => {
+                assert_eq!(&read_all_iovalues_packed(&PackedWriter::encode(val)?[..], true)?, &[val.clone()]);
+                assert_eq!(&read_all_iovalues_packed(&bin[..], true)?, &[val.clone()]);
+                assert_eq!(&PackedWriter::encode(val)?, bin);
             }
-            TestCase::NondeterministicTest(bin, val) => {
-                assert_eq!(&PackedWriter::encode_iovalue(&val)?, &bin);
-                assert_eq!(
-                    &decode_all(&PackedWriter::encode_iovalue(&val)?[..])?,
-                    &[val.clone()]
-                );
-                assert_eq!(&decode_all(&bin[..])?, &[val.clone()]);
+            TestCase::NondeterministicTest(ref bin, ref val) => {
+                // The test cases in samples.pr are carefully written
+                // so that while strictly "nondeterministic", the
+                // order of keys in encoded dictionaries follows
+                // Preserves canonical order.
+                assert_eq!(&PackedWriter::encode(val)?, bin);
+                assert_eq!(&read_all_iovalues_packed(&PackedWriter::encode(val)?[..], true)?, &[val.clone()]);
+                assert_eq!(&read_all_iovalues_packed(&bin[..], true)?, &[val.clone()]);
+            }
+            TestCase::DecodeTest(ref bin, ref val) => {
+                assert_eq!(&read_all_iovalues_packed(&PackedWriter::encode(val)?[..], true)?, &[val.clone()]);
+                assert_eq!(&read_all_iovalues_packed(&bin[..], true)?, &[val.clone()]);
             }
             TestCase::ParseError(text) => {
-                match parse_all(&text) {
-                    Ok(_) => panic!("Unexpected success"),
-                    Err(e) => {
-                        if is_syntax_io_error(&e) {
-                            // all is OK
-                        } else {
-                            panic!("Unexpected error {:?}", e)
-                        }
-                    }
+                match read_all_iovalues_text(&text, true) {
+                    Ok(vs) => panic!("Unexpected success: {:?}", vs),
+                    Err(Error::SyntaxError { .. }) => (), // all is OK
+                    Err(e) => panic!("Unexpected error {:?}", e),
                 }
             }
             TestCase::ParseShort(text) => {
-                assert!(if let Err(e) = BytesBinarySource::new(text.as_bytes())
-                    .text_iovalues()
-                    .toplevel_whitespace_mode(ToplevelWhitespaceMode::Value)
-                    .configured(true)
-                    .next()
-                    .unwrap()
-                {
-                    is_eof_io_error(&e)
-                } else {
-                    false
-                })
-            }
-            TestCase::ParseEOF(text) => {
-                assert!(BytesBinarySource::new(text.as_bytes())
-                    .text_iovalues()
-                    .toplevel_whitespace_mode(ToplevelWhitespaceMode::Value)
-                    .configured(true)
-                    .next()
-                    .is_none());
-            }
-            TestCase::DecodeError(bin) => {
-                match decode_all(&bin[..]) {
-                    Ok(_) => panic!("Unexpected success"),
-                    Err(e) => {
-                        if is_syntax_io_error(&e) {
-                            // all is OK
-                        } else {
-                            panic!("Unexpected error {:?}", e)
-                        }
-                    }
+                let mut r = BytesBinarySource::new(text.as_bytes()).into_text();
+                match r.next_iovalue(true) {
+                    Err(Error::SyntaxError { detail: SyntaxError::Unexpected(UnexpectedKind::Eof), .. }) =>
+                        (), // all is OK
+                    r =>
+                        panic!("Unexpected success: {:?}", r),
                 }
             }
-            TestCase::DecodeShort(bin) => {
-                assert!(if let Err(e) = BytesBinarySource::new(&bin)
-                    .packed_iovalues()
-                    .configured(true)
-                    .next()
-                    .unwrap()
-                {
-                    is_eof_io_error(&e)
-                } else {
-                    false
-                })
+            TestCase::ParseEOF(text) => {
+                assert!(BytesBinarySource::new(text.as_bytes()).into_text().peek_class()?.is_none());
             }
-            TestCase::DecodeEOF(bin) => {
-                assert!(BytesBinarySource::new(&bin)
-                    .packed_iovalues()
-                    .configured(true)
-                    .next()
-                    .is_none());
+            TestCase::DecodeError(ref bin) => {
+                match read_all_iovalues_packed(&bin[..], true) {
+                    Ok(vs) => panic!("Unexpected success: {:?}", vs),
+                    Err(Error::SyntaxError { .. }) => (), // all is OK
+                    Err(e) => panic!("Unexpected error {:?}", e),
+                }
+            }
+            TestCase::DecodeShort(ref bin) => {
+                let mut r = BytesBinarySource::new(bin).into_packed();
+                assert!(r.has_next()?);
+                match r.next_iovalue(true) {
+                    Err(Error::SyntaxError { detail: SyntaxError::Unexpected(UnexpectedKind::Eof), .. }) =>
+                        (), // all is OK
+                    r =>
+                        panic!("Unexpected success: {:?}", r),
+                }
+            }
+            TestCase::DecodeEOF(ref bin) => {
+                assert!(BytesBinarySource::new(bin).into_packed().peek_class()?.is_none());
             }
         }
     }

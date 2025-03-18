@@ -1,4 +1,4 @@
-use preserves2::IOValue;
+use preserves::IOValue;
 use preserves_schema_macros::compile_preserves_schemas;
 
 compile_preserves_schemas!(
@@ -13,7 +13,7 @@ preserves_schema::define_language!(language(): Language<IOValue> {
 #[test]
 fn main() {
     use crate::path_tests::schemas::path::*;
-    use preserves2::Value;
+    use preserves::Value;
     use preserves_schema::support2::Parse;
     use preserves_schema::support2::Unparse;
 

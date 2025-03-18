@@ -1,7 +1,7 @@
 use std::io::Read;
 use std::sync::Arc;
 
-use preserves2::*;
+use preserves::*;
 
 #[test]
 fn read_samples_text() -> Result<(), Box<dyn std::error::Error>> {

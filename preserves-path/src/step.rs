@@ -11,12 +11,12 @@ use num::bigint::BigInt;
 use num::traits::cast::FromPrimitive;
 use num::traits::cast::ToPrimitive;
 
-use preserves2::AtomClass;
-use preserves2::CompoundClass;
-use preserves2::IOValue;
-use preserves2::SignedInteger;
-use preserves2::ValueClass;
-use preserves2::ValueImpl;
+use preserves::AtomClass;
+use preserves::CompoundClass;
+use preserves::IOValue;
+use preserves::SignedInteger;
+use preserves::ValueClass;
+use preserves::ValueImpl;
 
 use preserves_schema::support2::interpret;
 

@@ -12,7 +12,7 @@ license = "Apache-2.0"
 preserves-schema = { path = "../preserves-schema", version = "5.996.0"}
 
 [dependencies]
-preserves2 = { path = "../preserves2", version = "1.996.0"}
+preserves = { path = "../preserves", version = "1.996.0"}
 preserves-schema = { path = "../preserves-schema", version = "5.996.0"}
 
 num = "0.4"

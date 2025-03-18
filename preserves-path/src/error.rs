@@ -3,7 +3,7 @@ use thiserror::Error;
 #[derive(Error, Debug)]
 pub enum CompilationError {
     #[error(transparent)]
-    ReadError(#[from] preserves2::Error),
+    ReadError(#[from] preserves::Error),
     #[error("Cannot mix binary operators")]
     MixedOperators,
     #[error("Invalid step")]

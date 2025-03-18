@@ -1,4 +1,4 @@
-use preserves2::*;
+use preserves::*;
 
 #[test]
 fn read_interpreter_specification() -> Result<(), Box<dyn std::error::Error>> {

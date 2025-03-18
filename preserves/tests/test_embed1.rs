@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use preserves2::*;
+use preserves::*;
 
 #[test] fn test_embed1() -> Result<(), Box<dyn std::error::Error>> {
     let bin: Vec<u8> = vec![134, 134, 176, 0];

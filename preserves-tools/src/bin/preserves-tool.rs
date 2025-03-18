@@ -5,16 +5,16 @@ use bytes::BytesMut;
 use clap::{value_parser, ArgEnum, Command, IntoApp, Parser};
 use clap_complete::{generate, Generator, Shell};
 
-use preserves2::BinarySource;
-use preserves2::IOBinarySource;
-use preserves2::IOValue;
-use preserves2::PackedWriter;
-use preserves2::ReaderResult;
-use preserves2::Set;
-use preserves2::TextWriter;
-use preserves2::ValueImpl;
+use preserves::BinarySource;
+use preserves::IOBinarySource;
+use preserves::IOValue;
+use preserves::PackedWriter;
+use preserves::ReaderResult;
+use preserves::Set;
+use preserves::TextWriter;
+use preserves::ValueImpl;
 
-use preserves2::text::writer::CommaStyle;
+use preserves::text::writer::CommaStyle;
 
 use std::io;
 use std::io::Read;
@@ -359,7 +359,7 @@ impl<R: io::Read> ValueStream<R> {
                     ))?
                 }
             }
-            preserves2::stream(self.source.text(), self.read_annotations)
+            preserves::stream(self.source.text(), self.read_annotations)
                 .next()
                 .transpose()?.map(|v| v.into())
         } else {
@@ -372,7 +372,7 @@ impl<R: io::Read> ValueStream<R> {
                     ))?
                 }
             }
-            preserves2::stream(self.source.packed(), self.read_annotations)
+            preserves::stream(self.source.packed(), self.read_annotations)
                 .next()
                 .transpose()?.map(|v| v.into())
         };

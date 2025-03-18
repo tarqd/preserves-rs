@@ -1,15 +1,17 @@
-use preserves::symbol::Symbol;
-use preserves::value::{IOValue, Map};
+use preserves::IOValue;
+use preserves::Map;
+use preserves::Symbol;
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TestCases {
-    pub tests: Map<Symbol, TestCase>,
+    pub tests: Map<Symbol, TestCase>
 }
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TestCase {
     Test(#[serde(with = "serde_bytes")] Vec<u8>, IOValue),
     NondeterministicTest(#[serde(with = "serde_bytes")] Vec<u8>, IOValue),
+    DecodeTest(#[serde(with = "serde_bytes")] Vec<u8>, IOValue),
     ParseError(String),
     ParseShort(String),
     ParseEOF(String),

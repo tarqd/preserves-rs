@@ -1,4 +1,4 @@
-use preserves::value::Map;
+use preserves::Map;
 use preserves_schema::compiler::*;
 use preserves_schema::compiler::types::Purpose;
 use preserves_schema::gen::schema::Schema;

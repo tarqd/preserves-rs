@@ -7,11 +7,11 @@ use crate::syntax::block::escape_string;
 use crate::syntax::block::Item;
 use crate::*;
 
-use preserves2::AtomClass;
-use preserves2::CompoundClass;
-use preserves2::IOValue;
-use preserves2::ValueClass;
-use preserves2::ValueImpl;
+use preserves::AtomClass;
+use preserves::CompoundClass;
+use preserves::IOValue;
+use preserves::ValueClass;
+use preserves::ValueImpl;
 
 use super::context::FunctionContext;
 use super::context::ModuleContext;
@@ -146,7 +146,7 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                                 if ty.has_embedded(ctxt.m.bundle) {
                                     anglebrackets![
                                         "'de", "R: _support::Reader<'de>",
-                                        seq![ctxt.m.dom_type(), ": preserves2::Domain"]
+                                        seq![ctxt.m.dom_type(), ": preserves::Domain"]
                                     ]
                                 } else {
                                     anglebrackets!["'de", "R: _support::Reader<'de>"]
@@ -338,7 +338,7 @@ fn read_expected_literal_seqs(
                 boundary_tracker.emit_end(&mut inner);
                 group.into_iter().next().unwrap().1(ctxt, &mut inner);
                 cases.push(item(seq![
-                    "preserves2::reader::FullToken::End => ",
+                    "preserves::reader::FullToken::End => ",
                     codeblock(inner)
                 ]));
                 end_handled = true;
@@ -394,7 +394,7 @@ fn read_expected_literals_cases(
                 let mut inner = Vec::new();
                 p.1(ctxt, &mut inner);
                 cases.push(item(seq![
-                    format!("preserves2::reader::FullToken::Atom(preserves2::Atom::{:?}(w))", cls),
+                    format!("preserves::reader::FullToken::Atom(preserves::Atom::{:?}(w))", cls),
                     match cls {
                         AtomClass::Boolean => match p.0.value().to_boolean().unwrap() {
                             true => " if w".to_owned(),
@@ -430,7 +430,7 @@ fn read_expected_literals_cases(
                     (rv, f)
                 }).collect(), failure_k, &boundary_tracker);
                 cases.push(item(seq![
-                    "preserves2::reader::FullToken::Compound(preserves2::types::CompoundClass::Record) => ",
+                    "preserves::reader::FullToken::Compound(preserves::types::CompoundClass::Record) => ",
                     codeblock(subcases)]));
             }
             ValueClass::Compound(CompoundClass::Sequence) => {
@@ -446,7 +446,7 @@ fn read_expected_literals_cases(
                     (s, f)
                 }).collect(), failure_k, &boundary_tracker);
                 cases.push(item(seq![
-                    "preserves2::reader::FullToken::Compound(preserves2::types::CompoundClass::Sequence) => ",
+                    "preserves::reader::FullToken::Compound(preserves::types::CompoundClass::Sequence) => ",
                     codeblock(subcases)]));
             }
             ValueClass::Compound(CompoundClass::Set) => {
@@ -468,7 +468,7 @@ fn read_expected_literals_cases(
         {
             let mut inner = Vec::new();
             failure_k.invoke(ctxt, &mut inner);
-            cases.push(item(seq!["preserves2::reader::FullToken::Atom(_) => ", codeblock(inner)]));
+            cases.push(item(seq!["preserves::reader::FullToken::Atom(_) => ", codeblock(inner)]));
         }
         {
             let mut inner = Vec::new();
@@ -477,7 +477,7 @@ fn read_expected_literals_cases(
                 failure_k.invoke(ctxt, &mut inner);
             } else {
                 let vtmp = ctxt.gentempname();
-                ctxt.define_atom(&mut inner, &vtmp, item("<R::IOValueReader as _support::preserves2::IOValueReader>::read_iovalue(r, false)?"));
+                ctxt.define_atom(&mut inner, &vtmp, item("<R::IOValueReader as _support::preserves::IOValueReader>::read_iovalue(r, false)?"));
                 for (expected, continuation) in fallback_compound_possibilities.into_iter() {
                     let mut innerinner = Vec::new();
                     continuation(ctxt, &mut innerinner);
@@ -493,12 +493,12 @@ fn read_expected_literals_cases(
                 }
             }
             cases.push(item(seq![
-                "preserves2::reader::FullToken::Embedded | preserves2::reader::FullToken::Compound(_) => ",
+                "preserves::reader::FullToken::Embedded | preserves::reader::FullToken::Compound(_) => ",
                 codeblock(inner)]));
         }
         if !end_handled {
             cases.push(item(seq![
-                "preserves2::reader::FullToken::End => return ", ctxt.err_code()]));
+                "preserves::reader::FullToken::End => return ", ctxt.err_code()]));
         }
     }
     cases
@@ -523,7 +523,7 @@ fn simple_pattern_reader(
     let dest = ctxt.gentempname();
     match p {
         SimplePattern::Any => {
-            ctxt.define_atom(body, &dest, item("<R::ValueReader<_D> as preserves2::ValueReader<_D>>::read(r, true)?"));
+            ctxt.define_atom(body, &dest, item("<R::ValueReader<_D> as preserves::ValueReader<_D>>::read(r, true)?"));
             dest
         }
         SimplePattern::Atom { atom_kind: k } => {
@@ -542,7 +542,7 @@ fn simple_pattern_reader(
             ctxt.define_atom(
                 body,
                 &dest,
-                item("_support::_expect(<R::ValueReader<_D> as preserves2::ValueReader<_D>>::read(r, true)?.to_embedded())?.into_owned()"),
+                item("_support::_expect(<R::ValueReader<_D> as preserves::ValueReader<_D>>::read(r, true)?.to_embedded())?.into_owned()"),
             );
             dest
         }
@@ -593,7 +593,7 @@ fn simple_pattern_reader(
                     store_wrap(true, &field_type(pattern), &item_dest),
                     ");"
                 ]));
-                ctxt.declare_compound(body, &compound_dest, item("preserves2::Set::new()"));
+                ctxt.declare_compound(body, &compound_dest, item("preserves::Set::new()"));
                 boundary_tracker.emit_loop(body, inner);
             });
             ctxt.define_atom(body, &dest, item(compound_dest));
@@ -621,7 +621,7 @@ fn simple_pattern_reader(
                     store_wrap(true, &field_type(value), &value_dest),
                     ");"
                 ]));
-                ctxt.declare_compound(body, &compound_dest, item("preserves2::Map::new()"));
+                ctxt.declare_compound(body, &compound_dest, item("preserves::Map::new()"));
                 boundary_tracker.item_expr = "_support::B::Item::DictionaryKey";
                 boundary_tracker.emit_loop(body, inner);
             });

@@ -8,11 +8,11 @@ use convert_case::{Case, Casing};
 
 use lazy_static::lazy_static;
 
-use preserves2::AtomClass;
-use preserves2::IOValue;
-use preserves2::Map;
-use preserves2::ValueClass;
-use preserves2::ValueImpl;
+use preserves::AtomClass;
+use preserves::IOValue;
+use preserves::Map;
+use preserves::ValueClass;
+use preserves::ValueImpl;
 
 use super::names;
 use super::types;
@@ -83,7 +83,7 @@ impl<'b> BundleContext<'b> {
     }
 
     pub fn any_type(&self) -> &'static str {
-        "preserves2::Value<_D>"
+        "preserves::Value<_D>"
     }
 
     pub fn lookup_definition(&self, r: &Ref) -> Option<(&Definition, Purpose)> {
@@ -278,7 +278,7 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
                     .map(|t| item(seq![" + Into<&'a ", t, ">"]))
                     .collect())
             ],
-            seq![self.dom_type(), ": preserves2::Domain + 'a"]
+            seq![self.dom_type(), ": preserves::Domain + 'a"]
         ])
     }
 

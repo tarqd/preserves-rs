@@ -1,4 +1,4 @@
-TESTARGS=--lib --bins --examples --tests
+TESTARGS=--lib --bins --examples --tests --all-features
 
 # cargo install cargo-watch
 watch:

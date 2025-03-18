@@ -208,7 +208,7 @@ impl<'a> ValueSource<'a> {
             ValueSource::Iterator(s) => {
                 let collected = ctxt.gentempname();
                 ctxt.define_atom(body, &collected, item(
-                    seq!["preserves2::Value::new(", s.to_string(), ".collect::<Vec<_>>())"]));
+                    seq!["preserves::Value::new(", s.to_string(), ".collect::<Vec<_>>())"]));
                 collected
             }
         }
@@ -306,7 +306,7 @@ fn simple_pattern_parser(
                 store_wrap(true, &field_type(pattern), &item_dest),
                 ");"
             ]));
-            ctxt.declare_compound(body, &dest, item("preserves2::Set::new()"));
+            ctxt.declare_compound(body, &dest, item("preserves::Set::new()"));
             let src_val = src.unwrap_value(ctxt, body);
             body.push(item(seq![
                 "for ", tmp, " in _support::_expect(", src_val, ".to_set())?", " ",
@@ -328,7 +328,7 @@ fn simple_pattern_parser(
                 store_wrap(true, &field_type(value), &value_dest),
                 ");"
             ]));
-            ctxt.declare_compound(body, &dest, item("preserves2::Map::new()"));
+            ctxt.declare_compound(body, &dest, item("preserves::Map::new()"));
             let src_val = src.unwrap_value(ctxt, body);
             body.push(item(seq!["if !", src_val.clone(), ".is_dictionary() ", braces![
                 seq![ctxt.err_code(), "?"]

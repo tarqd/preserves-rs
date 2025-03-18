@@ -1,21 +1,21 @@
 use std::default::Default;
 
-use preserves2::IOValue;
+use preserves::IOValue;
 
 #[cfg(test)]
-use preserves2::BinarySource;
+use preserves::BinarySource;
 #[cfg(test)]
-use preserves2::Error;
+use preserves::Error;
 #[cfg(test)]
-use preserves2::IOValueReader;
+use preserves::IOValueReader;
 #[cfg(test)]
-use preserves2::ReaderResult;
+use preserves::ReaderResult;
 #[cfg(test)]
-use preserves2::Symbol;
+use preserves::Symbol;
 #[cfg(test)]
-use preserves2::SyntaxError;
+use preserves::SyntaxError;
 #[cfg(test)]
-use preserves2::Value;
+use preserves::Value;
 #[cfg(test)]
 use preserves_schema::support2::Deserialize;
 #[cfg(test)]
@@ -81,18 +81,18 @@ fn expect_parse<
     cmp_result(format!("Parse of text value {:?}", input),
                T::parse(language(), (&text_value).into()));
 
-    let binary = preserves2::PackedWriter::encode(&text_value).expect("Did not encode to binary");
-    let binary_value = preserves2::ViewValueReader::read_iovalue_packed(&binary, true)
+    let binary = preserves::PackedWriter::encode(&text_value).expect("Did not encode to binary");
+    let binary_value = preserves::ViewValueReader::read_iovalue_packed(&binary, true)
         .expect("Did not decode as view from binary");
     assert_eq!(binary_value, text_value);
-    let binary_value2 = preserves2::TreeValueReader::read_iovalue_packed(&binary, true)
+    let binary_value2 = preserves::TreeValueReader::read_iovalue_packed(&binary, true)
         .expect("Did not decode as tree from binary");
     assert_eq!(binary_value2, text_value);
 
     cmp_result(format!("Read of binary {:?} from text {:?}", binary, input),
-               T::deserialize(&mut preserves2::BytesBinarySource::new(&binary).into_packed()));
+               T::deserialize(&mut preserves::BytesBinarySource::new(&binary).into_packed()));
     cmp_result(format!("Read of text {:?}", input),
-               T::deserialize(&mut preserves2::BytesBinarySource::new(input.as_bytes()).into_text()));
+               T::deserialize(&mut preserves::BytesBinarySource::new(input.as_bytes()).into_text()));
 }
 
 #[test]
@@ -147,7 +147,7 @@ fn merge_matching1() {
 fn merge_matching2() {
     expect_parse::<Merge>(
         "{ a: 1, b: \"hi\", c: #f, d: zot }",
-        Err(SyntaxError::new(None, "preserves2::error::ExpectedKind")));
+        Err(SyntaxError::new(None, "preserves::error::ExpectedKind")));
 }
 
 #[test]
@@ -170,7 +170,7 @@ fn set_matching() {
     expect_parse("#{1}", Ok(Set(vec![1.into()].into_iter().collect())));
     expect_parse::<Set>("#{a}", Err(SyntaxError::new(None, "test-schema.Set")));
     expect_parse("#{1 2 3}", Ok(Set(vec![3.into(), 2.into(), 1.into()].into_iter().collect())));
-    expect_parse::<Set>("[1 2 3]", Err(SyntaxError::new(None, "preserves2::error::ExpectedKind")));
+    expect_parse::<Set>("[1 2 3]", Err(SyntaxError::new(None, "preserves::error::ExpectedKind")));
 }
 
 #[test]
@@ -178,7 +178,7 @@ fn set_of_list_matching() {
     expect_parse("#{}", Ok(SetOfList(Default::default())));
     expect_parse("#{[1]}", Ok(SetOfList(vec![vec![1.into()]].into_iter().collect())));
     expect_parse("#{[1 2] [3]}", Ok(SetOfList(vec![vec![3.into()], vec![1.into(), 2.into()]].into_iter().collect())));
-    expect_parse::<SetOfList>("[[1 2] [3]]", Err(SyntaxError::new(None, "preserves2::error::ExpectedKind")));
+    expect_parse::<SetOfList>("[[1 2] [3]]", Err(SyntaxError::new(None, "preserves::error::ExpectedKind")));
 }
 
 #[test]
@@ -189,7 +189,7 @@ fn set_of_tuple_prefix_matching() {
         StringAndInts { s: "a".into(), ints: vec![1.into(), 2.into()] },
         StringAndInts { s: "b".into(), ints: vec![3.into()] },
     ].into_iter().collect())));
-    expect_parse::<SetOfTuplePrefix>("#{[\"a\" 1 2] [b 3]}", Err(SyntaxError::new(None, "preserves2::error::ExpectedKind")));
+    expect_parse::<SetOfTuplePrefix>("#{[\"a\" 1 2] [b 3]}", Err(SyntaxError::new(None, "preserves::error::ExpectedKind")));
 }
 
 #[test]
@@ -204,7 +204,7 @@ fn record_of_string_and_ints_matching() {
     }));
     expect_parse::<RecordOfStringAndInts>(
         "<r \"hi\" 1 2.0 3>",
-        Err(SyntaxError::new(None, "preserves2::error::ExpectedKind")));
+        Err(SyntaxError::new(None, "preserves::error::ExpectedKind")));
 }
 
 #[test]
@@ -233,7 +233,7 @@ fn another_record_of_string_and_ints_matching2() {
 fn another_record_of_string_and_ints_matching3() {
     expect_parse::<AnotherRecordOfStringAndInts>(
         "<r \"hi\" 1 2.0 3>",
-        Err(SyntaxError::new(None, "preserves2::error::ExpectedKind")));
+        Err(SyntaxError::new(None, "preserves::error::ExpectedKind")));
 }
 
 #[test]
@@ -449,7 +449,7 @@ fn any_dictionary_matching() {
     let input = "{a: 1}";
     let d = input.parse::<IOValue>().unwrap();
     let v = IOValue::new(vec![(IOValue::new(Symbol::new("a")), IOValue::new(1))]
-                         .into_iter().collect::<preserves2::Map<_,_>>());
+                         .into_iter().collect::<preserves::Map<_,_>>());
     assert_eq!(&d, &v);
     expect_parse(input, Ok(AnyDictionary));
     let p = AnyDictionary::parse(language(), (&d).into()).unwrap();
@@ -473,7 +473,7 @@ fn any_list_matching() {
 fn any_record_matching() {
     let input = "<a 1>";
     let d = input.parse::<IOValue>().unwrap();
-    let v = IOValue::new(preserves2::Record::new(Value::new(Symbol::new("a")), vec![Value::new(1)]));
+    let v = IOValue::new(preserves::Record::new(Value::new(Symbol::new("a")), vec![Value::new(1)]));
     assert_eq!(&d, &v);
     expect_parse(input, Ok(AnyRecord { label: Value::new(Symbol::new("a")) }));
     let p = AnyRecord::parse(language(), (&d).into()).unwrap();
@@ -483,17 +483,17 @@ fn any_record_matching() {
 
 #[test]
 fn anyish_set_matching() {
-    expect_parse("#{}", Ok(AnyishSet(preserves2::Set::new())));
-    expect_parse("#{hi 1.23}", Ok(AnyishSet(preserves2::Set::from([
+    expect_parse("#{}", Ok(AnyishSet(preserves::Set::new())));
+    expect_parse("#{hi 1.23}", Ok(AnyishSet(preserves::Set::from([
         Value::new(Symbol::new("hi")),
-        Value::new(preserves2::Double(1.23))]))));
+        Value::new(preserves::Double(1.23))]))));
 }
 
 #[test]
 fn anyish_record_matching() {
     let input = "<a 1 2>";
     let d = input.parse::<IOValue>().unwrap();
-    let v = IOValue::new(preserves2::Record::new(
+    let v = IOValue::new(preserves::Record::new(
         Value::new(Symbol::new("a")),
         vec![Value::new(1), Value::new(2)]));
     assert_eq!(&d, &v);

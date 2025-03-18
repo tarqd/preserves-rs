@@ -1,8 +1,8 @@
-use preserves2::read_iovalue_packed;
-use preserves2::read_iovalue_text;
-use preserves2::write_iovalue_packed;
-use preserves2::write_iovalue_text;
-use preserves2::IOValue;
+use preserves::read_iovalue_packed;
+use preserves::read_iovalue_text;
+use preserves::write_iovalue_packed;
+use preserves::write_iovalue_text;
+use preserves::IOValue;
 
 const TERM: &str = "#!test\n# comment\n@<ann @x 1> <underlying @z q>";
 

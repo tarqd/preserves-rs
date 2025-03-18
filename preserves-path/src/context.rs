@@ -1,5 +1,5 @@
-use preserves2::IOValue;
-use preserves2::ReaderResult;
+use preserves::IOValue;
+use preserves::ReaderResult;
 
 use preserves_schema::compiler::load_schema_or_bundle;
 use preserves_schema::gen::schema::Definition;

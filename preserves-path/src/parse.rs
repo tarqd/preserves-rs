@@ -3,8 +3,8 @@ use crate::schemas::path;
 use crate::step::Node;
 use crate::CompilationError;
 
-use preserves2::IOValue;
-use preserves2::ValueImpl;
+use preserves::IOValue;
+use preserves::ValueImpl;
 
 use std::iter::Iterator;
 
@@ -299,7 +299,7 @@ impl path::Selector {
     pub fn from_str(env: &Env, s: &str) -> Result<Self, CompilationError> {
         parse_selector(
             env,
-            &preserves2::read_all_iovalues_text(s, false)?)
+            &preserves::read_all_iovalues_text(s, false)?)
     }
 }
 

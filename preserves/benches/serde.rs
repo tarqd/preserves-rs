@@ -1,5 +1,3 @@
-use preserves2 as preserves;
-
 use criterion::{criterion_group, criterion_main, Criterion};
 use preserves::IOValue;
 use preserves::IOValueDomainDecode;

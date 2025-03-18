@@ -1,5 +1,5 @@
-use preserves2::IOValue;
-use preserves2::Value;
+use preserves::IOValue;
+use preserves::Value;
 use preserves_schema_macros::compile_preserves_schemas;
 
 compile_preserves_schemas!(
@@ -9,7 +9,7 @@ compile_preserves_schemas!(
 );
 
 pub mod demo_entity_ref {
-    use preserves2::IOValue;
+    use preserves::IOValue;
     pub type Cap = IOValue;
 }
 

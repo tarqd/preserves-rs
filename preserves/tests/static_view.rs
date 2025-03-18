@@ -1,6 +1,6 @@
 use std::ops::Deref;
 
-use preserves2::*;
+use preserves::*;
 
 static TEST_DATA: &'static [u8] = &[0xb5, 0xb0, 1, 1, 0xb0, 1, 2, 0xb0, 1, 3, 0x84];
 static TEST_VIEW: View<NoEmbedded, &'static [u8]> = unsafe { View::static_unchecked(TEST_DATA) };

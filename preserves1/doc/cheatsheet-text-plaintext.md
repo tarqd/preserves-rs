@@ -11,7 +11,7 @@ commas        :=  (ws `,`)* ws
 
 Embedded      :=  `#:` Value
 Annotated     :=  Annotation Value
-Annotation    :=  `@` Value | `#` ((space | tab) linecomment) (cr | lf)
+Annotation    :=  `@` Value | `#` ((space | tab | `!`) linecomment) (cr | lf)
 
 Atom          :=  Boolean | ByteString | String | QuotedSymbol | Symbol | Number
 Boolean       :=  `#t` | `#f`
@@ -19,7 +19,7 @@ ByteString    :=  `#"` binchar* `"`
                |  `#x"` (ws hex hex)* ws `"`
                |  `#[` (ws base64char)* ws `]`
 String        :=  `"` («any unicode scalar except `\` or `"`» | escaped | `\"`)* `"`
-QuotedSymbol  :=  `|` («any unicode scalar except `\` or `|`» | escaped | `\|`)* `|`
+QuotedSymbol  :=  `'` («any unicode scalar except `\` or `'`» | escaped | `\'`)* `'`
 Symbol        :=  (`A`..`Z` | `a`..`z` | `0`..`9` | sympunct | symuchar)+
 Number        :=  Double | SignedInteger
 Double        :=  flt | `#xd"` (ws hex hex)8 ws `"`
@@ -30,7 +30,7 @@ binescaped    :=  `\\` | `\/` | `\b` | `\f` | `\n` | `\r` | `\t` | `\x` hex hex
 binchar       :=  «any scalar ≥32 and ≤126, except `\` or `"`» | binescaped | `\"`
 base64char    :=  `A`..`Z` | `a`..`z` | `0`..`9` | `+` | `/` | `-` | `_` | `=`
 sympunct      :=  `~` | `!` | `$` | `%` | `^` | `&` | `*` | `?`
-               |  `_` | `=` | `+` | `-` | `/` | `.`
+               |  `_` | `=` | `+` | `-` | `/` | `.` | `|`
 symuchar      :=  «any scalar value ≥128 whose Unicode category is
                    Lu, Ll, Lt, Lm, Lo, Mn, Mc, Me, Nd, Nl, No, Pc,
                    Pd, Po, Sc, Sm, Sk, So, or Co»
@@ -43,6 +43,6 @@ hex           :=  `A`..`F` | `a`..`f` | `0`..`9`
 
 ws            :=  (space | tab | cr | lf)*
 delimiter     :=  ws | `<` | `>` | `[` | `]` | `{` | `}`
-                     | `#` | `:` | `"` | `|` | `@` | `;` | `,`
+                     | `#` | `:` | `"` | `'` | `@` | `;` | `,`
 linecomment   :=  «any unicode scalar except cr or lf»*
 ```
