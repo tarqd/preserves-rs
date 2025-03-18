@@ -85,7 +85,13 @@ pub trait Deserialize
 where
     Self: Sized,
 {
-    fn deserialize<'de, R: Reader<'de>>(r: &mut R) -> ReaderResult<Self>;
+    type Embedded: Domain;
+
+    fn deserialize_domain<'de, R: Reader<'de>, Dec: preserves::DomainDecode<Self::Embedded>>(r: &mut R, dec: &mut Dec) -> ReaderResult<Self>;
+
+    fn deserialize<'de, R: Reader<'de>>(r: &mut R) -> ReaderResult<Self> {
+        Self::deserialize_domain(r, &mut <Self::Embedded as Domain>::Decode::default())
+    }
 }
 
 /// Extracts a simple literal term from a byte array using

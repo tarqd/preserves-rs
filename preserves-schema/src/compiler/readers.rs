@@ -216,13 +216,23 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
             names::render_constructor(n),
             ty.generic_arg(ctxt.m),
             " ",
-            codeblock![seq![
-                "fn deserialize",
-                anglebrackets!["'de", "R: _support::Reader<'de>"],
-                "(r: &mut R) -> ",
-                "_support::ReaderResult<Self> ",
-                codeblock(body)
-            ]]
+            codeblock![
+                seq![
+                    "type Embedded = ", if ty.has_embedded(ctxt.m.bundle) {
+                        ctxt.m.dom_type()
+                    } else {
+                        "_support::preserves::NoEmbedded"
+                    },
+                    ";"],
+                seq![
+                    "fn deserialize_domain",
+                    anglebrackets!["'de",
+                                   "R: _support::Reader<'de>",
+                                   "Dec: _support::preserves::DomainDecode<<Self as _support::Deserialize>::Embedded>"],
+                    "(r: &mut R, _dec: &mut Dec) -> ",
+                    "_support::ReaderResult<Self> ",
+                    codeblock(body)]
+            ]
         ])
     });
 }
