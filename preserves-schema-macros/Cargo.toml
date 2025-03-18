@@ -1,6 +1,6 @@
 [package]
 name = "preserves-schema-macros"
-version = "0.996.1"
+version = "1.0.0"
 description = "Implementation of Preserves Schema code generation macros for Rust."
 homepage = "https://preserves.dev/"
 repository.workspace = true
@@ -12,8 +12,8 @@ license.workspace = true
 proc-macro = true
 
 [dependencies]
-preserves = { path = "../preserves", version = "1.996.0" }
-preserves-schema = { path = "../preserves-schema", version = "5.996.0" }
+preserves = { path = "../preserves" }
+preserves-schema = { path = "../preserves-schema" }
 
 proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"

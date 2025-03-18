@@ -1,6 +1,6 @@
 [package]
 name = "preserves-tools"
-version = "4.996.1"
+version = "5.0.0"
 description = "Command-line utilities for working with Preserves documents."
 homepage = "https://preserves.dev/"
 repository.workspace = true
@@ -9,9 +9,9 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
-preserves = { path = "../preserves", version = "1.996.0"}
-preserves-path = { path = "../preserves-path", version = "5.996.0"}
-preserves-schema = { path = "../preserves-schema", version = "5.996.0"}
+preserves = { path = "../preserves" }
+preserves-path = { path = "../preserves-path" }
+preserves-schema = { path = "../preserves-schema" }
 
 bytes = "1.0"
 clap = { version = "3", features = ["derive"] }

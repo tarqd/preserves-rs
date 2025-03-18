@@ -1,6 +1,6 @@
 [package]
 name = "preserves"
-version = "1.996.0"
+version = "5.0.0"
 description = "Implementation of the Preserves serialization format."
 homepage = "https://preserves.dev/"
 repository.workspace = true

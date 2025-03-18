@@ -1,6 +1,6 @@
 [package]
 name = "preserves-schema"
-version = "5.996.0"
+version = "6.0.0"
 description = "Implementation of Preserves Schema code generation and support for Rust."
 homepage = "https://preserves.dev/"
 repository.workspace = true
@@ -9,7 +9,7 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
-preserves = { path = "../preserves", version = "1.996.0" }
+preserves = { path = "../preserves" }
 
 convert_case = "0.4.0"
 glob = "0.3.0"
