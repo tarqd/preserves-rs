@@ -43,5 +43,4 @@ name = "extensibility"
 required-features = ["serde"]
 
 [features]
-default = ["serde"]
 serde = ["dep:serde", "dep:serde_bytes"]
