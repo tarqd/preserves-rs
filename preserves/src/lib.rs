@@ -240,7 +240,7 @@ pub fn write_text_domain<D: Domain, Enc: DomainEncode<D>>(
 ) -> std::io::Result<String> {
     let mut sink = Vec::new();
     write_text_into_domain(v, write_annotations, enc, &mut sink)?;
-    Ok(unsafe { String::from_utf8_unchecked(sink) })
+    Ok(String::from_utf8(sink).expect("valid UTF-8 from TextWriter"))
 }
 
 pub fn write_text<D: Domain>(
