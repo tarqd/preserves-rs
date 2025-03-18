@@ -9,7 +9,7 @@ authors.workspace = true
 license.workspace = true
 
 [build-dependencies]
-preserves-schema = { path = "../preserves-schema" }
+preserves-schema = { path = "../preserves-schema", version = "6.0.0-rc.0" }
 
 [dependencies]
 preserves = { path = "../preserves", version = "5.0.0-rc.0" }
