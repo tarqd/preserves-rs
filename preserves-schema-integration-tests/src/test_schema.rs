@@ -17,11 +17,11 @@ use preserves::SyntaxError;
 #[cfg(test)]
 use preserves::Value;
 #[cfg(test)]
-use preserves_schema::support2::Deserialize;
+use preserves_schema::support::Deserialize;
 #[cfg(test)]
-use preserves_schema::support2::Parse;
+use preserves_schema::support::Parse;
 #[cfg(test)]
-use preserves_schema::support2::Unparse;
+use preserves_schema::support::Unparse;
 
 mod schemas {
     include!(concat!(env!("OUT_DIR"), "/src/test_schema/schemas/mod.rs"));

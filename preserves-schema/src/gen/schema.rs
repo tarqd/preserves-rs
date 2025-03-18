@@ -3,7 +3,7 @@
 #![cfg_attr(rustfmt, rustfmt_skip)]
 
 use std::convert::TryFrom;
-use crate::support2 as _support;
+use crate::support as _support;
 use _support::Deserialize;
 use _support::Parse;
 use _support::Unparse;

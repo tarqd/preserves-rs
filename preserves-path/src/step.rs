@@ -18,7 +18,7 @@ use preserves::SignedInteger;
 use preserves::ValueClass;
 use preserves::ValueImpl;
 
-use preserves_schema::support2::interpret;
+use preserves_schema::support::interpret;
 
 use std::cell::RefCell;
 use std::iter::Iterator;

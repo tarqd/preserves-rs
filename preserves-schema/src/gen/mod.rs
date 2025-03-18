@@ -2,12 +2,12 @@
 
 pub mod schema;
 
-use crate::support2 as _support;
+use crate::support as _support;
 use _support::preserves;
 
 pub mod _literals {
     #![allow(dead_code)]
-    use crate::support2 as _support;
+    use crate::support as _support;
     pub static _DATA_LIT_14_FALSE: &'static [u8] = &[128];
     pub static _VIEW_LIT_14_FALSE: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_14_FALSE) };
     pub static LIT_14_FALSE: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_14_FALSE;

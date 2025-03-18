@@ -489,7 +489,7 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
             seq![
                 "",
                 "use std::convert::TryFrom;",
-                format!("use {}::support2 as _support;", &config.support_crate),
+                format!("use {}::support as _support;", &config.support_crate),
                 "use _support::Deserialize;",
                 "use _support::Parse;",
                 "use _support::Unparse;",
@@ -542,7 +542,7 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
         }
 
         lines.push(format!(
-            "use {}::support2 as _support;",
+            "use {}::support as _support;",
             &config.support_crate
         ));
         lines.push("use _support::preserves;".to_owned());
@@ -550,7 +550,7 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
 
         let mut literals_mod = Vec::new();
         literals_mod.push(item("#![allow(dead_code)]"));
-        literals_mod.push(item(format!("use {}::support2 as _support;", &config.support_crate)));
+        literals_mod.push(item(format!("use {}::support as _support;", &config.support_crate)));
         for (value, name) in b.literals.iter() {
             literals_mod.push(item(format!(
                 "pub static _DATA_{}: &'static [u8] = &{:?};",

@@ -8,12 +8,11 @@
 pub mod compiler;
 /// Auto-generated Preserves Schema Metaschema types, parsers, and unparsers.
 pub mod gen;
-//pub mod support;
-pub mod support2;
+pub mod support;
 pub mod syntax;
 
-pub use support2::Codec;
-pub use support2::Deserialize;
+pub use support::Codec;
+pub use support::Deserialize;
 
 #[cfg(test)]
 mod tests {
@@ -44,8 +43,8 @@ mod tests {
     #[test]
     fn metaschema_parsing() -> Result<(), std::io::Error> {
         use crate::gen::schema::*;
-        use crate::support2::Parse;
-        use crate::support2::Unparse;
+        use crate::support::Parse;
+        use crate::support::Unparse;
         use preserves::{BinarySource, IOBinarySource, Reader};
 
         let mut f = std::fs::File::open("./schema.bin")?;
@@ -61,17 +60,17 @@ mod tests {
 #[macro_export]
 macro_rules! define_language {
     ($fname:ident () : $lang:ident < $default_domain:ty > { $($field:ident : $($type:ident)::+ ,)* }) => {
-        pub struct $lang<D: $crate::support2::preserves::Domain> {
+        pub struct $lang<D: $crate::support::preserves::Domain> {
             $(pub $field: std::sync::Arc<$($type)::*<D>>),*
         }
 
-        $(impl<'a, D: $crate::support2::preserves::Domain> From<&'a $lang<D>> for &'a $($type)::*<D> {
+        $(impl<'a, D: $crate::support::preserves::Domain> From<&'a $lang<D>> for &'a $($type)::*<D> {
             fn from(v: &'a $lang<D>) -> Self {
                 &v.$field
             }
         })*
 
-        impl<D: $crate::support2::preserves::Domain> $crate::support2::ValueCodec
+        impl<D: $crate::support::preserves::Domain> $crate::support::ValueCodec
             for $lang<D> {}
 
         mod $fname {

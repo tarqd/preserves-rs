@@ -14,8 +14,8 @@ preserves_schema::define_language!(language(): Language<IOValue> {
 fn main() {
     use crate::path_tests::schemas::path::*;
     use preserves::Value;
-    use preserves_schema::support2::Parse;
-    use preserves_schema::support2::Unparse;
+    use preserves_schema::support::Parse;
+    use preserves_schema::support::Unparse;
 
     let f = Filter::Compare {
         op: Box::new(Comparison::Eq),

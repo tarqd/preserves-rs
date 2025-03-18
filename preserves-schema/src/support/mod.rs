@@ -5,74 +5,73 @@
 pub use lazy_static::lazy_static;
 
 pub use preserves;
-pub use preserves::value::boundary as B;
-pub use preserves::value::Reader;
+pub use preserves::boundary as B;
+pub use preserves::Error;
+pub use preserves::Reader;
+pub use preserves::ReaderResult;
+pub use preserves::SyntaxError;
 
 pub mod interpret;
 
-use preserves::value::ArcValue;
-use preserves::value::Domain;
-use preserves::value::IOValue;
-use preserves::value::NestedValue;
-use preserves::value::NoEmbeddedDomainCodec;
-use preserves::value::Value;
+use preserves::Domain;
+use preserves::ExpectedKind;
+use preserves::IOValue;
+use preserves::NoEmbeddedDomainCodec;
+use preserves::Value;
+use preserves::packed::Packed;
 
 use std::convert::From;
 use std::convert::Into;
 use std::convert::TryFrom;
-use std::io;
-use std::sync::Arc;
 
-use thiserror::Error;
-
-/// Every [language][crate::define_language] implements [NestedValueCodec] as a marker trait.
-pub trait NestedValueCodec {} // marker trait
-impl NestedValueCodec for () {}
+/// Every [language][crate::define_language] implements [ValueCodec] as a marker trait.
+pub trait ValueCodec {} // marker trait
+impl ValueCodec for () {}
 
 /// Implementors of [Parse] can produce instances of themselves from a [Value], given a
 /// supporting [language][crate::define_language]. All Schema-compiler-produced types implement
 /// [Parse].
-pub trait Parse<L, Value: NestedValue>: Sized {
+pub trait Parse<L, D: Domain>: Sized {
     /// Decode the given `value` (using auxiliary structure from the `language` instance) to
     /// produce an instance of [Self].
-    fn parse(language: L, value: &Value) -> Result<Self, ParseError>;
+    fn parse(language: L, value: &Value<D>) -> ReaderResult<Self>;
 }
 
-impl<'a, T: NestedValueCodec, Value: NestedValue> Parse<&'a T, Value> for Value {
-    fn parse(_language: &'a T, value: &Value) -> Result<Self, ParseError> {
+impl<'a, T: ValueCodec, D: Domain> Parse<&'a T, D> for Value<D> {
+    fn parse(_language: &'a T, value: &Value<D>) -> ReaderResult<Self> {
         Ok(value.clone())
     }
 }
 
 /// Implementors of [Unparse] can convert themselves into a [Value], given a supporting
 /// [language][crate::define_language]. All Schema-compiler-produced types implement [Unparse].
-pub trait Unparse<L, Value: NestedValue> {
+pub trait Unparse<L, D: Domain> {
     /// Encode `self` into a [Value] (using auxiliary structure from the `language` instance).
-    fn unparse(&self, language: L) -> Value;
+    fn unparse(&self, language: L) -> Value<D>;
 }
 
-impl<'a, T: NestedValueCodec, Value: NestedValue> Unparse<&'a T, Value> for Value {
-    fn unparse(&self, _language: &'a T) -> Value {
+impl<'a, T: ValueCodec, D: Domain> Unparse<&'a T, D> for Value<D> {
+    fn unparse(&self, _language: &'a T) -> Value<D> {
         self.clone()
     }
 }
 
 /// Every [language][crate::define_language] implements [Codec], which supplies convenient
 /// shorthand for invoking [Parse::parse] and [Unparse::unparse].
-pub trait Codec<N: NestedValue> {
+pub trait Codec<D: Domain> {
     /// Delegates to [`T::parse`][Parse::parse], using `self` as language and the given `value`
     /// as input.
-    fn parse<'a, T: Parse<&'a Self, N>>(&'a self, value: &N) -> Result<T, ParseError>;
+    fn parse<'a, T: Parse<&'a Self, D>>(&'a self, value: &Value<D>) -> ReaderResult<T>;
     /// Delegates to [`value.unparse`][Unparse::unparse], using `self` as language.
-    fn unparse<'a, T: Unparse<&'a Self, N>>(&'a self, value: &T) -> N;
+    fn unparse<'a, T: Unparse<&'a Self, D>>(&'a self, value: &T) -> Value<D>;
 }
 
-impl<L, N: NestedValue> Codec<N> for L {
-    fn parse<'a, T: Parse<&'a L, N>>(&'a self, value: &N) -> Result<T, ParseError> {
+impl<L, D: Domain> Codec<D> for L {
+    fn parse<'a, T: Parse<&'a L, D>>(&'a self, value: &Value<D>) -> ReaderResult<T> {
         T::parse(self, value)
     }
 
-    fn unparse<'a, T: Unparse<&'a L, N>>(&'a self, value: &T) -> N {
+    fn unparse<'a, T: Unparse<&'a L, D>>(&'a self, value: &T) -> Value<D> {
         value.unparse(self)
     }
 }
@@ -82,87 +81,45 @@ impl<L, N: NestedValue> Codec<N> for L {
 ///
 /// The difference between [Deserialize] and [Parse] is that implementors of [Deserialize] know
 /// which [language][crate::define_language] to use.
-pub trait Deserialize<N: NestedValue>
+pub trait Deserialize
 where
     Self: Sized,
 {
-    fn deserialize<'de, R: Reader<'de, N>>(r: &mut R) -> Result<Self, ParseError>;
+    fn deserialize<'de, R: Reader<'de>>(r: &mut R) -> ReaderResult<Self>;
 }
 
 /// Extracts a simple literal term from a byte array using
-/// [PackedReader][preserves::value::packed::PackedReader]. No embedded values are permitted.
-pub fn decode_lit<N: NestedValue>(bs: &[u8]) -> io::Result<N> {
-    preserves::value::packed::from_bytes(bs, NoEmbeddedDomainCodec)
+/// [View][preserves::packed::view::View]. No embedded values are permitted.
+pub fn decode_lit<D: Domain, P: Packed + 'static>(bs: P) -> ReaderResult<Value<D>> {
+    preserves::packed::view(bs, Some(&mut NoEmbeddedDomainCodec), false)
 }
 
 /// When `D` can parse itself from an [IOValue], this function parses all embedded [IOValue]s
 /// into `D`s.
-pub fn decode_embedded<D: Domain>(v: &IOValue) -> Result<ArcValue<Arc<D>>, ParseError>
+pub fn decode_embedded<D: Domain>(v: &IOValue) -> ReaderResult<Value<D>>
 where
-    for<'a> D: TryFrom<&'a IOValue, Error = ParseError>,
+    for<'a> D: TryFrom<&'a IOValue, Error = Error>,
 {
-    v.copy_via(&mut |d| Ok(Value::Embedded(Arc::new(D::try_from(d)?))))
+    preserves::value_deepcopy_via(v.into(), &mut |d| Ok(Value::new(preserves::Embedded::new(D::try_from(d)?))))
 }
 
 /// When `D` can unparse itself into an [IOValue], this function converts all embedded `D`s
 /// into [IOValue]s.
-pub fn encode_embedded<D: Domain>(v: &ArcValue<Arc<D>>) -> IOValue
+pub fn encode_embedded<D: Domain>(v: &Value<D>) -> IOValue
 where
     for<'a> IOValue: From<&'a D>,
 {
-    v.copy_via::<_, _, std::convert::Infallible>(&mut |d| Ok(Value::Embedded(IOValue::from(d))))
-        .unwrap()
+    preserves::value_deepcopy_via(v, &mut |d| Result::<_, std::convert::Infallible>::Ok(
+        IOValue::new(preserves::Embedded::new(IOValue::from(d)))))
+        .unwrap().into()
 }
 
-/// Error value yielded when parsing of an [IOValue] into a Schema-compiler-produced type.
-#[derive(Error, Debug)]
-pub enum ParseError {
-    /// Signalled when the input does not match the Preserves Schema associated with the type.
-    #[error("Input not conformant with Schema: {0}")]
-    ConformanceError(&'static str),
-    /// Signalled when the underlying Preserves library signals an error.
-    #[error(transparent)]
-    Preserves(preserves::error::Error),
+/// True iff `e` is a [Error::SyntaxError].
+pub fn is_syntax_error(e: &Error) -> bool {
+    matches!(e, Error::SyntaxError { .. })
 }
 
-impl From<preserves::error::Error> for ParseError {
-    fn from(v: preserves::error::Error) -> Self {
-        match v {
-            preserves::error::Error::Expected(_, _) => {
-                ParseError::ConformanceError("preserves::error::Error::Expected")
-            }
-            _ => ParseError::Preserves(v),
-        }
-    }
+pub fn _expect<T>(r: Result<T, ExpectedKind>) -> ReaderResult<T> {
+    r.map_err(|e| SyntaxError::Expected(e).at(None))
 }
 
-impl From<io::Error> for ParseError {
-    fn from(v: io::Error) -> Self {
-        preserves::error::Error::from(v).into()
-    }
-}
-
-impl From<ParseError> for io::Error {
-    fn from(v: ParseError) -> Self {
-        match v {
-            ParseError::ConformanceError(_) => io::Error::new(io::ErrorKind::InvalidData, v),
-            ParseError::Preserves(e) => e.into(),
-        }
-    }
-}
-
-impl ParseError {
-    /// Constructs a [ParseError::ConformanceError].
-    pub fn conformance_error(context: &'static str) -> Self {
-        ParseError::ConformanceError(context)
-    }
-
-    /// True iff `self` is a [ParseError::ConformanceError].
-    pub fn is_conformance_error(&self) -> bool {
-        return if let ParseError::ConformanceError(_) = self {
-            true
-        } else {
-            false
-        };
-    }
-}

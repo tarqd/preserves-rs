@@ -5,7 +5,7 @@ use preserves_schema::compiler::load_schema_or_bundle;
 use preserves_schema::gen::schema::Definition;
 
 #[derive(Default)]
-pub struct Env(pub preserves_schema::support2::interpret::Env<IOValue>);
+pub struct Env(pub preserves_schema::support::interpret::Env<IOValue>);
 
 pub struct Context<'a> {
     pub env: &'a Env,
