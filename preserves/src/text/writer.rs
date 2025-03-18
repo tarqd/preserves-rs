@@ -48,12 +48,20 @@ impl TextWriter<&mut Vec<u8>> {
             |_| io::Error::new(io::ErrorKind::Other, "could not append to Formatter"))
     }
 
-    pub fn encode<D: Domain, Enc: DomainEncode<D>>(
+    pub fn encode_domain<D: Domain, Enc: DomainEncode<D>>(
         enc: &mut Enc,
         v: &ValueObject<D>,
     ) -> io::Result<String> {
         let mut buf: Vec<u8> = Vec::new();
         v.write_domain(&mut TextWriter::new(&mut buf), enc)?;
+        Ok(String::from_utf8(buf).expect("valid UTF-8 from TextWriter"))
+    }
+
+    pub fn encode<D: Domain>(
+        v: &ValueObject<D>,
+    ) -> io::Result<String> {
+        let mut buf: Vec<u8> = Vec::new();
+        v.write(&mut TextWriter::new(&mut buf))?;
         Ok(String::from_utf8(buf).expect("valid UTF-8 from TextWriter"))
     }
 }
