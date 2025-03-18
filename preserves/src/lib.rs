@@ -70,6 +70,8 @@ pub use types::ValueClass;
 pub use writer::Writer;
 pub use writer::write_value;
 
+pub const PRESERVES_SPEC_VERSION: &'static str = "0.996.2";
+
 pub fn read_text_domain<D: Domain, Dec: DomainDecode<D>>(
     s: &str,
     read_annotations: bool,

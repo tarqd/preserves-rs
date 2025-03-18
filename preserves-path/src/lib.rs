@@ -22,3 +22,5 @@ pub use schemas::path::Selector;
 pub use schemas::path::Step;
 
 pub use step::Node;
+
+pub const PRESERVES_PATH_SPEC_VERSION: &'static str = "0.1.0";

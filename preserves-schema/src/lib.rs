@@ -14,6 +14,8 @@ pub mod syntax;
 pub use support::Codec;
 pub use support::Deserialize;
 
+pub const PRESERVES_SCHEMA_SPEC_VERSION: &'static str = "0.4.2";
+
 #[cfg(test)]
 mod tests {
     #[test]
