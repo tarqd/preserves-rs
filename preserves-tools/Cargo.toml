@@ -9,9 +9,9 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
-preserves = { path = "../preserves" }
-preserves-path = { path = "../preserves-path" }
-preserves-schema = { path = "../preserves-schema" }
+preserves = { path = "../preserves", version = "5.0.0-rc.0" }
+preserves-path = { path = "../preserves-path", version = "6.0.0-rc.0" }
+preserves-schema = { path = "../preserves-schema", version = "6.0.0-rc.0" }
 
 bytes = "1.0"
 clap = { version = "3", features = ["derive"] }

@@ -12,8 +12,8 @@ license.workspace = true
 preserves-schema = { path = "../preserves-schema" }
 
 [dependencies]
-preserves = { path = "../preserves" }
-preserves-schema = { path = "../preserves-schema" }
+preserves = { path = "../preserves", version = "5.0.0-rc.0" }
+preserves-schema = { path = "../preserves-schema", version = "6.0.0-rc.0" }
 
 num = "0.4"
 regex = "1.5"
