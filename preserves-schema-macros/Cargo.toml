@@ -1,12 +1,12 @@
 [package]
 name = "preserves-schema-macros"
 version = "0.996.1"
-authors = ["Tony Garnock-Jones <tonyg@leastfixedpoint.com>"]
-edition = "2018"
 description = "Implementation of Preserves Schema code generation macros for Rust."
 homepage = "https://preserves.dev/"
-repository = "https://gitlab.com/preserves/preserves-rs"
-license = "Apache-2.0"
+repository.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
 
 [lib]
 proc-macro = true

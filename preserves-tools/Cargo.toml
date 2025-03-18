@@ -1,12 +1,12 @@
 [package]
 name = "preserves-tools"
 version = "4.996.1"
-authors = ["Tony Garnock-Jones <tonyg@leastfixedpoint.com>"]
-edition = "2018"
 description = "Command-line utilities for working with Preserves documents."
 homepage = "https://preserves.dev/"
-repository = "https://gitlab.com/preserves/preserves-rs"
-license = "Apache-2.0"
+repository.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
 
 [dependencies]
 preserves = { path = "../preserves", version = "1.996.0"}

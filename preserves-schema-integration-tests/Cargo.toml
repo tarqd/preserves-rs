@@ -1,7 +1,10 @@
 [package]
 name = "preserves-schema-integration-tests"
 publish = false
-edition = "2024"
+repository.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
 
 [dependencies]
 lazy_static = "1"
