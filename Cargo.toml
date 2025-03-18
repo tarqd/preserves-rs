@@ -5,7 +5,6 @@ exclude = [
 
 members = [
   "preserves",
-  "preserves1",
   "preserves-path",
   "preserves-schema",
   "preserves-schema-integration-tests",

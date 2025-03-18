@@ -21,8 +21,6 @@ fi
 # samples.pr and samples.bin are in fact identical.
 ${COMMAND} ../preserves/tests/samples.bin preserves/tests/samples.bin
 ${COMMAND} ../preserves/tests/samples.pr preserves/tests/samples.pr
-${COMMAND} ../preserves/tests/samples.bin preserves1/tests/samples.bin
-${COMMAND} ../preserves/tests/samples.pr preserves1/tests/samples.pr
 ${COMMAND} ../preserves/schema/schema.bin preserves-schema/schema.bin
 ${COMMAND} ../preserves/schema/schema.prs preserves-schema/schema.prs
 ${COMMAND} ../preserves/schema/host.bin preserves-schema/host.bin
