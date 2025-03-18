@@ -1,6 +1,6 @@
 [package]
 name = "preserves-tools"
-version = "5.0.0-rc.0"
+version = "5.0.0-rc.1"
 description = "Command-line utilities for working with Preserves documents."
 homepage = "https://preserves.dev/"
 repository.workspace = true
