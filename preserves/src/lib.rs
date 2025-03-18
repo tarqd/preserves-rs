@@ -339,7 +339,7 @@ mod test_domain {
     struct DomCodec;
 
     impl DomainDecode<Dom> for DomCodec {
-        fn decode_value(&mut self, v: Value<Dom>) -> reader::ReaderResult<Dom> {
+        fn decode_value(&mut self, v: IOValue) -> reader::ReaderResult<Dom> {
             if v.as_bytestring().is_some() {
                 Ok(Dom::One)
             } else {
@@ -349,10 +349,10 @@ mod test_domain {
     }
 
     impl DomainEncode<Dom> for DomCodec {
-        fn encode_value(&mut self, d: &Dom) -> io::Result<Value<Dom>> {
+        fn encode_value(&mut self, d: &Dom) -> io::Result<IOValue> {
             Ok(match d {
-                Dom::One => Value::bytes(vec![255, 255, 255, 255]),
-                Dom::Two => Value::symbol(format!("Dom::{:?}", d)),
+                Dom::One => IOValue::bytes(vec![255, 255, 255, 255]),
+                Dom::Two => IOValue::symbol(format!("Dom::{:?}", d)),
             })
         }
     }

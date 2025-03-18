@@ -232,13 +232,13 @@ impl ValueImpl<IOValue> for IOValue {
 }
 
 impl DomainDecode<IOValue> for IOValueDomainDecode {
-    fn decode_value(&mut self, v: Value<IOValue>) -> ReaderResult<IOValue> {
-        Ok(v.into())
+    fn decode_value(&mut self, v: IOValue) -> ReaderResult<IOValue> {
+        Ok(v)
     }
 }
 
 impl DomainEncode<IOValue> for IOValueDomainEncode {
-    fn encode_value(&mut self, d: &IOValue) -> io::Result<Value<IOValue>> {
-        Ok(d.clone().into())
+    fn encode_value(&mut self, d: &IOValue) -> io::Result<IOValue> {
+        Ok(d.clone())
     }
 }

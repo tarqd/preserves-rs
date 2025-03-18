@@ -1,10 +1,18 @@
 use num_bigint::BigInt;
 use num_traits::cast::ToPrimitive;
+
 use std::convert::TryInto;
 use std::io;
 use std::io::Write;
+
 use super::constants::Tag;
-use crate::{boundary as B, DefaultDomainCodec, Domain, DomainEncode, ValueObject, Writer};
+
+use crate::boundary as B;
+use crate::DefaultDomainCodec;
+use crate::Domain;
+use crate::DomainEncode;
+use crate::ValueObject;
+use crate::Writer;
 
 struct Buffers<W: io::Write> {
     base: W,
