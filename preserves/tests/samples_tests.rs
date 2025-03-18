@@ -1,3 +1,5 @@
+#![cfg(feature = "serde")] // TODO: in future, allow the run() test to run without serde
+
 use preserves::BinarySource;
 use preserves::BytesBinarySource;
 use preserves::Error;

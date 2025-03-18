@@ -186,6 +186,12 @@ impl<T: AsRef<str> + Clone + Debug> From<T> for Symbol<T> {
     }
 }
 
+impl<T: AsRef<str> + Clone + Debug> AsRef<str> for Symbol<T> {
+    fn as_ref(&self) -> &str {
+        self.0.as_ref()
+    }
+}
+
 impl<'a> From<&'a str> for Symbol<String> {
     fn from(value: &'a str) -> Self {
         Symbol(value.to_string())

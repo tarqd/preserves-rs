@@ -33,9 +33,14 @@ harness = false
 [[bench]]
 name = "serde"
 harness = false
+required-features = ["serde"]
 
 [package.metadata.workspaces]
 independent = true
+
+[[example]]
+name = "extensibility"
+required-features = ["serde"]
 
 [features]
 default = ["serde"]
