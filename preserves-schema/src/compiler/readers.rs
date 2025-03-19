@@ -124,7 +124,7 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                         (
                             anglebrackets![
                                 "'de",
-                                "R: _support::Reader<'de>",
+                                "R: _support::Reader<'de> + ?Sized",
                                 seq![ctxt.m.dom_type(), ": _support::preserves::Domain"],
                                 seq!["Dec: _support::preserves::DomainDecode<", ctxt.m.dom_type(), ">"]
                             ],
@@ -133,7 +133,7 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                         )
                     } else {
                         (
-                            anglebrackets!["'de", "R: _support::Reader<'de>"],
+                            anglebrackets!["'de", "R: _support::Reader<'de> + ?Sized"],
                             "(r: &mut R)",
                             "(r)"
                         )
@@ -236,7 +236,7 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                 seq![
                     "fn deserialize_domain",
                     anglebrackets!["'de",
-                                   "R: _support::Reader<'de>",
+                                   "R: _support::Reader<'de> + ?Sized",
                                    "Dec: _support::preserves::DomainDecode<<Self as _support::Deserialize>::Embedded>"],
                     "(r: &mut R, _dec: &mut Dec) -> ",
                     "_support::ReaderResult<Self> ",
@@ -542,7 +542,7 @@ fn simple_pattern_reader(
     let dest = ctxt.gentempname();
     match p {
         SimplePattern::Any => {
-            ctxt.define_atom(body, &dest, item("<R::ValueReader<_D> as preserves::ValueReader<_D>>::read(r, true)?"));
+            ctxt.define_atom(body, &dest, item("<R::ValueReader<_D> as preserves::ValueReader<_D>>::read_domain(r, true, _dec)?"));
             dest
         }
         SimplePattern::Atom { atom_kind: k } => {
@@ -561,7 +561,7 @@ fn simple_pattern_reader(
             ctxt.define_atom(
                 body,
                 &dest,
-                item("_support::_expect(<R::ValueReader<_D> as preserves::ValueReader<_D>>::read(r, true)?.to_embedded())?.into_owned()"),
+                item("_support::_expect(<R::ValueReader<_D> as preserves::ValueReader<_D>>::read_domain(r, true, _dec)?.to_embedded())?.into_owned()"),
             );
             dest
         }

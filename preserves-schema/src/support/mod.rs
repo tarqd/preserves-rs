@@ -87,9 +87,13 @@ where
 {
     type Embedded: Domain;
 
-    fn deserialize_domain<'de, R: Reader<'de>, Dec: preserves::DomainDecode<Self::Embedded>>(r: &mut R, dec: &mut Dec) -> ReaderResult<Self>;
+    fn deserialize_domain<
+        'de,
+        R: Reader<'de> + ?Sized,
+        Dec: preserves::DomainDecode<Self::Embedded>
+    >(r: &mut R, dec: &mut Dec) -> ReaderResult<Self>;
 
-    fn deserialize<'de, R: Reader<'de>>(r: &mut R) -> ReaderResult<Self> {
+    fn deserialize<'de, R: Reader<'de> + ?Sized>(r: &mut R) -> ReaderResult<Self> {
         Self::deserialize_domain(r, &mut <Self::Embedded as Domain>::Decode::default())
     }
 }
