@@ -1,10 +1,8 @@
 use criterion::{criterion_group, criterion_main, Criterion};
 use preserves::IOValue;
-use preserves::IOValueDomainDecode;
 use preserves::IOValueReader;
 use preserves::PackedWriter;
 use preserves::TreeValueReader;
-use preserves::Value;
 use preserves::packed::view::View;
 use std::fs::File;
 use std::io::Read;
@@ -45,7 +43,7 @@ pub fn bench_ser_encoder(c: &mut Criterion) {
     let mut fh = File::open("./tests/samples.bin").unwrap();
     let v: TestCases = preserves::serde::from_read(&mut fh).unwrap();
     c.bench_function("serialize-then-encode samples.bin", |b| b.iter_with_large_drop(
-        || PackedWriter::encode(&preserves::serde::to_value(&v)).unwrap()));
+        || PackedWriter::encode_iovalue(&preserves::serde::to_value(&v)).unwrap()));
 }
 
 pub fn bench_view_de(c: &mut Criterion) {
@@ -55,7 +53,7 @@ pub fn bench_view_de(c: &mut Criterion) {
     let bs = Arc::from(bs);
     c.bench_function("view-decode-then-deserialize samples.bin", |b| b.iter_with_large_drop(
         || preserves::serde::from_value::<TestCases>(
-            &IOValue(Value::new(View::new::<IOValueDomainDecode>(Arc::clone(&bs), None, true).unwrap())))));
+            &IOValue::new(View::new_iovalue(Arc::clone(&bs), true).unwrap()))));
 }
 
 criterion_group!(serde, bench_de, bench_ser);

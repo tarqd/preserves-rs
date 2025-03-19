@@ -34,6 +34,9 @@ pub use packed::PackedReader;
 pub use packed::PackedWriter;
 pub use packed::View;
 pub use packed::view::ViewValueReader;
+pub use packed::view::ViewStream;
+pub use packed::view;
+pub use packed::iovalue_view;
 pub use reader::IOValueReader;
 pub use reader::IOValueStream;
 pub use reader::Reader;
@@ -72,34 +75,20 @@ pub use writer::write_value;
 
 pub const PRESERVES_SPEC_VERSION: &'static str = "0.996.2";
 
-pub fn read_text_domain<D: Domain, Dec: DomainDecode<D>>(
+pub fn read_text<D: Domain, Dec: DomainDecode<D>>(
     s: &str,
     read_annotations: bool,
     dec: &mut Dec,
 ) -> ReaderResult<Value<D>> {
-    TreeValueReader::read_text_domain(s, read_annotations, dec)
+    TreeValueReader::read_text(s, read_annotations, dec)
 }
 
-pub fn read_text<D: Domain>(
-    s: &str,
-    read_annotations: bool,
-) -> ReaderResult<Value<D>> {
-    TreeValueReader::read_text(s, read_annotations)
-}
-
-pub fn read_packed_domain<D: Domain, Dec: DomainDecode<D>>(
+pub fn read_packed<D: Domain, Dec: DomainDecode<D>>(
     bs: &[u8],
     read_annotations: bool,
     dec: &mut Dec,
 ) -> ReaderResult<Value<D>> {
-    ViewValueReader::read_packed_domain(bs, read_annotations, dec)
-}
-
-pub fn read_packed<D: Domain>(
-    bs: &[u8],
-    read_annotations: bool,
-) -> ReaderResult<Value<D>> {
-    ViewValueReader::read_packed(bs, read_annotations)
+    ViewValueReader::read_packed(bs, read_annotations, dec)
 }
 
 pub fn read_iovalue_text(s: &str, read_annotations: bool) -> ReaderResult<IOValue> {
@@ -110,70 +99,72 @@ pub fn read_iovalue_packed(bs: &[u8], read_annotations: bool) -> ReaderResult<IO
     ViewValueReader::read_iovalue_packed(bs, read_annotations)
 }
 
-pub fn stream<'de, R: Reader<'de>, D: Domain>(
+pub fn read_all<'de, 'dec, R: Reader<'de>, D: Domain, Dec: DomainDecode<D>>(
     r: R,
     read_annotations: bool,
-) -> ValueStream<'de, R, D, ViewValueReader> {
-    ValueStream::new(r).read_annotations(read_annotations)
+    dec: &'dec mut Dec,
+) -> ReaderResult<Vec<Value<D>>> {
+    ValueStream::<_, _, ViewValueReader, _>::new(r, dec)
+        .read_annotations(read_annotations)
+        .read_all()
 }
 
-pub fn stream_text<'de, D: Domain>(
-    s: &'de str,
-    read_annotations: bool,
-) -> ValueStream<'de, TextReader<'de, BytesBinarySource<'de>>, D, ViewValueReader> {
-    stream(BytesBinarySource::new(s.as_bytes()).into_text(), read_annotations)
-}
-
-pub fn stream_packed<'de, D: Domain>(
-    s: &'de [u8],
-    read_annotations: bool,
-) -> ValueStream<'de, PackedReader<'de, BytesBinarySource<'de>>, D, ViewValueReader> {
-    stream(BytesBinarySource::new(s).into_packed(), read_annotations)
-}
-
-pub fn read_all_packed<D: Domain>(
+pub fn read_all_packed<D: Domain, Dec: DomainDecode<D>>(
     bs: &[u8],
     read_annotations: bool,
+    dec: &mut Dec,
 ) -> ReaderResult<Vec<Value<D>>> {
-    stream_packed(bs, read_annotations).read_all()
+    let bs: std::sync::Arc<[u8]> = bs.into();
+    ViewStream::new(bs, dec, read_annotations)
+        .map(|v| v.map(|v| Value::new(v)))
+        .collect()
 }
 
-pub fn read_all_text<D: Domain>(
+pub fn read_all_text<D: Domain, Dec: DomainDecode<D>>(
     s: &str,
     read_annotations: bool,
+    dec: &mut Dec,
 ) -> ReaderResult<Vec<Value<D>>> {
-    stream_text(s, read_annotations).read_all()
+    ValueStream::<_, _, TreeValueReader, _>::new(BytesBinarySource::new(s.as_bytes()).into_text(), dec)
+        .read_annotations(read_annotations)
+        .read_all()
+}
+
+pub fn read_all_iovalues<'de, R: Reader<'de>>(
+    r: R,
+    read_annotations: bool,
+) -> ReaderResult<Vec<IOValue>> {
+    IOValueStream::<_, ViewValueReader>::new(r)
+        .read_annotations(read_annotations)
+        .read_all()
 }
 
 pub fn read_all_iovalues_packed(
     bs: &[u8],
     read_annotations: bool,
 ) -> ReaderResult<Vec<IOValue>> {
-    stream_packed(bs, read_annotations).read_all_iovalues()
+    let bs: std::sync::Arc<[u8]> = bs.into();
+    ViewStream::new_iovalues(bs, read_annotations)
+        .map(|v| v.map(|v| IOValue::new(v)))
+        .collect()
 }
 
 pub fn read_all_iovalues_text(
     s: &str,
     read_annotations: bool,
 ) -> ReaderResult<Vec<IOValue>> {
-    stream_text(s, read_annotations).read_all_iovalues()
+    IOValueStream::<_, TreeValueReader>::new(BytesBinarySource::new(s.as_bytes()).into_text())
+        .read_annotations(read_annotations)
+        .read_all()
 }
 
-pub fn write_packed_into_domain<D: Domain, Enc: DomainEncode<D>, W: std::io::Write>(
+pub fn write_packed_into<D: Domain, Enc: DomainEncode<D>, W: std::io::Write>(
     v: &Value<D>,
     write_annotations: bool,
     enc: &mut Enc,
     sink: &mut W,
 ) -> std::io::Result<()> {
-    v.write_domain(&mut PackedWriter::new(sink).set_write_annotations(write_annotations), enc)
-}
-
-pub fn write_packed_into<D: Domain, W: std::io::Write>(
-    v: &Value<D>,
-    write_annotations: bool,
-    sink: &mut W,
-) -> std::io::Result<()> {
-    write_packed_into_domain(v, write_annotations, &mut D::Encode::default(), sink)
+    v.write(&mut PackedWriter::new(sink).set_write_annotations(write_annotations), enc)
 }
 
 pub fn write_iovalue_packed_into<W: std::io::Write>(
@@ -181,48 +172,33 @@ pub fn write_iovalue_packed_into<W: std::io::Write>(
     write_annotations: bool,
     sink: &mut W,
 ) -> std::io::Result<()> {
-    write_packed_into(v.into(), write_annotations, sink)
+    write_packed_into(v.into(), write_annotations, &mut IOValueDomainEncode, sink)
 }
 
-pub fn write_packed_domain<D: Domain, Enc: DomainEncode<D>>(
+pub fn write_packed<D: Domain, Enc: DomainEncode<D>>(
     v: &Value<D>,
     write_annotations: bool,
     enc: &mut Enc,
 ) -> std::io::Result<Vec<u8>> {
     let mut sink = Vec::new();
-    write_packed_into_domain(v, write_annotations, enc, &mut sink)?;
+    write_packed_into(v, write_annotations, enc, &mut sink)?;
     Ok(sink)
-}
-
-pub fn write_packed<D: Domain>(
-    v: &Value<D>,
-    write_annotations: bool,
-) -> std::io::Result<Vec<u8>> {
-    write_packed_domain(v, write_annotations, &mut D::Encode::default())
 }
 
 pub fn write_iovalue_packed(
     v: &IOValue,
     write_annotations: bool,
 ) -> std::io::Result<Vec<u8>> {
-    write_packed(v.into(), write_annotations)
+    write_packed(v.into(), write_annotations, &mut IOValueDomainEncode)
 }
 
-pub fn write_text_into_domain<D: Domain, Enc: DomainEncode<D>, W: std::io::Write>(
+pub fn write_text_into<D: Domain, Enc: DomainEncode<D>, W: std::io::Write>(
     v: &Value<D>,
     write_annotations: bool,
     enc: &mut Enc,
     sink: &mut W,
 ) -> std::io::Result<()> {
-    v.write_domain(&mut TextWriter::new(sink).set_write_annotations(write_annotations), enc)
-}
-
-pub fn write_text_into<D: Domain, W: std::io::Write>(
-    v: &Value<D>,
-    write_annotations: bool,
-    sink: &mut W,
-) -> std::io::Result<()> {
-    write_text_into_domain(v, write_annotations, &mut D::Encode::default(), sink)
+    v.write(&mut TextWriter::new(sink).set_write_annotations(write_annotations), enc)
 }
 
 pub fn write_iovalue_text_into<W: std::io::Write>(
@@ -230,31 +206,24 @@ pub fn write_iovalue_text_into<W: std::io::Write>(
     write_annotations: bool,
     sink: &mut W,
 ) -> std::io::Result<()> {
-    write_text_into(v.into(), write_annotations, sink)
+    write_text_into(v.into(), write_annotations, &mut IOValueDomainEncode, sink)
 }
 
-pub fn write_text_domain<D: Domain, Enc: DomainEncode<D>>(
+pub fn write_text<D: Domain, Enc: DomainEncode<D>>(
     v: &Value<D>,
     write_annotations: bool,
     enc: &mut Enc,
 ) -> std::io::Result<String> {
     let mut sink = Vec::new();
-    write_text_into_domain(v, write_annotations, enc, &mut sink)?;
+    write_text_into(v, write_annotations, enc, &mut sink)?;
     Ok(String::from_utf8(sink).expect("valid UTF-8 from TextWriter"))
-}
-
-pub fn write_text<D: Domain>(
-    v: &Value<D>,
-    write_annotations: bool,
-) -> std::io::Result<String> {
-    write_text_domain(v, write_annotations, &mut D::Encode::default())
 }
 
 pub fn write_iovalue_text(
     v: &IOValue,
     write_annotations: bool,
 ) -> std::io::Result<String> {
-    write_text(v.into(), write_annotations)
+    write_text(v.into(), write_annotations, &mut IOValueDomainEncode)
 }
 
 #[cfg(test)]
@@ -320,10 +289,7 @@ mod test_domain {
         Two,
     }
 
-    impl Domain for Dom {
-        type Decode = DebugDomainCodec;
-        type Encode = DebugDomainCodec;
-    }
+    impl Domain for Dom {}
 
     impl std::str::FromStr for Dom {
         type Err = io::Error;
@@ -369,13 +335,13 @@ mod test_domain {
             vec![Value::new(SignedInteger::from(1)),
                  Value::embedded(Dom::One),
                  Value::new(SignedInteger::from(2))]);
-        assert_eq!(PackedWriter::encode(&value_deepcopy_via(&v, &mut dom_as_preserves).unwrap()).unwrap(),
+        assert_eq!(PackedWriter::encode_iovalue(&value_deepcopy_via(&v, &mut dom_as_preserves).unwrap().into()).unwrap(),
                    [0xb5,
                     0xb0, 0x01, 0x01,
                     0xb2, 0x04, 255, 255, 255, 255,
                     0xb0, 0x01, 0x02,
                     0x84]);
-        assert_eq!(PackedWriter::encode_domain(&mut DomCodec, &v).unwrap(),
+        assert_eq!(PackedWriter::encode(&mut DomCodec, &v).unwrap(),
                    [0xb5,
                     0xb0, 0x01, 0x01,
                     0x86, 0xb2, 0x04, 255, 255, 255, 255,
@@ -388,13 +354,13 @@ mod test_domain {
             vec![Value::new(SignedInteger::from(1)),
                  Value::embedded(Dom::Two),
                  Value::new(SignedInteger::from(2))]);
-        assert_eq!(PackedWriter::encode(&value_deepcopy_via(&v, &mut dom_as_preserves).unwrap()).unwrap(),
+        assert_eq!(PackedWriter::encode_iovalue(&value_deepcopy_via(&v, &mut dom_as_preserves).unwrap().into()).unwrap(),
                    [0xb5,
                     0xb0, 0x01, 0x01,
                     0xb3, 0x08, 68, 111, 109, 58, 58, 84, 119, 111,
                     0xb0, 0x01, 0x02,
                     0x84]);
-        assert_eq!(PackedWriter::encode_domain(&mut DomCodec, &v).unwrap(),
+        assert_eq!(PackedWriter::encode(&mut DomCodec, &v).unwrap(),
                    [0xb5,
                     0xb0, 0x01, 0x01,
                     0x86, 0xb3, 0x08, 68, 111, 109, 58, 58, 84, 119, 111,

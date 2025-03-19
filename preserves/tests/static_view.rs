@@ -8,7 +8,7 @@ static TEST_VALUE: &'static ValueObject<NoEmbedded> = &TEST_VIEW;
 
 #[test]
 fn static_view_data() -> Result<(), Box<dyn std::error::Error>> {
-    let v = packed::view::View::new::<IOValueDomainDecode>(TEST_DATA, None, true)?;
+    let v = packed::view::View::new_iovalue(TEST_DATA, true)?;
     let v = IOValue::new(v);
     assert!(v.is_sequence());
     assert_eq!(v.len(), 3);
@@ -21,14 +21,14 @@ fn static_view_data() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn static_view() -> Result<(), Box<dyn std::error::Error>> {
-    let v: Value<NoEmbedded> = read_packed(TEST_DATA, false)?;
+    let v: Value<NoEmbedded> = read_packed(TEST_DATA, false, &mut NoEmbeddedDomainCodec)?;
     assert_eq!(v.deref(), TEST_VIEW.deref());
     Ok(())
 }
 
 #[test]
 fn static_value() -> Result<(), Box<dyn std::error::Error>> {
-    let v: Value<NoEmbedded> = read_packed(TEST_DATA, false)?;
+    let v: Value<NoEmbedded> = read_packed(TEST_DATA, false, &mut NoEmbeddedDomainCodec)?;
     assert_eq!(v.deref(), TEST_VALUE);
     Ok(())
 }

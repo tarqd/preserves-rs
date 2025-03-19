@@ -56,7 +56,7 @@ pub struct TreeValueReader;
 
 impl<D: Domain> ValueImpl<D> for bool {
     fn owned_value(&self) -> Value<D> { Value::new(*self) }
-    fn write_domain(&self, w: &mut dyn Writer, __enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_bool(*self) }
+    fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_bool(*self) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::Boolean) }
     fn as_atom(&self) -> Option<Atom> { Some(Atom::Boolean(*self)) }
     fn as_boolean(&self) -> Option<bool> { Some(*self) }
@@ -66,7 +66,7 @@ macro_rules! value_impl_integer_type {
     ($t:ty, $write_method:ident) => {
         impl<D: Domain> ValueImpl<D> for $t {
             fn owned_value(&self) -> Value<D> { Value::new(*self) }
-            fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.$write_method(*self) }
+            fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.$write_method(*self) }
             fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::SignedInteger) }
             fn as_atom(&self) -> Option<Atom> {
                 Some(Atom::SignedInteger(Cow::Owned(SignedInteger::from(*self))))
@@ -92,7 +92,7 @@ value_impl_integer_type!(usize, write_usize);
 
 impl<D: Domain> ValueImpl<D> for SignedInteger {
     fn owned_value(&self) -> Value<D> { Value::new(self.clone()) }
-    fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_signed_integer(self) }
+    fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_signed_integer(self) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::SignedInteger) }
     fn as_atom(&self) -> Option<Atom> {
         Some(Atom::SignedInteger(Cow::Borrowed(self)))
@@ -126,7 +126,7 @@ impl From<Double> for f64 {
 
 impl<D: Domain> ValueImpl<D> for Double {
     fn owned_value(&self) -> Value<D> { Value::new(self.0) }
-    fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_f64(self.0) }
+    fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_f64(self.0) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::Double) }
     fn as_atom(&self) -> Option<Atom> { Some(Atom::Double(self.0)) }
     fn as_double(&self) -> Option<f64> { Some(self.0) }
@@ -134,7 +134,7 @@ impl<D: Domain> ValueImpl<D> for Double {
 
 impl<D: Domain> ValueImpl<D> for f64 {
     fn owned_value(&self) -> Value<D> { Value::new(*self) }
-    fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_f64(*self) }
+    fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_f64(*self) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::Double) }
     fn as_atom(&self) -> Option<Atom> { Some(Atom::Double(*self)) }
     fn as_double(&self) -> Option<f64> { Some(*self) }
@@ -142,7 +142,7 @@ impl<D: Domain> ValueImpl<D> for f64 {
 
 impl<D: Domain> ValueImpl<D> for &'static str {
     fn owned_value(&self) -> Value<D> { Value::new(self.to_string()) }
-    fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_string(self) }
+    fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_string(self) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::String) }
     fn as_atom(&self) -> Option<Atom> { Some(Atom::String(Cow::Borrowed(self))) }
     fn as_string(&self) -> Option<Cow<'_, str>> { Some(Cow::Borrowed(self)) }
@@ -150,7 +150,7 @@ impl<D: Domain> ValueImpl<D> for &'static str {
 
 impl<D: Domain> ValueImpl<D> for String {
     fn owned_value(&self) -> Value<D> { Value::new(self.clone()) }
-    fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_string(self) }
+    fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_string(self) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::String) }
     fn as_atom(&self) -> Option<Atom> { Some(Atom::String(Cow::Borrowed(self))) }
     fn as_string(&self) -> Option<Cow<'_, str>> { Some(Cow::Borrowed(self)) }
@@ -172,7 +172,7 @@ impl<T: AsRef<[u8]> + Clone + Debug> Bytes<T> {
 
 impl<T: AsRef<[u8]> + Clone + Debug + Sync + Send + 'static, D: Domain> ValueImpl<D> for Bytes<T> {
     fn owned_value(&self) -> Value<D> { Value::new(Bytes(self.0.as_ref().to_vec())) }
-    fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_bytes(self.0.as_ref()) }
+    fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_bytes(self.0.as_ref()) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::ByteString) }
     fn as_atom(&self) -> Option<Atom> { Some(Atom::ByteString(Cow::Borrowed(self.0.as_ref()))) }
     fn as_bytestring(&self) -> Option<Cow<'_, [u8]>> { Some(Cow::Borrowed(self.0.as_ref())) }
@@ -212,7 +212,7 @@ impl<'a> From<&'a str> for Symbol<String> {
 
 impl<T: AsRef<str> + Clone + Debug + Sync + Send + 'static, D: Domain> ValueImpl<D> for Symbol<T> {
     fn owned_value(&self) -> Value<D> { Value::new(Symbol(self.0.as_ref().to_string())) }
-    fn write_domain(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_symbol(self.0.as_ref()) }
+    fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_symbol(self.0.as_ref()) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::Symbol) }
     fn as_atom(&self) -> Option<Atom> { Some(Atom::Symbol(Cow::Borrowed(self.0.as_ref()))) }
     fn as_symbol(&self) -> Option<Cow<'_, str>> { Some(Cow::Borrowed(self.0.as_ref())) }
@@ -243,15 +243,15 @@ impl<D: Domain> ValueImpl<D> for Record<Value<D>> {
         Value::new(Record(self.0.clone()))
     }
 
-    fn write_domain(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
+    fn write(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
         w.start_record()?;
         let mut b = B::start(B::Item::RecordLabel);
         w.boundary(&b)?;
-        self.0[0].write_domain(w, enc)?;
+        self.0[0].write(w, enc)?;
         for e in &self.0[1..] {
             b.shift(Some(B::Item::RecordField));
             w.boundary(&b)?;
-            e.write_domain(w, enc)?;
+            e.write(w, enc)?;
         }
         b.shift(None);
         w.boundary(&b)?;
@@ -275,13 +275,13 @@ impl<D: Domain, V: ValueImpl<D> + Sync + Send + 'static> ValueImpl<D> for Vec<V>
         Value::new(self.iter().map(|v| v.owned_value()).collect::<Vec<_>>())
     }
 
-    fn write_domain(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
+    fn write(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
         w.start_sequence()?;
         let mut b = B::Type::default();
         for e in self.iter() {
             b.shift(Some(B::Item::SequenceValue));
             w.boundary(&b)?;
-            e.write_domain(w, enc)?;
+            e.write(w, enc)?;
         }
         b.shift(None);
         w.boundary(&b)?;
@@ -304,13 +304,13 @@ impl<D: Domain, E: Borrow<Value<D>> + Ord + Sync + Send + 'static> ValueImpl<D> 
         Value::new(ValueImpl::iter(self).collect::<Set<_>>())
     }
 
-    fn write_domain(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
+    fn write(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
         w.start_set()?;
         let mut b = B::Type::default();
         for e in self {
             b.shift(Some(B::Item::SetValue));
             w.boundary(&b)?;
-            e.borrow().write_domain(w, enc)?;
+            e.borrow().write(w, enc)?;
         }
         b.shift(None);
         w.boundary(&b)?;
@@ -333,16 +333,16 @@ impl<D: Domain, K: Borrow<Value<D>> + Ord + Sync + Send + 'static, V: ValueImpl<
         Value::new(self.entries().collect::<Map<_,_>>())
     }
 
-    fn write_domain(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
+    fn write(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
         w.start_dictionary()?;
         let mut b = B::Type::default();
         for (k, v) in self {
             b.shift(Some(B::Item::DictionaryKey));
             w.boundary(&b)?;
-            k.borrow().write_domain(w, enc)?;
+            k.borrow().write(w, enc)?;
             b.shift(Some(B::Item::DictionaryValue));
             w.boundary(&b)?;
-            v.write_domain(w, enc)?;
+            v.write(w, enc)?;
         }
         b.shift(None);
         w.boundary(&b)?;
@@ -384,7 +384,7 @@ impl<D: Domain> Embedded<D> {
 impl<D: Domain> ValueImpl<D> for Embedded<D> {
     fn owned_value(&self) -> Value<D> { Value::new(self.clone()) }
 
-    fn write_domain(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
+    fn write(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
         w.start_embedded()?;
         enc.encode_embedded(w, &self.0)?;
         w.end_embedded()
@@ -409,23 +409,23 @@ impl<D: Domain> Annotations<D> {
 impl<D: Domain> ValueImpl<D> for Annotations<D> {
     fn owned_value(&self) -> Value<D> { Value::new(self.clone()) }
 
-    fn write_domain(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
+    fn write(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
         if !self.1.is_empty() && w.should_write_annotations() {
             w.start_annotations()?;
             let mut b = B::Type::default();
             for ann in &self.1 {
                 b.shift(Some(B::Item::Annotation));
                 w.boundary(&b)?;
-                ann.write_domain(w, &mut IOValueDomainEncode)?;
+                ann.write(w, &mut IOValueDomainEncode)?;
             }
             b.shift(Some(B::Item::AnnotatedValue));
             w.boundary(&b)?;
-            self.0.write_domain(w, enc)?;
+            self.0.write(w, enc)?;
             b.shift(None);
             w.boundary(&b)?;
             w.end_annotations()
         } else {
-            self.0.write_domain(w, enc)
+            self.0.write(w, enc)
         }
     }
 
@@ -560,7 +560,7 @@ pub fn read<'de, R: Reader<'de> + ?Sized, D: Domain, Dec: DomainDecode<D>>(
 }
 
 impl<D: Domain> ValueReader<D> for TreeValueReader {
-    fn read_domain<'de, R: Reader<'de> + ?Sized, Dec: DomainDecode<D>>(
+    fn read<'de, R: Reader<'de> + ?Sized, Dec: DomainDecode<D>>(
         r: &mut R,
         read_annotations: bool,
         dec: &mut Dec,
@@ -574,6 +574,6 @@ impl IOValueReader for TreeValueReader {
         r: &mut R,
         read_annotations: bool,
     ) -> ReaderResult<IOValue> {
-        Self::read_domain(r, read_annotations, &mut IOValueDomainDecode).map(|v| v.into())
+        Self::read(r, read_annotations, &mut IOValueDomainDecode).map(|v| v.into())
     }
 }

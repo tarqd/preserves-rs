@@ -1,5 +1,7 @@
 use crate::Domain;
 use crate::DomainEncode;
+use crate::IOValue;
+use crate::IOValueDomainEncode;
 use crate::ValueObject;
 use crate::Writer;
 use crate::hex::HexFormatter;
@@ -43,26 +45,24 @@ impl TextWriter<&mut Vec<u8>> {
         let mut buf: Vec<u8> = Vec::new();
         let mut w = TextWriter::new(&mut buf);
         if f.alternate() { w.indentation = 4 }
-        v.write_domain(&mut w, enc)?;
+        v.write(&mut w, enc)?;
         f.write_str(std::str::from_utf8(&buf).expect("valid UTF-8 from TextWriter")).map_err(
             |_| io::Error::new(io::ErrorKind::Other, "could not append to Formatter"))
     }
 
-    pub fn encode_domain<D: Domain, Enc: DomainEncode<D>>(
+    pub fn encode<D: Domain, Enc: DomainEncode<D>>(
         enc: &mut Enc,
         v: &ValueObject<D>,
     ) -> io::Result<String> {
         let mut buf: Vec<u8> = Vec::new();
-        v.write_domain(&mut TextWriter::new(&mut buf), enc)?;
+        v.write(&mut TextWriter::new(&mut buf), enc)?;
         Ok(String::from_utf8(buf).expect("valid UTF-8 from TextWriter"))
     }
 
-    pub fn encode<D: Domain>(
-        v: &ValueObject<D>,
+    pub fn encode_iovalue<D: Domain>(
+        v: &IOValue,
     ) -> io::Result<String> {
-        let mut buf: Vec<u8> = Vec::new();
-        v.write(&mut TextWriter::new(&mut buf))?;
-        Ok(String::from_utf8(buf).expect("valid UTF-8 from TextWriter"))
+        Self::encode(&mut IOValueDomainEncode, v)
     }
 }
 

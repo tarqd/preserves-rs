@@ -1,19 +1,16 @@
 use criterion::{criterion_group, criterion_main, Criterion};
 use preserves::BinarySource;
-use preserves::BytesBinarySource;
 use preserves::IOBinarySource;
 use preserves::IOValue;
-use preserves::IOValueDomainDecode;
 use preserves::IOValueDomainEncode;
-use preserves::IOValueStream;
 use preserves::PackedWriter;
 use preserves::Reader;
 use preserves::Value;
 use preserves::ValueImpl;
-use preserves::ValueStream;
-use preserves::ViewValueReader;
-use preserves::packed::view::View;
-use preserves::packed::view::ViewStream;
+use preserves::View;
+use preserves::ViewStream;
+use preserves::read_all_iovalues;
+use preserves::read_all_iovalues_packed;
 use preserves::read_iovalue_packed;
 use std::fs::File;
 use std::io::Read;
@@ -35,7 +32,7 @@ pub fn bench_decoder_bytes_view(c: &mut Criterion) {
     fh.read_to_end(&mut bs).ok();
     let bs = Arc::from(bs);
     c.bench_function("(oo) view-decode samples.bin via bytes", |b| b.iter_with_large_drop(
-        || View::new::<IOValueDomainDecode>(Arc::clone(&bs), None, true).unwrap()));
+        || View::new_iovalue(Arc::clone(&bs), true).unwrap()));
 }
 
 pub fn bench_decoder_bytes_view_iovalue(c: &mut Criterion) {
@@ -44,7 +41,7 @@ pub fn bench_decoder_bytes_view_iovalue(c: &mut Criterion) {
     fh.read_to_end(&mut bs).ok();
     let bs = Arc::from(bs);
     c.bench_function("(oo) iovalue-view-decode samples.bin via bytes", |b| b.iter_with_large_drop(
-        || IOValue(View::new::<IOValueDomainDecode>(Arc::clone(&bs), None, true).unwrap().owned_value())));
+        || IOValue::new(View::new_iovalue(Arc::clone(&bs), true).unwrap().owned_value())));
 }
 
 pub fn bench_decoder_file(c: &mut Criterion) {
@@ -67,7 +64,7 @@ pub fn bench_encoder(c: &mut Criterion) {
     let mut fh = File::open("./tests/samples.bin").unwrap();
     let v = IOBinarySource::new(&mut fh).into_packed().next_iovalue(true).unwrap();
     c.bench_function("(oo) encode samples.bin", |b| b.iter_with_large_drop(
-        || PackedWriter::encode(&v).unwrap()));
+        || PackedWriter::encode_iovalue(&v).unwrap()));
 }
 
 pub fn bench_encoder_view(c: &mut Criterion) {
@@ -75,9 +72,9 @@ pub fn bench_encoder_view(c: &mut Criterion) {
     let mut bs = vec![];
     fh.read_to_end(&mut bs).ok();
     let bs = Arc::from(bs);
-    let v = IOValue::new(View::new::<IOValueDomainDecode>(Arc::clone(&bs), None, true).unwrap());
+    let v = IOValue::new(View::new_iovalue(Arc::clone(&bs), true).unwrap());
     c.bench_function("(oo) view-encode samples.bin", |b| b.iter_with_large_drop(
-        || PackedWriter::encode(&v).unwrap()));
+        || PackedWriter::encode_iovalue(&v).unwrap()));
 }
 
 pub fn large_testdata_decoder_with_ann(c: &mut Criterion) {
@@ -86,9 +83,7 @@ pub fn large_testdata_decoder_with_ann(c: &mut Criterion) {
         let mut bs = vec![];
         fh.read_to_end(&mut bs).ok();
         b.iter(|| {
-            let src = BytesBinarySource::new(&bs[..]);
-            let mut r = IOValueStream::new(src.into_packed()).read_annotations(true);
-            while let Some(Ok(_)) = r.next() {}
+            read_all_iovalues_packed(&bs, true)
         })
     });
 }
@@ -99,9 +94,7 @@ pub fn large_testdata_decoder_without_ann(c: &mut Criterion) {
         let mut bs = vec![];
         fh.read_to_end(&mut bs).ok();
         b.iter(|| {
-            let src = BytesBinarySource::new(&bs[..]);
-            let mut r = IOValueStream::new(src.into_packed()).read_annotations(false);
-            while let Some(Ok(_)) = r.next() {}
+            read_all_iovalues_packed(&bs, false)
         })
     });
 }
@@ -110,13 +103,13 @@ pub fn large_testdata_encoder(c: &mut Criterion) {
     c.bench_function("(oo) encode testdata.bin", |b| {
         let mut fh = io::BufReader::new(File::open("benches/testdata.bin").unwrap());
         let src = IOBinarySource::new(&mut fh);
-        let vs = ValueStream::<_, _, ViewValueReader>::new(src.into_packed()).read_annotations(true).read_all().unwrap();
+        let vs = read_all_iovalues(src.into_packed(), true).unwrap();
         b.iter_with_large_drop(|| {
             let mut bs = vec![];
             let mut w = PackedWriter::new(&mut bs);
             let mut enc = IOValueDomainEncode;
             for v in &vs {
-                v.write_domain(&mut w, &mut enc).unwrap();
+                v.write(&mut w, &mut enc).unwrap();
             }
             bs
         })
@@ -128,9 +121,9 @@ pub fn large_testdata_decoder_view(c: &mut Criterion) {
         let mut fh = File::open("benches/testdata.bin").unwrap();
         let mut bs = vec![];
         fh.read_to_end(&mut bs).ok();
-        let bs = Arc::from(bs);
+        let bs = Arc::<[u8]>::from(bs);
         b.iter(|| {
-            let mut r = ViewStream::<IOValue, _>::new(Arc::clone(&bs), None, true);
+            let mut r = ViewStream::new_iovalues(Arc::clone(&bs), true);
             while let Some(Ok(_)) = r.next() {}
         })
     });
@@ -141,9 +134,9 @@ pub fn large_testdata_decoder_view_clone(c: &mut Criterion) {
         let mut fh = File::open("benches/testdata.bin").unwrap();
         let mut bs = vec![];
         fh.read_to_end(&mut bs).ok();
-        let bs = Arc::from(bs);
+        let bs = Arc::<[u8]>::from(bs);
         b.iter(|| {
-            let mut r = ViewStream::<IOValue, _>::new(Arc::clone(&bs), None, true);
+            let mut r = ViewStream::new_iovalues(Arc::clone(&bs), true);
             while let Some(Ok(v)) = r.next() {
                 v.owned_value();
             }
@@ -156,9 +149,9 @@ pub fn large_testdata_decoder_view_deepcopy(c: &mut Criterion) {
         let mut fh = File::open("benches/testdata.bin").unwrap();
         let mut bs = vec![];
         fh.read_to_end(&mut bs).ok();
-        let bs = Arc::from(bs);
+        let bs = Arc::<[u8]>::from(bs);
         b.iter(|| {
-            let mut r = ViewStream::<IOValue, _>::new(Arc::clone(&bs), None, true);
+            let mut r = ViewStream::new_iovalues(Arc::clone(&bs), true);
             while let Some(Ok(v)) = r.next() {
                 preserves::value_deepcopy(&Value::new(v));
             }
@@ -171,13 +164,13 @@ pub fn large_testdata_encoder_view(c: &mut Criterion) {
         let mut fh = io::BufReader::new(File::open("benches/testdata.bin").unwrap());
         let mut bs = vec![];
         fh.read_to_end(&mut bs).ok();
-        let vs = ViewStream::<IOValue, _>::new(Arc::from(bs), None, true).collect::<Result<Vec<_>, _>>().unwrap();
+        let vs = read_all_iovalues_packed(&bs, true).unwrap();
         b.iter_with_large_drop(|| {
             let mut bs = vec![];
             let mut w = PackedWriter::new(&mut bs);
             let mut enc = IOValueDomainEncode;
             for v in &vs {
-                v.write_domain(&mut w, &mut enc).unwrap();
+                v.write(&mut w, &mut enc).unwrap();
             }
             bs
         })
@@ -189,15 +182,13 @@ pub fn large_testdata_encoder_view_clone(c: &mut Criterion) {
         let mut fh = io::BufReader::new(File::open("benches/testdata.bin").unwrap());
         let mut bs = vec![];
         fh.read_to_end(&mut bs).ok();
-        let vs = ViewStream::<IOValue, _>::new(Arc::from(bs), None, true)
-            .map(|v| v.map(|v| v.owned_value()))
-            .collect::<Result<Vec<_>, _>>().unwrap();
+        let vs = read_all_iovalues_packed(&bs, true).unwrap();
         b.iter_with_large_drop(|| {
             let mut bs = vec![];
             let mut w = PackedWriter::new(&mut bs);
             let mut enc = IOValueDomainEncode;
             for v in &vs {
-                v.write_domain(&mut w, &mut enc).unwrap();
+                v.write(&mut w, &mut enc).unwrap();
             }
             bs
         })
@@ -209,15 +200,15 @@ pub fn large_testdata_encoder_view_deepcopy(c: &mut Criterion) {
         let mut fh = io::BufReader::new(File::open("benches/testdata.bin").unwrap());
         let mut bs = vec![];
         fh.read_to_end(&mut bs).ok();
-        let vs = ViewStream::<IOValue, _>::new(Arc::from(bs), None, true)
-            .map(|v| v.map(|v| preserves::value_deepcopy(&Value::new(v))))
-            .collect::<Result<Vec<_>, _>>().unwrap();
+        let vs = read_all_iovalues_packed(&bs, true).unwrap().iter()
+            .map(|v| preserves::value_deepcopy(&Value::new(v)))
+            .collect::<Vec<_>>();
         b.iter_with_large_drop(|| {
             let mut bs = vec![];
             let mut w = PackedWriter::new(&mut bs);
             let mut enc = IOValueDomainEncode;
             for v in &vs {
-                v.write_domain(&mut w, &mut enc).unwrap();
+                v.write(&mut w, &mut enc).unwrap();
             }
             bs
         })

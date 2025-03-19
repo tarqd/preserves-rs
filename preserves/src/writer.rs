@@ -88,7 +88,7 @@ pub fn write_value<D: Domain, V: ValueImpl<D> + ?Sized>(
             for ann in &anns[..] {
                 annotation_b.shift(Some(B::Item::Annotation));
                 w.boundary(&annotation_b)?;
-                ann.write_domain(w, &mut IOValueDomainEncode)?;
+                ann.write(w, &mut IOValueDomainEncode)?;
             }
             annotation_b.shift(Some(B::Item::AnnotatedValue));
             w.boundary(&annotation_b)?;
@@ -112,11 +112,11 @@ pub fn write_value<D: Domain, V: ValueImpl<D> + ?Sized>(
                 w.start_record()?;
                 let mut b = B::start(B::Item::RecordLabel);
                 w.boundary(&b)?;
-                v.label().write_domain(w, enc)?;
+                v.label().write(w, enc)?;
                 for e in v.iter() {
                     b.shift(Some(B::Item::RecordField));
                     w.boundary(&b)?;
-                    e.write_domain(w, enc)?;
+                    e.write(w, enc)?;
                 }
                 b.shift(None);
                 w.boundary(&b)?;
@@ -128,7 +128,7 @@ pub fn write_value<D: Domain, V: ValueImpl<D> + ?Sized>(
                 for e in v.iter() {
                     b.shift(Some(B::Item::SequenceValue));
                     w.boundary(&b)?;
-                    e.write_domain(w, enc)?;
+                    e.write(w, enc)?;
                 }
                 b.shift(None);
                 w.boundary(&b)?;
@@ -140,7 +140,7 @@ pub fn write_value<D: Domain, V: ValueImpl<D> + ?Sized>(
                 for e in v.iter() {
                     b.shift(Some(B::Item::SetValue));
                     w.boundary(&b)?;
-                    e.write_domain(w, enc)?;
+                    e.write(w, enc)?;
                 }
                 b.shift(None);
                 w.boundary(&b)?;
@@ -152,10 +152,10 @@ pub fn write_value<D: Domain, V: ValueImpl<D> + ?Sized>(
                 for (k, v) in v.entries() {
                     b.shift(Some(B::Item::DictionaryKey));
                     w.boundary(&b)?;
-                    k.write_domain(w, enc)?;
+                    k.write(w, enc)?;
                     b.shift(Some(B::Item::DictionaryValue));
                     w.boundary(&b)?;
-                    v.write_domain(w, enc)?;
+                    v.write(w, enc)?;
                 }
                 b.shift(None);
                 w.boundary(&b)?;

@@ -51,7 +51,7 @@ mod decoder_tests {
     #[test] fn multiple_values_buf_advanced() {
         let buf = &b"\xb4\xb3\x04Ping\x84\xb4\xb3\x04Pong\x84"[..];
         assert_eq!(buf.len(), 16);
-        let mut d = IOValueStream::new(BytesBinarySource::new(&buf).into_packed());
+        let mut d = IOValueStream::<_, ViewValueReader>::new(BytesBinarySource::new(&buf).into_packed());
         assert_eq!(d.reader.source.index, 0);
         assert_eq!(d.next().unwrap().unwrap(), IOValue::record(IOValue::symbol("Ping"), vec![]).into());
         assert_eq!(d.reader.source.index, 8);
@@ -247,7 +247,7 @@ mod serde_tests {
         println!("== y: {:#?}", &y);
         assert_eq!(v, y);
 
-        let v_bytes_1 = PackedWriter::encode(&w).unwrap();
+        let v_bytes_1 = PackedWriter::encode_iovalue(&w).unwrap();
         println!("== w bytes = {:?}", v_bytes_1);
         assert_eq!(expected_bytes, v_bytes_1);
 

@@ -33,14 +33,12 @@ pub type IOValueImpl = Value<IOValue>;
 
 unsafe impl TransparentWrapper<IOValueImpl> for IOValue {}
 
-impl Domain for IOValue {
-    type Decode = IOValueDomainDecode;
-    type Encode = IOValueDomainEncode;
-}
+impl Domain for IOValue {}
 
 impl Debug for IOValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        IOValue::peel_ref(self).fmt(f)
+        crate::TextWriter::fmt_value(f, &mut IOValueDomainEncode, self)
+            .map_err(|_| std::fmt::Error)
     }
 }
 
@@ -130,8 +128,8 @@ impl<'r> From<&'r IOValue> for &'r IOValueImpl {
 }
 
 impl ValueImpl<IOValue> for IOValue {
-    fn write_domain(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<IOValue>) -> io::Result<()> {
-        self.0.write_domain(w, enc)
+    fn write(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<IOValue>) -> io::Result<()> {
+        self.0.write(w, enc)
     }
 
     fn owned_value(&self) -> Value<IOValue> {

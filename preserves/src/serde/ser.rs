@@ -1,3 +1,4 @@
+use crate::IOValueDomainEncode;
 use crate::ValueImpl;
 use crate::Writer;
 use crate::boundary as B;
@@ -158,7 +159,7 @@ impl<'a, 'w, W: Writer> serde::Serializer for &'a mut Serializer<'w, W> {
         Result<Self::Ok> where T: Serialize
     {
         match super::value::magic::receive_output_value(name, value) {
-            Some(v) => Ok(v.write(self.write)?),
+            Some(v) => Ok(v.write(self.write, &mut IOValueDomainEncode)?),
             None => {
                 // TODO: This is apparently discouraged, and we should apparently just serialize `value`?
                 self.write.start_record()?;

@@ -2,7 +2,7 @@ TESTARGS=--lib --bins --examples --tests
 
 # cargo install cargo-watch
 watch:
-	cargo watch -c -x 'test $(TESTARGS) -- --nocapture'
+	cargo watch -c -x 'test $(TESTARGS) --all-features -- --nocapture'
 
 test:
 	cargo test $(TESTARGS) -- --nocapture

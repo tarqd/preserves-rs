@@ -7,18 +7,15 @@ use std::hash::Hash;
 use std::hash::Hasher;
 use std::io;
 use std::ops::Deref;
-use std::str::FromStr;
 use std::sync::Arc;
 
 use crate::Atom;
 use crate::AtomClass;
 use crate::Bytes;
 use crate::CompoundClass;
-use crate::DefaultDomainCodec;
 use crate::Domain;
 use crate::DomainEncode;
 use crate::Embedded;
-use crate::Error;
 use crate::ExpectedKind;
 use crate::IOValue;
 use crate::Map;
@@ -27,9 +24,7 @@ use crate::Record;
 use crate::Set;
 use crate::SignedInteger;
 use crate::Symbol;
-use crate::TreeValueReader;
 use crate::ValueClass;
-use crate::ValueReader;
 use crate::Writer;
 use crate::signed_integer::OutOfRange;
 use crate::write_value;
@@ -42,12 +37,8 @@ pub struct Value<D>(pub Arc<ValueObject<D>>);
 pub type ValueObject<D> = dyn ValueImpl<D> + Sync + Send;
 
 pub trait ValueImpl<D: Domain> {
-    fn write_domain(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
+    fn write(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> {
         write_value(w, self, enc)
-    }
-
-    fn write(&self, w: &mut dyn Writer) -> io::Result<()> {
-        self.write_domain(w, &mut DefaultDomainCodec)
     }
 
     fn owned_value(&self) -> Value<D>;
@@ -176,6 +167,26 @@ pub trait ValueImpl<D: Domain> {
             ValueClass::Compound(_) => self.iter().collect(),
         }
     }
+
+    /// Calls `f` once for each (recursively) embedded [D] value in `self`.
+    /// Does not consider any embedded [IOValue]s in reachable annotations.
+    fn foreach_embedded(&self, f: &mut dyn FnMut(&D) -> Result<(), ()>) -> Result<(), ()>
+    {
+        match self.value_class() {
+            ValueClass::Atomic(_) => (),
+            ValueClass::Compound(CompoundClass::Record) |
+            ValueClass::Compound(CompoundClass::Sequence) |
+            ValueClass::Compound(CompoundClass::Set) => for v in self.iter() {
+                v.foreach_embedded(f)?;
+            },
+            ValueClass::Compound(CompoundClass::Dictionary) => for (k, v) in self.entries() {
+                k.foreach_embedded(f)?;
+                v.foreach_embedded(f)?;
+            },
+            ValueClass::Embedded => f(self.as_embedded().as_ref().unwrap())?,
+        }
+        Ok(())
+    }
 }
 
 impl<D: Domain> Deref for Value<D> {
@@ -183,14 +194,6 @@ impl<D: Domain> Deref for Value<D> {
 
     fn deref(&self) -> &Self::Target {
         self.0.deref()
-    }
-}
-
-impl<Err: Into<Error>, D: Domain + FromStr<Err = Err>> FromStr for Value<D> {
-    type Err = Error;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        TreeValueReader::read_text(s, true)
     }
 }
 
@@ -228,7 +231,7 @@ impl<D: Domain> Value<D> {
 }
 
 impl<D: Domain> ValueImpl<D> for Value<D> {
-    fn write_domain(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> { self.deref().write_domain(w, enc) }
+    fn write(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> { self.deref().write(w, enc) }
     fn owned_value(&self) -> Value<D> { self.clone() }
     fn value_class(&self) -> ValueClass { self.deref().value_class() }
     fn as_atom(&self) -> Option<Atom> { self.deref().as_atom() }
@@ -460,7 +463,7 @@ macro_rules! impl_value_methods {
     ( $d:ident, { $($gdecls:tt)* }, $t:ty) => {
         impl< $($gdecls)* > std::fmt::Debug for $t {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                crate::TextWriter::fmt_value::<$d, _>(f, &mut crate::DefaultDomainCodec, self)
+                crate::TextWriter::fmt_value::<$d, _>(f, &mut crate::DebugDomainCodec, self)
                     .map_err(|_| std::fmt::Error)
             }
         }

@@ -8,9 +8,10 @@ use std::io::Write;
 use super::constants::Tag;
 
 use crate::boundary as B;
-use crate::DefaultDomainCodec;
 use crate::Domain;
 use crate::DomainEncode;
+use crate::IOValue;
+use crate::IOValueDomainEncode;
 use crate::ValueObject;
 use crate::Writer;
 
@@ -47,18 +48,18 @@ pub struct PackedWriter<W: io::Write> {
 
 impl PackedWriter<&mut Vec<u8>> {
     #[inline(always)]
-    pub fn encode_domain<D: Domain, Enc: DomainEncode<D>>(
+    pub fn encode<D: Domain, Enc: DomainEncode<D>>(
         enc: &mut Enc,
         v: &ValueObject<D>,
     ) -> io::Result<Vec<u8>> {
         let mut buf: Vec<u8> = Vec::new();
-        v.write_domain(&mut PackedWriter::new(&mut buf), enc)?;
+        v.write(&mut PackedWriter::new(&mut buf), enc)?;
         Ok(buf)
     }
 
     #[inline(always)]
-    pub fn encode<D: Domain>(v: &ValueObject<D>) -> io::Result<Vec<u8>> {
-        Self::encode_domain(&mut DefaultDomainCodec, v)
+    pub fn encode_iovalue(v: &IOValue) -> io::Result<Vec<u8>> {
+        Self::encode(&mut IOValueDomainEncode, v)
     }
 }
 

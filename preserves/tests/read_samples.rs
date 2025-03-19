@@ -26,7 +26,7 @@ fn read_samples_view() -> Result<(), Box<dyn std::error::Error>> {
     let mut fh = std::fs::File::open("./tests/samples.bin")?;
     let mut contents = Vec::new();
     fh.read_to_end(&mut contents)?;
-    let v = packed::view::View::new::<IOValueDomainDecode>(Arc::from(contents), None, true)?;
+    let v = packed::view::View::new_iovalue(Arc::from(contents), true)?;
     IOValue::new(v);
     Ok(())
 }

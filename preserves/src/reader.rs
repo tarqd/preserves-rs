@@ -8,7 +8,6 @@ use crate::Atom;
 use crate::BinarySource;
 use crate::BytesBinarySource;
 use crate::CompoundClass;
-use crate::DefaultDomainCodec;
 use crate::Domain;
 use crate::DomainDecode;
 use crate::IOValue;
@@ -39,7 +38,7 @@ pub enum FullToken<'de> {
 }
 
 pub trait ValueReader<D: Domain> {
-    fn read_domain<'de, R: Reader<'de> + ?Sized, Dec: DomainDecode<D>>(
+    fn read<'de, R: Reader<'de> + ?Sized, Dec: DomainDecode<D>>(
         r: &mut R,
         read_annotations: bool,
         dec: &mut Dec,
@@ -47,41 +46,20 @@ pub trait ValueReader<D: Domain> {
 
     //---------------------------------------------------------------------------
 
-    fn read_text_domain<Dec: DomainDecode<D>>(
+    fn read_text<Dec: DomainDecode<D>>(
         s: &str,
         read_annotations: bool,
         dec: &mut Dec,
     ) -> ReaderResult<Value<D>> {
-        Ok(Self::read_domain(&mut BytesBinarySource::new(s.as_bytes()).text(), read_annotations, dec)?)
+        Ok(Self::read(&mut BytesBinarySource::new(s.as_bytes()).text(), read_annotations, dec)?)
     }
 
-    fn read_text(
-        s: &str,
-        read_annotations: bool,
-    ) -> ReaderResult<Value<D>> {
-        Self::read_text_domain(s, read_annotations, &mut DefaultDomainCodec)
-    }
-
-    fn read_packed_domain<Dec: DomainDecode<D>>(
+    fn read_packed<Dec: DomainDecode<D>>(
         bs: &[u8],
         read_annotations: bool,
         dec: &mut Dec,
     ) -> ReaderResult<Value<D>> {
-        Ok(Self::read_domain(&mut BytesBinarySource::new(bs).packed(), read_annotations, dec)?)
-    }
-
-    fn read_packed(
-        bs: &[u8],
-        read_annotations: bool,
-    ) -> ReaderResult<Value<D>> {
-        Self::read_packed_domain(bs, read_annotations, &mut DefaultDomainCodec)
-    }
-
-    fn read<'de, R: Reader<'de> + ?Sized>(
-        r: &mut R,
-        read_annotations: bool,
-    ) -> ReaderResult<Value<D>> {
-        Self::read_domain(r, read_annotations, &mut D::Decode::default())
+        Ok(Self::read(&mut BytesBinarySource::new(bs).packed(), read_annotations, dec)?)
     }
 }
 
@@ -155,16 +133,12 @@ pub trait Reader<'de> {
         Ok(self.peek_class()?.is_some())
     }
 
-    fn next<D: Domain>(&mut self, read_annotations: bool) -> ReaderResult<Value<D>> {
-        Self::ValueReader::read(self, read_annotations)
-    }
-
-    fn next_domain<D: Domain, Dec: DomainDecode<D>>(
+    fn next<D: Domain, Dec: DomainDecode<D>>(
         &mut self,
         read_annotations: bool,
         dec: &mut Dec,
     ) -> ReaderResult<Value<D>> {
-        Self::ValueReader::read_domain(self, read_annotations, dec)
+        Self::ValueReader::read(self, read_annotations, dec)
     }
 
     fn next_iovalue(&mut self, read_annotations: bool) -> ReaderResult<IOValue> {
@@ -317,19 +291,21 @@ fn check_out_of_range<'de, R: Reader<'de> + ?Sized, T: for<'i> TryFrom<&'i Signe
     Ok(T::try_from(i.as_ref()).map_err(|e| r.wrap_syntax_error(SyntaxError::NumberOutOfRange(e.0)))?)
 }
 
-pub struct ValueStream<'de, R: Reader<'de>, D: Domain, VR: ValueReader<D>> {
+pub struct ValueStream<'de, 'dec, R: Reader<'de>, D: Domain, VR: ValueReader<D>, Dec: DomainDecode<D>> {
     pub reader: R,
     pub read_annotations: bool,
+    pub dec: &'dec mut Dec,
     phantom: PhantomData<&'de (D, VR)>,
 }
 
-pub type IOValueStream<'de, R> = ValueStream<'de, R, IOValue, <R as Reader<'de>>::ValueReader<IOValue>>;
-
-impl<'de, R: Reader<'de>, D: Domain, VR: ValueReader<D>> ValueStream<'de, R, D, VR> {
-    pub fn new(reader: R) -> Self {
+impl<'de, 'dec, R: Reader<'de>, D: Domain, VR: ValueReader<D>, Dec: DomainDecode<D>>
+    ValueStream<'de, 'dec, R, D, VR, Dec>
+{
+    pub fn new(reader: R, dec: &'dec mut Dec) -> Self {
         ValueStream {
             reader,
             read_annotations: true,
+            dec,
             phantom: PhantomData,
         }
     }
@@ -344,19 +320,51 @@ impl<'de, R: Reader<'de>, D: Domain, VR: ValueReader<D>> ValueStream<'de, R, D, 
     }
 }
 
-impl<'de, R: Reader<'de>, VR: ValueReader<IOValue>> ValueStream<'de, R, IOValue, VR> {
-    pub fn read_all_iovalues(&mut self) -> ReaderResult<Vec<IOValue>> {
-        self.map(|r| r.map(|v| v.into())).collect()
-    }
-}
-
-impl<'de, R: Reader<'de>, D: Domain, VR: ValueReader<D>> Iterator for ValueStream<'de, R, D, VR> {
+impl<'de, 'dec, R: Reader<'de>, D: Domain, VR: ValueReader<D>, Dec: DomainDecode<D>>
+    Iterator for ValueStream<'de, 'dec, R, D, VR, Dec>
+{
     type Item = ReaderResult<Value<D>>;
 
     fn next(&mut self) -> Option<Self::Item> {
         match self.reader.has_next() {
             Err(e) => Some(Err(e)),
-            Ok(true) => Some(VR::read(&mut self.reader, self.read_annotations)),
+            Ok(true) => Some(VR::read(&mut self.reader, self.read_annotations, self.dec)),
+            Ok(false) => None,
+        }
+    }
+}
+
+pub struct IOValueStream<'de, R: Reader<'de>, VR: IOValueReader> {
+    pub reader: R,
+    pub read_annotations: bool,
+    phantom: PhantomData<&'de VR>,
+}
+
+impl<'de, R: Reader<'de>, VR: IOValueReader> IOValueStream<'de, R, VR> {
+    pub fn new(reader: R) -> Self {
+        IOValueStream {
+            reader,
+            read_annotations: true,
+            phantom: PhantomData,
+        }
+    }
+
+    pub fn read_annotations(mut self, read_annotations: bool) -> Self {
+        self.read_annotations = read_annotations;
+        self
+    }
+
+    pub fn read_all(&mut self) -> ReaderResult<Vec<IOValue>> {
+        self.collect()
+    }
+}
+impl<'de, R: Reader<'de>, VR: IOValueReader> Iterator for IOValueStream<'de, R, VR> {
+    type Item = ReaderResult<IOValue>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        match self.reader.has_next() {
+            Err(e) => Some(Err(e)),
+            Ok(true) => Some(VR::read_iovalue(&mut self.reader, self.read_annotations)),
             Ok(false) => None,
         }
     }
