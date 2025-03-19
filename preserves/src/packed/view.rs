@@ -29,7 +29,6 @@ use crate::ValueObject;
 use crate::ValueReader;
 use crate::Writer;
 use crate::error::SyntaxError;
-use crate::error::io_eof;
 use crate::reader::NextToken;
 use crate::reader::ReaderResult;
 use crate::value_eq;
@@ -68,7 +67,7 @@ struct Indexer<'de, 'dec, D: Domain, Dec: DomainDecode<D>> {
 fn at(packed: &[u8], i: usize) -> ReaderResult<u8> {
     match packed.get(i) {
         Some(v) => Ok(*v),
-        None => Err(io_eof().at(None)),
+        None => Err(SyntaxError::eof().at(None)),
     }
 }
 
@@ -293,7 +292,7 @@ impl<D: Domain, P: Packed> View<D, P> {
         let value_start = indexer.offset;
         indexer.skip_value()?;
         let value_end = indexer.offset;
-        if value_end > packed.len() { Err(io_eof().at(None))? }
+        if value_end > packed.len() { Err(SyntaxError::eof().at(None))? }
         let index = indexer.index.and_then(|i| i.embedded_index());
         Ok(View::mk(packed,
                     index,

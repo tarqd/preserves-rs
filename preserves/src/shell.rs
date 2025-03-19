@@ -26,7 +26,6 @@ use crate::ValueReader;
 use crate::Writer;
 use crate::boundary as B;
 use crate::error::SyntaxError;
-use crate::error::io_eof;
 use crate::reader::ReaderResult;
 
 pub use std::collections::BTreeSet as Set;
@@ -487,8 +486,8 @@ pub fn read<'de, R: Reader<'de> + ?Sized, D: Domain, Dec: DomainDecode<D>>(
     dec: &mut Dec,
 ) -> ReaderResult<Value<D>> {
     let (anns, v) = match read_annotations {
-        true => TreeValueReader::gather_annotations(r)?.ok_or_else(|| r.wrap_syntax_error(io_eof()))?,
-        false => (Vec::new(), r.skip_annotations()?.ok_or_else(|| r.wrap_syntax_error(io_eof()))?),
+        true => TreeValueReader::gather_annotations(r)?.ok_or_else(|| r.wrap_syntax_error(SyntaxError::eof()))?,
+        false => (Vec::new(), r.skip_annotations()?.ok_or_else(|| r.wrap_syntax_error(SyntaxError::eof()))?),
     };
     let value: Value<D> = match v {
         ValueClass::Atomic(a) => match a {

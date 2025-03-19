@@ -5,7 +5,6 @@ use crate::ValueClass;
 use crate::error::Error;
 use crate::error::ExpectedKind;
 use crate::error::SyntaxError;
-use crate::error::io_eof;
 
 use crate::hex;
 
@@ -399,7 +398,7 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
         self.skip_annotations()?;
         self.prime_classification_cache()?;
         match self.classification_cache.pop_front() {
-            None => Err(self.wrap_syntax_error(io_eof())),
+            None => Err(self.wrap_syntax_error(SyntaxError::eof())),
             Some(a) => match a {
                 Classification::Atom(a) => Ok(a),
                 Classification::Compound(_) => Err(self.syntax_error("Unexpected compound value"))?,

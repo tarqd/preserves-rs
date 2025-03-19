@@ -73,6 +73,16 @@ impl std::fmt::Display for Error {
     }
 }
 
+impl Error {
+    pub fn is_eof(&self) -> bool {
+        match self {
+            Error::Io(i) if i.kind() == io::ErrorKind::UnexpectedEof => true,
+            Error::Io(_) => false,
+            Error::SyntaxError { position: _, detail } => detail.is_eof(),
+        }
+    }
+}
+
 impl SyntaxError {
     pub fn at(self, position: Option<usize>) -> Error {
         Error::SyntaxError { position, detail: self }
@@ -81,10 +91,14 @@ impl SyntaxError {
     pub fn new(position: Option<usize>, s: &str) -> Error {
         SyntaxError::Message(s.to_string()).at(position)
     }
+
+    pub fn is_eof(&self) -> bool {
+        matches!(self, SyntaxError::Unexpected(UnexpectedKind::Eof))
+    }
+
+    pub fn eof() -> Self {
+        SyntaxError::Unexpected(UnexpectedKind::Eof)
+    }
 }
 
 impl std::error::Error for Error {}
-
-pub fn io_eof() -> SyntaxError {
-    SyntaxError::Unexpected(UnexpectedKind::Eof)
-}

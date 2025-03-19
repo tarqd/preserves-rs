@@ -20,7 +20,6 @@ use crate::error::Error;
 use crate::error::SyntaxError;
 use crate::error::ExpectedKind;
 use crate::error::UnexpectedKind;
-use crate::error::io_eof;
 use crate::signed_integer::OutOfRange;
 
 pub type ReaderResult<T> = std::result::Result<T, Error>;
@@ -207,7 +206,7 @@ pub trait Reader<'de> {
 
     fn skip_value(&mut self) -> ReaderResult<()> {
         // TODO efficient skipping in specific impls of this trait
-        match self.skip_annotations()?.ok_or_else(|| self.wrap_syntax_error(io_eof()))? {
+        match self.skip_annotations()?.ok_or_else(|| self.wrap_syntax_error(SyntaxError::eof()))? {
             ValueClass::Atomic(_) => self.skip_atom(),
             ValueClass::Embedded => {
                 self.open_embedded()?;

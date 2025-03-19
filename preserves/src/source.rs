@@ -1,5 +1,4 @@
 use crate::error::SyntaxError;
-use crate::error::io_eof;
 use crate::reader::ReaderResult;
 
 use std::borrow::Cow;
@@ -21,7 +20,7 @@ pub trait BinarySource<'de> {
 
     #[inline(always)]
     fn peek_noeof(&mut self) -> ReaderResult<u8> {
-        self.peek()?.ok_or_else(|| self.wrap_syntax_error(io_eof()))
+        self.peek()?.ok_or_else(|| self.wrap_syntax_error(SyntaxError::eof()))
     }
 
     #[inline(always)]
@@ -195,7 +194,7 @@ impl<'de> BinarySource<'de> for BytesBinarySource<'de> {
     #[inline(always)]
     fn discard(&mut self, count: u64) -> ReaderResult<()> {
         if (self.index + count) as usize > self.bytes.len() {
-            Err(self.wrap_syntax_error(io_eof()))
+            Err(self.wrap_syntax_error(SyntaxError::eof()))
         } else {
             self.index += count;
             Ok(())
@@ -207,7 +206,7 @@ impl<'de> BinarySource<'de> for BytesBinarySource<'de> {
         let base = self.index as usize;
         let limit = base + count as usize;
         if limit > self.bytes.len() {
-            Err(self.wrap_syntax_error(io_eof()))
+            Err(self.wrap_syntax_error(SyntaxError::eof()))
         } else {
             let bs = &self.bytes[base..limit];
             self.index += count;
@@ -221,7 +220,7 @@ impl<'de> BinarySource<'de> for BytesBinarySource<'de> {
         let count = bs.len();
         let limit = base + count;
         if limit > self.bytes.len() {
-            Err(self.wrap_syntax_error(io_eof()))
+            Err(self.wrap_syntax_error(SyntaxError::eof()))
         } else {
             bs.copy_from_slice(&self.bytes[base..limit]);
             self.index += count as u64;
