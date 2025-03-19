@@ -8,8 +8,12 @@ test:
 	cargo test $(TESTARGS) -- --nocapture
 	cargo test $(TESTARGS) --all-features -- --nocapture
 
+# to compare: cargo bench --benches -- --load-baseline SOMETHING --baseline main
 bench: benches/testdata.bin
-	cargo bench --benches
+	cargo bench --benches -- --save-baseline $$(git branch --show-current)
+
+compare-to-main:
+	cargo bench --benches -- --load-baseline $$(git branch --show-current) --baseline main
 
 .INTERMEDIATE: benches/testdata.bin
 benches/testdata.bin: benches/testdata.bin.gz
