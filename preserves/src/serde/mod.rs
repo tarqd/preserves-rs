@@ -51,13 +51,13 @@ mod decoder_tests {
     #[test] fn multiple_values_buf_advanced() {
         let buf = &b"\xb4\xb3\x04Ping\x84\xb4\xb3\x04Pong\x84"[..];
         assert_eq!(buf.len(), 16);
-        let mut d = IOValueStream::<_, ViewValueReader>::new(BytesBinarySource::new(&buf).into_packed());
-        assert_eq!(d.reader.source.index, 0);
-        assert_eq!(d.next().unwrap().unwrap(), IOValue::record(IOValue::symbol("Ping"), vec![]).into());
-        assert_eq!(d.reader.source.index, 8);
-        assert_eq!(d.next().unwrap().unwrap(), IOValue::record(IOValue::symbol("Pong"), vec![]).into());
-        assert_eq!(d.reader.source.index, 16);
-        assert!(d.next().is_none());
+        let mut r = BytesBinarySource::new(&buf).into_packed();
+        assert_eq!(r.source.index, 0);
+        assert_eq!(r.next_iovalue(true).unwrap(), IOValue::record(IOValue::symbol("Ping"), vec![]).into());
+        assert_eq!(r.source.index, 8);
+        assert_eq!(r.next_iovalue(true).unwrap(), IOValue::record(IOValue::symbol("Pong"), vec![]).into());
+        assert_eq!(r.source.index, 16);
+        assert!(r.try_next_iovalue(true).unwrap().is_none());
     }
 
     #[test] fn direct_i8_format_a_positive()      { assert_eq!(from_bytes::<i8>(b"\xb0\x01\x01").unwrap(), 1) }

@@ -99,16 +99,6 @@ pub fn read_iovalue_packed(bs: &[u8], read_annotations: bool) -> ReaderResult<IO
     ViewValueReader::read_iovalue_packed(bs, read_annotations)
 }
 
-pub fn read_all<'de, 'dec, R: Reader<'de>, D: Domain, Dec: DomainDecode<D>>(
-    r: R,
-    read_annotations: bool,
-    dec: &'dec mut Dec,
-) -> ReaderResult<Vec<Value<D>>> {
-    ValueStream::<_, _, ViewValueReader, _>::new(r, dec)
-        .read_annotations(read_annotations)
-        .read_all()
-}
-
 pub fn read_all_packed<D: Domain, Dec: DomainDecode<D>>(
     bs: &[u8],
     read_annotations: bool,
@@ -125,18 +115,7 @@ pub fn read_all_text<D: Domain, Dec: DomainDecode<D>>(
     read_annotations: bool,
     dec: &mut Dec,
 ) -> ReaderResult<Vec<Value<D>>> {
-    ValueStream::<_, _, TreeValueReader, _>::new(BytesBinarySource::new(s.as_bytes()).into_text(), dec)
-        .read_annotations(read_annotations)
-        .read_all()
-}
-
-pub fn read_all_iovalues<'de, R: Reader<'de>>(
-    r: R,
-    read_annotations: bool,
-) -> ReaderResult<Vec<IOValue>> {
-    IOValueStream::<_, ViewValueReader>::new(r)
-        .read_annotations(read_annotations)
-        .read_all()
+    BytesBinarySource::new(s.as_bytes()).into_text().read_all(read_annotations, dec)
 }
 
 pub fn read_all_iovalues_packed(
@@ -153,9 +132,7 @@ pub fn read_all_iovalues_text(
     s: &str,
     read_annotations: bool,
 ) -> ReaderResult<Vec<IOValue>> {
-    IOValueStream::<_, TreeValueReader>::new(BytesBinarySource::new(s.as_bytes()).into_text())
-        .read_annotations(read_annotations)
-        .read_all()
+    BytesBinarySource::new(s.as_bytes()).into_text().read_all_iovalues(read_annotations)
 }
 
 pub fn write_packed_into<D: Domain, Enc: DomainEncode<D>, W: std::io::Write>(

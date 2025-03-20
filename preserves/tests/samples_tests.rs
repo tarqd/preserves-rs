@@ -11,7 +11,6 @@ use preserves::TextWriter;
 use preserves::UnexpectedKind;
 use preserves::ValueImpl;
 use preserves::read_iovalue_text;
-use preserves::read_all_iovalues;
 use preserves::read_all_iovalues_text;
 use preserves::read_all_iovalues_packed;
 use std::io;
@@ -103,7 +102,7 @@ use samples::*;
 
 #[test] fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut fh = std::fs::File::open("./tests/samples.bin").unwrap();
-    let mut d = read_all_iovalues(IOBinarySource::new(&mut fh).into_packed(), true).unwrap();
+    let d = IOBinarySource::new(&mut fh).into_packed().read_all_iovalues(true).unwrap();
     let tests: TestCases = preserves::serde::from_value(&d.index(0).into()).unwrap();
 
     for (ref name, ref case) in tests.tests {

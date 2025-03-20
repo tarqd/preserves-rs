@@ -9,7 +9,6 @@ use preserves::Value;
 use preserves::ValueImpl;
 use preserves::View;
 use preserves::ViewStream;
-use preserves::read_all_iovalues;
 use preserves::read_all_iovalues_packed;
 use preserves::read_iovalue_packed;
 use std::fs::File;
@@ -103,7 +102,7 @@ pub fn large_testdata_encoder(c: &mut Criterion) {
     c.bench_function("(oo) encode testdata.bin", |b| {
         let mut fh = io::BufReader::new(File::open("benches/testdata.bin").unwrap());
         let src = IOBinarySource::new(&mut fh);
-        let vs = read_all_iovalues(src.into_packed(), true).unwrap();
+        let vs = src.into_packed().read_all_iovalues(true).unwrap();
         b.iter_with_large_drop(|| {
             let mut bs = vec![];
             let mut w = PackedWriter::new(&mut bs);

@@ -145,6 +145,39 @@ pub trait Reader<'de> {
         Self::IOValueReader::read_iovalue(self, read_annotations)
     }
 
+    fn try_next<D: Domain, Dec: DomainDecode<D>>(
+        &mut self,
+        read_annotations: bool,
+        dec: &mut Dec,
+    ) -> ReaderResult<Option<Value<D>>> {
+        Ok(self.has_next()?.then(
+            || Self::ValueReader::read(self, read_annotations, dec)).transpose()?)
+    }
+
+    fn try_next_iovalue(&mut self, read_annotations: bool) -> ReaderResult<Option<IOValue>> {
+        Ok(self.has_next()?.then(
+            || Self::IOValueReader::read_iovalue(self, read_annotations)).transpose()?)
+    }
+
+    fn read_all<D: Domain, Dec: DomainDecode<D>>(
+        &mut self,
+        read_annotations: bool,
+        dec: &mut Dec,
+    ) -> ReaderResult<Vec<Value<D>>> {
+        let mut vs = Vec::new();
+        while self.has_next()? { vs.push(self.next(read_annotations, dec)?); }
+        Ok(vs)
+    }
+
+    fn read_all_iovalues(
+        &mut self,
+        read_annotations: bool,
+    ) -> ReaderResult<Vec<IOValue>> {
+        let mut vs = Vec::new();
+        while self.has_next()? { vs.push(self.next_iovalue(read_annotations)?); }
+        Ok(vs)
+    }
+
     fn next_full_token(&mut self) -> ReaderResult<FullToken<'de>> {
         match self.skip_annotations() {
             Ok(Some(ValueClass::Atomic(_))) => Ok(FullToken::Atom(self.next_atom()?)),
