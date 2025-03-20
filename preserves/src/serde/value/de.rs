@@ -31,11 +31,7 @@ impl Deserializer {
     }
 
     fn expect_n<T>(&self, r: std::result::Result<std::result::Result<T, crate::signed_integer::OutOfRange>, crate::ExpectedKind>) -> Result<T> {
-        match r {
-            Ok(Ok(v)) => Ok(v),
-            Ok(Err(n)) => Err(crate::SyntaxError::NumberOutOfRange(n.0).at(None).into()),
-            Err(k) => Err(crate::SyntaxError::Expected(k).at(None).into()),
-        }
+        crate::SyntaxError::from_range_check(r).map_err(|e| e.at(None).into())
     }
 }
 

@@ -18,12 +18,6 @@ impl fmt::Display for OutOfRange {
 
 impl std::error::Error for OutOfRange {}
 
-// impl From<OutOfRange> for crate::error::Error {
-//     fn from(e: OutOfRange) -> Self {
-//         crate::error::Error::NumberOutOfRange(e.0)
-//     }
-// }
-
 // Invariant: if I128 can be used, it will be; otherwise, if U128 can
 // be used, it will be; otherwise, Big will be used.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

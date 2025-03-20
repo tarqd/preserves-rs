@@ -1,4 +1,5 @@
 use num_bigint::BigInt;
+use crate::signed_integer::OutOfRange;
 use std::convert::From;
 use std::io;
 
@@ -98,6 +99,14 @@ impl SyntaxError {
 
     pub fn eof() -> Self {
         SyntaxError::Unexpected(UnexpectedKind::Eof)
+    }
+
+    pub fn from_range_check<T>(r: Result<Result<T, OutOfRange>, ExpectedKind>) -> Result<T, Self> {
+        match r {
+            Ok(Ok(t)) => Ok(t),
+            Ok(Err(n)) => Err(SyntaxError::NumberOutOfRange(n.0)),
+            Err(k) => Err(SyntaxError::Expected(k)),
+        }
     }
 }
 
