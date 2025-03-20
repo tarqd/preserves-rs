@@ -8,7 +8,9 @@ use clap_complete::{generate, Generator, Shell};
 use preserves::BinarySource;
 use preserves::IOBinarySource;
 use preserves::IOValue;
+use preserves::IOValueDomainEncode;
 use preserves::PackedWriter;
+use preserves::Reader;
 use preserves::ReaderResult;
 use preserves::Set;
 use preserves::TextWriter;
@@ -359,9 +361,7 @@ impl<R: io::Read> ValueStream<R> {
                     ))?
                 }
             }
-            preserves::stream(self.source.text(), self.read_annotations)
-                .next()
-                .transpose()?.map(|v| v.into())
+            self.source.text().try_next_iovalue(self.read_annotations)?
         } else {
             match self.input_format {
                 InputFormat::AutoDetect | InputFormat::Binary => (),
@@ -372,9 +372,7 @@ impl<R: io::Read> ValueStream<R> {
                     ))?
                 }
             }
-            preserves::stream(self.source.packed(), self.read_annotations)
-                .next()
-                .transpose()?.map(|v| v.into())
+            self.source.packed().try_next_iovalue(self.read_annotations)?
         };
 
         match maybe_value {
@@ -426,7 +424,7 @@ fn convert(c: Convert) -> ReaderResult<()> {
                 t.indentation = 2;
             }
             Box::new(move |v| {
-                v.write(&mut t)?;
+                v.write(&mut t, &mut IOValueDomainEncode)?;
                 println!();
                 Ok(())
             })
@@ -434,7 +432,7 @@ fn convert(c: Convert) -> ReaderResult<()> {
         OutputFormat::Binary => {
             let mut p = PackedWriter::new(io::stdout())
                 .set_write_annotations(write_ann);
-            Box::new(move |v| v.write(&mut p))
+            Box::new(move |v| v.write(&mut p, &mut IOValueDomainEncode))
         }
         OutputFormat::Unquoted => Box::new(|v| {
             print_unquoted(v);
@@ -483,11 +481,12 @@ impl Quote {
 
 fn output_one(q: &Quote, v: &IOValue) -> io::Result<()> {
     match q.output_format {
-        OutputFormat::Binary => v.write(&mut PackedWriter::new(io::stdout())),
+        OutputFormat::Binary => preserves::write_iovalue_packed_into(v, true, &mut io::stdout()),
         OutputFormat::Text => {
             v.write(
                 &mut TextWriter::new(io::stdout())
-                    .set_escape_spaces(q.escape_spaces()))?;
+                    .set_escape_spaces(q.escape_spaces()),
+                &mut IOValueDomainEncode)?;
             println!();
             Ok(())
         }

@@ -56,6 +56,7 @@ use glob::glob;
 use preserves::BinarySource;
 use preserves::BytesBinarySource;
 use preserves::Map;
+use preserves::NoEmbeddedDomainCodec;
 use preserves::Reader;
 use preserves::ReaderResult;
 use preserves::Set;
@@ -270,7 +271,7 @@ pub fn load_schema_or_bundle_bin(
     prefix: &str,
     input: &[u8],
 ) -> ReaderResult<bool> {
-    let blob = BytesBinarySource::new(input).into_packed().next(false)?;
+    let blob = BytesBinarySource::new(input).into_packed().next(false, &mut NoEmbeddedDomainCodec)?;
     let language = Language::default();
 
     if let Ok(s) = language.parse(&blob) {
@@ -555,7 +556,7 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
             literals_mod.push(item(format!(
                 "pub static _DATA_{}: &'static [u8] = &{:?};",
                 name,
-                preserves::PackedWriter::encode(value).unwrap())));
+                preserves::PackedWriter::encode(&mut NoEmbeddedDomainCodec, value).unwrap())));
             literals_mod.push(item(format!(
                 "pub static _VIEW_{}: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe {{ _support::preserves::View::static_unchecked(_DATA_{}) }};",
                 name,
@@ -604,7 +605,7 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
                             b.literals
                                 .iter()
                                 .map(|(value, name)| {
-                                    let bs = preserves::PackedWriter::encode(value).unwrap();
+                                    let bs = preserves::PackedWriter::encode(&mut NoEmbeddedDomainCodec, value).unwrap();
                                     item(format!(
                                         "{}: /* {:?} */ _support::decode_lit(&{:?}[..]).unwrap()",
                                         name, value, bs
@@ -629,7 +630,7 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
                 }
             }
             let b_value = Language::default().unparse(&b);
-            let b_bin = preserves::PackedWriter::encode(&b_value).unwrap();
+            let b_bin = preserves::PackedWriter::encode(&mut NoEmbeddedDomainCodec, &b_value).unwrap();
             let mut hex_encoded_bundle = String::new();
             let mut count = 0;
             for b in b_bin {

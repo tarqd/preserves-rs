@@ -87,6 +87,7 @@ where
 {
     type Embedded: Domain;
 
+    // TODO: rename this to deserialize. Or??
     fn deserialize_domain<
         'de,
         R: Reader<'de> + ?Sized,
@@ -94,14 +95,15 @@ where
     >(r: &mut R, dec: &mut Dec) -> ReaderResult<Self>;
 
     fn deserialize<'de, R: Reader<'de> + ?Sized>(r: &mut R) -> ReaderResult<Self> {
-        Self::deserialize_domain(r, &mut <Self::Embedded as Domain>::Decode::default())
+        eprintln!("this function is going to be removed because there is no sensible default codec");
+        Self::deserialize_domain(r, &mut NoEmbeddedDomainCodec)
     }
 }
 
 /// Extracts a simple literal term from a byte array using
 /// [View][preserves::packed::view::View]. No embedded values are permitted.
 pub fn decode_lit<D: Domain, P: Packed + 'static>(bs: P) -> ReaderResult<Value<D>> {
-    preserves::packed::view(bs, Some(&mut NoEmbeddedDomainCodec), false)
+    preserves::packed::view(bs, &mut NoEmbeddedDomainCodec, false)
 }
 
 /// When `D` can parse itself from an [IOValue], this function parses all embedded [IOValue]s

@@ -830,7 +830,7 @@ impl<_D: preserves::Domain> _support::Deserialize for DictionaryEntries<_D> {
         let mut _tmp2 = _support::B::Type::default();
         let mut _tmp1 = preserves::Map::new();
         while !r.close_compound(&mut _tmp2, &_support::B::Item::DictionaryKey)? {
-            let _tmp3 = <R::ValueReader<_D> as preserves::ValueReader<_D>>::read_domain(r, true, _dec)?;
+            let _tmp3 = <R::ValueReader<_D> as preserves::ValueReader<_D>>::read(r, true, _dec)?;
             _tmp2.shift(Some(_support::B::Item::DictionaryValue));
             r.boundary(&_tmp2)?;
             let _tmp4 = NamedSimplePattern::deserialize_domain(r, _dec)?;
@@ -1570,7 +1570,7 @@ fn read_simple_pattern_lit<
     let _tmp1 = ();
     _tmp0.shift(Some(_support::B::Item::RecordField));
     r.boundary(&_tmp0)?;
-    let _tmp2 = <R::ValueReader<_D> as preserves::ValueReader<_D>>::read_domain(r, true, _dec)?;
+    let _tmp2 = <R::ValueReader<_D> as preserves::ValueReader<_D>>::read(r, true, _dec)?;
     r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
     Ok(SimplePattern::Lit {value: _tmp2})
 }

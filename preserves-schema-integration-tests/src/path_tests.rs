@@ -21,9 +21,9 @@ fn main() {
         op: Box::new(Comparison::Eq),
         literal: Value::new(123),
     };
-    let v = f.unparse(language());
+    let v = IOValue::from(f.unparse(language()));
     let f2 = Filter::parse(language(), &v).unwrap();
-    let v2 = "<compare eq 123>".parse::<Value<IOValue>>().unwrap();
+    let v2 = "<compare eq 123>".parse::<IOValue>().unwrap();
 
     println!("Hello, world! {:?}", v);
     println!("{:?}", f2);

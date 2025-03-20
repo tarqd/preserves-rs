@@ -81,7 +81,7 @@ fn expect_parse<
     cmp_result(format!("Parse of text value {:?}", input),
                T::parse(language(), (&text_value).into()));
 
-    let binary = preserves::PackedWriter::encode(&text_value).expect("Did not encode to binary");
+    let binary = preserves::PackedWriter::encode_iovalue(&text_value).expect("Did not encode to binary");
     let binary_value = preserves::ViewValueReader::read_iovalue_packed(&binary, true)
         .expect("Did not decode as view from binary");
     assert_eq!(binary_value, text_value);
@@ -104,7 +104,7 @@ fn alternation_prefix_matching() {
     expect_parse("<a>", Ok(AlternationPrefixMatching::Zero));
 
     expect_parse("<a 1 viewed-as-an-extension-of-one>", Ok(AlternationPrefixMatching::One { n: 1.into() }));
-    expect_parse("<x>", Ok(AlternationPrefixMatching::Bad("<x>".parse().unwrap())));
+    expect_parse("<x>", Ok(AlternationPrefixMatching::Bad("<x>".parse::<IOValue>().unwrap().into())));
 }
 
 #[test]

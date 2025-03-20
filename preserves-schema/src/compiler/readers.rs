@@ -542,7 +542,7 @@ fn simple_pattern_reader(
     let dest = ctxt.gentempname();
     match p {
         SimplePattern::Any => {
-            ctxt.define_atom(body, &dest, item("<R::ValueReader<_D> as preserves::ValueReader<_D>>::read_domain(r, true, _dec)?"));
+            ctxt.define_atom(body, &dest, item("<R::ValueReader<_D> as preserves::ValueReader<_D>>::read(r, true, _dec)?"));
             dest
         }
         SimplePattern::Atom { atom_kind: k } => {
@@ -561,7 +561,7 @@ fn simple_pattern_reader(
             ctxt.define_atom(
                 body,
                 &dest,
-                item("_support::_expect(<R::ValueReader<_D> as preserves::ValueReader<_D>>::read_domain(r, true, _dec)?.to_embedded())?.into_owned()"),
+                item("_support::_expect(<R::ValueReader<_D> as preserves::ValueReader<_D>>::read(r, true, _dec)?.to_embedded())?.into_owned()"),
             );
             dest
         }
