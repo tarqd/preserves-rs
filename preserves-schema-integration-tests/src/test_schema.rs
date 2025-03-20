@@ -7,6 +7,8 @@ use preserves::BinarySource;
 #[cfg(test)]
 use preserves::Error;
 #[cfg(test)]
+use preserves::IOValueDomainDecode;
+#[cfg(test)]
 use preserves::IOValueReader;
 #[cfg(test)]
 use preserves::ReaderResult;
@@ -38,7 +40,7 @@ use schemas::test_schema::*;
 fn expect_parse<
     'a,
     T: Parse<&'a Language<IOValue>, IOValue> +
-        Deserialize +
+        Deserialize<IOValue> +
         std::fmt::Debug +
         std::cmp::PartialEq,
 >(
@@ -90,9 +92,11 @@ fn expect_parse<
     assert_eq!(binary_value2, text_value);
 
     cmp_result(format!("Read of binary {:?} from text {:?}", binary, input),
-               T::deserialize(&mut preserves::BytesBinarySource::new(&binary).into_packed()));
+               T::deserialize(&mut preserves::BytesBinarySource::new(&binary).into_packed(),
+                              &mut IOValueDomainDecode));
     cmp_result(format!("Read of text {:?}", input),
-               T::deserialize(&mut preserves::BytesBinarySource::new(input.as_bytes()).into_text()));
+               T::deserialize(&mut preserves::BytesBinarySource::new(input.as_bytes()).into_text(),
+                              &mut IOValueDomainDecode));
 }
 
 #[test]

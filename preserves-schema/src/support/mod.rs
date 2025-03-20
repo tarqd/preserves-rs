@@ -81,23 +81,15 @@ impl<L, D: Domain> Codec<D> for L {
 ///
 /// The difference between [Deserialize] and [Parse] is that implementors of [Deserialize] know
 /// which [language][crate::define_language] to use.
-pub trait Deserialize
+pub trait Deserialize<D: Domain>
 where
     Self: Sized,
 {
-    type Embedded: Domain;
-
-    // TODO: rename this to deserialize. Or??
-    fn deserialize_domain<
+    fn deserialize<
         'de,
         R: Reader<'de> + ?Sized,
-        Dec: preserves::DomainDecode<Self::Embedded>
+        Dec: preserves::DomainDecode<D>
     >(r: &mut R, dec: &mut Dec) -> ReaderResult<Self>;
-
-    fn deserialize<'de, R: Reader<'de> + ?Sized>(r: &mut R) -> ReaderResult<Self> {
-        eprintln!("this function is going to be removed because there is no sensible default codec");
-        Self::deserialize_domain(r, &mut NoEmbeddedDomainCodec)
-    }
 }
 
 /// Extracts a simple literal term from a byte array using
