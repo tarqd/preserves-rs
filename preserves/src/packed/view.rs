@@ -598,7 +598,15 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
 
     fn foreach_embedded(&self, f: &mut dyn FnMut(&D) -> Result<(), ()>) -> Result<(), ()>
     {
-        todo!();
+        match self.embedded_slice() {
+            Some(ds) => {
+                for (_, d) in ds.into_iter() {
+                    f(d)?;
+                }
+                Ok(())
+            },
+            None => crate::repr::foreach_embedded(self, f)
+        }
     }
 }
 

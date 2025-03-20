@@ -170,23 +170,34 @@ pub trait ValueImpl<D: Domain> {
 
     /// Calls `f` once for each (recursively) embedded [D] value in `self`.
     /// Does not consider any embedded [IOValue]s in reachable annotations.
-    fn foreach_embedded(&self, f: &mut dyn FnMut(&D) -> Result<(), ()>) -> Result<(), ()>
-    {
-        match self.value_class() {
-            ValueClass::Atomic(_) => (),
-            ValueClass::Compound(CompoundClass::Record) |
-            ValueClass::Compound(CompoundClass::Sequence) |
-            ValueClass::Compound(CompoundClass::Set) => for v in self.iter() {
-                v.foreach_embedded(f)?;
-            },
-            ValueClass::Compound(CompoundClass::Dictionary) => for (k, v) in self.entries() {
-                k.foreach_embedded(f)?;
-                v.foreach_embedded(f)?;
-            },
-            ValueClass::Embedded => f(self.as_embedded().as_ref().unwrap())?,
-        }
-        Ok(())
+    fn foreach_embedded(
+        &self,
+        f: &mut dyn FnMut(&D) -> Result<(), ()>,
+    ) -> Result<(), ()> {
+        foreach_embedded(self, f)
     }
+}
+
+/// Calls `f` once for each (recursively) embedded [D] value in `v`.
+/// Does not consider any embedded [IOValue]s in reachable annotations.
+pub fn foreach_embedded<D: Domain, W: ValueImpl<D> + ?Sized>(
+    w: &W,
+    f: &mut dyn FnMut(&D) -> Result<(), ()>,
+) -> Result<(), ()> {
+    match w.value_class() {
+        ValueClass::Atomic(_) => (),
+        ValueClass::Compound(CompoundClass::Record) |
+        ValueClass::Compound(CompoundClass::Sequence) |
+        ValueClass::Compound(CompoundClass::Set) => for v in w.iter() {
+            v.foreach_embedded(f)?;
+        },
+        ValueClass::Compound(CompoundClass::Dictionary) => for (k, v) in w.entries() {
+            k.foreach_embedded(f)?;
+            v.foreach_embedded(f)?;
+        },
+        ValueClass::Embedded => f(w.as_embedded().as_ref().unwrap())?,
+    }
+    Ok(())
 }
 
 impl<D: Domain> Deref for Value<D> {
