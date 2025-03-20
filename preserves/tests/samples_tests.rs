@@ -15,7 +15,6 @@ use preserves::read_all_iovalues;
 use preserves::read_all_iovalues_text;
 use preserves::read_all_iovalues_packed;
 use std::io;
-use std::iter::Iterator;
 
 mod samples;
 use samples::*;
