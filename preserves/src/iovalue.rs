@@ -88,10 +88,10 @@ impl Borrow<IOValueImpl> for IOValue {
 }
 
 impl std::ops::Deref for IOValue {
-    type Target = crate::ValueObject<IOValue>;
+    type Target = IOValueImpl;
 
     fn deref(&self) -> &Self::Target {
-        self.value()
+        self.into()
     }
 }
 
