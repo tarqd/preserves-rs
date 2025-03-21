@@ -318,11 +318,13 @@ impl<D: Domain, P: Packed> View<D, P> {
     }
 
     fn inner_new(&self, offset: usize) -> ReaderResult<Self> {
-        (Indexer::<_, _, NoEmbeddedDomainCodec> {
+        let mut v = (Indexer::<_, _, NoEmbeddedDomainCodec> {
             packed: self.packed.clone(),
             offset,
             index: None,
-        }).construct(self.include_annotations())
+        }).construct(self.include_annotations())?;
+        v.embedded = self.embedded.clone();
+        Ok(v)
     }
 
     #[inline(always)]
