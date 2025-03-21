@@ -641,6 +641,10 @@ impl<'dec, D: Domain, P: Packed, Dec: DomainDecode<D>> ViewStream<'dec, D, P, De
     pub fn read_all(&mut self) -> ReaderResult<Vec<View<D, P>>> {
         self.collect()
     }
+
+    pub fn offset(&self) -> usize {
+        self.offset
+    }
 }
 
 impl<P: Packed> ViewStream<'static, IOValue, P, IOValueDomainDecode> {
