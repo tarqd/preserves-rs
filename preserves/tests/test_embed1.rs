@@ -91,3 +91,12 @@ impl DomainEncode<Short> for ShortCodec {
         detail: SyntaxError::NumberOutOfRange(i), .. }) if i32::try_from(&i) == Ok(-1)));
     assert_eq!(codec.seen, vec![IOValue::new(32767)]);
 }
+
+#[test] fn test_embed_short_foreach() {
+    let bin: &'static [u8] = b"\xb4\xb3\x01a\x86\xb0\x02\x7f\xff\x86\xb0\x02\x7f\xfe\x84";
+    let mut codec = ShortCodec { seen: Vec::new() };
+    let r = view(bin, &mut codec, true).unwrap();
+    let mut numbers = vec![];
+    r.foreach_embedded(&mut |s| Ok(numbers.push(s.n))).unwrap();
+    assert_eq!(numbers, vec![32767, 32766]);
+}
