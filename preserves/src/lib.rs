@@ -73,7 +73,16 @@ pub use types::ValueClass;
 pub use writer::Writer;
 pub use writer::write_value;
 
-pub const PRESERVES_SPEC_VERSION: &'static str = "0.996.2";
+/// Retrieve the version of the Preserves crate.
+pub const fn preserves_package_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+/// Retrieve the Preserves format specification version implemented by this crate.
+/// See <https://preserves.dev/changes.html>.
+pub const fn preserves_spec_version() -> &'static str {
+    "0.996.2"
+}
 
 pub fn read_text<D: Domain, Dec: DomainDecode<D>>(
     s: &str,
