@@ -43,6 +43,17 @@ impl DomainEncode<Short> for ShortCodec {
 }
 
 #[test] fn test_embed_short1() {
+    let bin: &'static [u8] = b"\x86\xb0\x01\x7f";
+    let val = iovalue_view(bin, true).unwrap();
+    assert_eq!(val, "#:127".parse().unwrap());
+    assert_eq!(val.as_embedded().unwrap().owned_value(), Value::new(127));
+    let mut codec = ShortCodec { seen: Vec::new() };
+    let r = view(bin, &mut codec, true).unwrap();
+    assert_eq!(r, Value::embedded(Short { n: 127 }));
+    assert_eq!(codec.seen, vec![IOValue::new(127)]);
+}
+
+#[test] fn test_embed_short2() {
     let bin: &'static [u8] = b"\xb4\xb3\x01a\x86\xb0\x01\x7f\x84";
     let val = iovalue_view(bin, true).unwrap();
     assert_eq!(val, "<a #:127>".parse().unwrap());
@@ -51,4 +62,32 @@ impl DomainEncode<Short> for ShortCodec {
     let r = view(bin, &mut codec, true);
     assert_eq!(r.unwrap(), Value::record(Value::symbol("a"), vec![Value::embedded(Short { n: 127 })]));
     assert_eq!(codec.seen, vec![IOValue::new(127)]);
+}
+
+#[test] fn test_embed_short3() {
+    let bin: &'static [u8] = b"\xb4\xb3\x01a\x86\xb0\x02\x7f\xff\x86\xb0\x02\x7f\xfe\x84";
+    let val = iovalue_view(bin, true).unwrap();
+    assert_eq!(val, "<a #:32767 #:32766>".parse().unwrap());
+    assert_eq!(val.iter().map(|item| item.as_embedded().unwrap().owned_value()).collect::<Vec<_>>(),
+               vec![Value::new(32767), Value::new(32766)]);
+    let mut codec = ShortCodec { seen: Vec::new() };
+    let r = view(bin, &mut codec, true).unwrap();
+    assert_eq!(r, Value::record(Value::symbol("a"), vec![
+        Value::embedded(Short { n: 32767 }),
+        Value::embedded(Short { n: 32766 }),
+    ]));
+    assert_eq!(codec.seen, vec![IOValue::new(32767), IOValue::new(32766)]);
+}
+
+#[test] fn test_embed_short4() {
+    use std::convert::TryFrom;
+    let bin: &'static [u8] = b"\xb4\xb3\x01a\x86\xb0\x02\x7f\xff\x86\xb0\x01\xff\x84";
+    let val = iovalue_view(bin, true).unwrap();
+    assert_eq!(val, "<a #:32767 #:-1>".parse().unwrap());
+    assert_eq!(val.iter().map(|item| item.as_embedded().unwrap().owned_value()).collect::<Vec<_>>(),
+               vec![Value::new(32767), Value::new(-1)]);
+    let mut codec = ShortCodec { seen: Vec::new() };
+    assert!(matches!(view(bin, &mut codec, true), Err(Error::SyntaxError {
+        detail: SyntaxError::NumberOutOfRange(i), .. }) if i32::try_from(&i) == Ok(-1)));
+    assert_eq!(codec.seen, vec![IOValue::new(32767)]);
 }
