@@ -275,7 +275,7 @@ impl TField {
                             .unwrap()
                             .rust_language_types;
                         if let Some(f) = xmts.definitions.get(&r.name).or(xmts.fallback.as_ref()) {
-                            ts.extend(f(s.context.any_type()));
+                            ts.extend(f(s.context.dom_type()));
                         }
                     }
                 },

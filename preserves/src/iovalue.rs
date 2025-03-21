@@ -13,7 +13,9 @@ use crate::DomainDecode;
 use crate::DomainEncode;
 use crate::Embedded;
 use crate::Error;
+use crate::Map;
 use crate::Record;
+use crate::Set;
 use crate::SignedInteger;
 use crate::Symbol;
 use crate::Value;
@@ -176,6 +178,14 @@ impl ValueImpl<IOValue> for IOValue {
         self.value().label().into()
     }
 
+    fn collect_record(&self) -> Option<Cow<'_, Record<Value<IOValue>>>> {
+        self.value().collect_record()
+    }
+
+    fn collect_simple_record(&self, name: &str, arity: Option<usize>) -> Option<Cow<'_, Record<Value<IOValue>>>> {
+        self.value().collect_simple_record(name, arity)
+    }
+
     fn is_sequence(&self) -> bool {
         self.value().is_sequence()
     }
@@ -192,12 +202,20 @@ impl ValueImpl<IOValue> for IOValue {
         self.value().iter()
     }
 
+    fn collect_sequence(&self) -> Option<Cow<'_, Vec<Value<IOValue>>>> {
+        self.value().collect_sequence()
+    }
+
     fn is_set(&self) -> bool {
         self.value().is_set()
     }
 
     fn has(&self, v: &Value<IOValue>) -> bool {
         self.value().has(v)
+    }
+
+    fn collect_set(&self) -> Option<Cow<'_, Set<Value<IOValue>>>> {
+        self.value().collect_set()
     }
 
     fn is_dictionary(&self) -> bool {
@@ -214,6 +232,10 @@ impl ValueImpl<IOValue> for IOValue {
 
     fn keys(&self) -> Box<dyn Iterator<Item = Value<IOValue>> + '_> {
         self.value().keys()
+    }
+
+    fn collect_dictionary(&self) -> Option<Cow<'_, Map<Value<IOValue>, Value<IOValue>>>> {
+        self.value().collect_dictionary()
     }
 
     fn as_embedded(&self) -> Option<Cow<'_, IOValue>> {

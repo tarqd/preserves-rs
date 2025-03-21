@@ -74,6 +74,12 @@ impl std::fmt::Display for Error {
     }
 }
 
+impl std::fmt::Display for ExpectedKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Expected {:?}", self)
+    }
+}
+
 impl Error {
     pub fn is_eof(&self) -> bool {
         match self {
@@ -111,3 +117,4 @@ impl SyntaxError {
 }
 
 impl std::error::Error for Error {}
+impl std::error::Error for ExpectedKind {}

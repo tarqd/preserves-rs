@@ -68,20 +68,35 @@ pub trait ValueImpl<D: Domain> {
 
     fn is_record(&self) -> bool { false }
     fn label(&self) -> Value<D> { panic!("Not a record") }
+    fn collect_record(&self) -> Option<Cow<'_, Record<Value<D>>>> {
+        self.is_record().then(|| Cow::Owned(mk_record(self)))
+    }
+    fn collect_simple_record(&self, name: &str, arity: Option<usize>) -> Option<Cow<'_, Record<Value<D>>>> {
+        self.is_simple_record(name, arity).then(|| Cow::Owned(mk_record(self)))
+    }
 
     fn is_sequence(&self) -> bool { false }
     fn len(&self) -> usize { panic!("Not a compound value") }
     fn index(&self, _i: usize) -> Value<D> { panic!("Not indexable") }
     fn iter(&self) -> Box<dyn Iterator<Item = Value<D>> + '_> { panic!("Not iterable") }
+    fn collect_sequence(&self) -> Option<Cow<'_, Vec<Value<D>>>> {
+        self.as_sequence().map(|i| Cow::Owned(i.collect()))
+    }
 
     fn is_set(&self) -> bool { false }
     fn has(&self, _v: &Value<D>) -> bool { panic!("Not set-like") }
+    fn collect_set(&self) -> Option<Cow<'_, Set<Value<D>>>> {
+        self.as_set().map(|i| Cow::Owned(i.collect()))
+    }
 
     fn is_dictionary(&self) -> bool { false }
     fn get(&self, _k: &Value<D>) -> Option<Value<D>> { panic!("Not a dictionary") }
     fn entries(&self) -> Box<dyn Iterator<Item = (Value<D>, Value<D>)> + '_> { panic!("Not a dictionary") }
     fn keys(&self) -> Box<dyn Iterator<Item = Value<D>> + '_> {
         Box::new(self.entries().map(|(k, _v)| k))
+    }
+    fn collect_dictionary(&self) -> Option<Cow<'_, Map<Value<D>, Value<D>>>> {
+        self.as_dictionary().map(|i| Cow::Owned(i.collect()))
     }
 
     fn as_embedded(&self) -> Option<Cow<'_, D>> { None }
@@ -109,28 +124,36 @@ pub trait ValueImpl<D: Domain> {
     fn to_bytestring(&self) -> Result<Cow<'_, [u8]>, ExpectedKind> { self.as_bytestring().ok_or(ExpectedKind::ByteString) }
     fn to_symbol(&self) -> Result<Cow<'_, str>, ExpectedKind> { self.as_symbol().ok_or(ExpectedKind::Symbol) }
 
-    fn to_sequence(&self) -> Result<Box<dyn Iterator<Item = Value<D>> + '_>, ExpectedKind> {
-        if self.is_sequence() {
-            Ok(self.iter())
-        } else {
-            Err(ExpectedKind::Sequence)
+    fn is_simple_record(&self, name: &str, arity: Option<usize>) -> bool {
+        if !self.is_record() { return false; }
+        match self.label().as_symbol() {
+            None => false,
+            Some(s) => s.as_ref() == name && (arity.is_none() || arity.unwrap() == self.len())
         }
+    }
+
+    fn as_sequence(&self) -> Option<Box<dyn Iterator<Item = Value<D>> + '_>> {
+        self.is_sequence().then(|| self.iter())
+    }
+
+    fn to_sequence(&self) -> Result<Box<dyn Iterator<Item = Value<D>> + '_>, ExpectedKind> {
+        self.as_sequence().ok_or(ExpectedKind::Sequence)
+    }
+
+    fn as_set(&self) -> Option<Box<dyn Iterator<Item = Value<D>> + '_>> {
+        self.is_set().then(|| self.iter())
     }
 
     fn to_set(&self) -> Result<Box<dyn Iterator<Item = Value<D>> + '_>, ExpectedKind> {
-        if self.is_set() {
-            Ok(self.iter())
-        } else {
-            Err(ExpectedKind::Sequence)
-        }
+        self.as_set().ok_or(ExpectedKind::Sequence)
+    }
+
+    fn as_dictionary(&self) -> Option<Box<dyn Iterator<Item = (Value<D>, Value<D>)> + '_>> {
+        self.is_dictionary().then(|| self.entries())
     }
 
     fn to_dictionary(&self) -> Result<Box<dyn Iterator<Item = (Value<D>, Value<D>)> + '_>, ExpectedKind> {
-        if self.is_dictionary() {
-            Ok(self.entries())
-        } else {
-            Err(ExpectedKind::Dictionary)
-        }
+        self.as_dictionary().ok_or(ExpectedKind::Dictionary)
     }
 
     fn to_embedded(&self) -> Result<Cow<'_, D>, ExpectedKind> { self.as_embedded().ok_or(ExpectedKind::Embedded) }
@@ -147,14 +170,6 @@ pub trait ValueImpl<D: Domain> {
     fn to_u128(&self) -> Result<Result<u128, OutOfRange>, ExpectedKind> { self.as_u128().ok_or(ExpectedKind::SignedInteger) }
     fn to_isize(&self) -> Result<Result<isize, OutOfRange>, ExpectedKind> { self.as_isize().ok_or(ExpectedKind::SignedInteger) }
     fn to_usize(&self) -> Result<Result<usize, OutOfRange>, ExpectedKind> { self.as_usize().ok_or(ExpectedKind::SignedInteger) }
-
-    fn is_simple_record(&self, name: &str, arity: Option<usize>) -> bool {
-        if !self.is_record() { return false; }
-        match self.label().as_symbol() {
-            None => false,
-            Some(s) => s.as_ref() == name && (arity.is_none() || arity.unwrap() == self.len())
-        }
-    }
 
     /// Retrieve a vector of the "children" of `self`.
     ///
@@ -176,6 +191,12 @@ pub trait ValueImpl<D: Domain> {
     ) -> Result<(), ()> {
         foreach_embedded(self, f)
     }
+}
+
+fn mk_record<D: Domain, W: ValueImpl<D> + ?Sized>(value: &W) -> Record<Value<D>> {
+    let mut v = vec![value.label()];
+    v.extend(value.iter());
+    Record::_from_vec(v)
 }
 
 /// Calls `f` once for each (recursively) embedded [D] value in `w`.
@@ -266,15 +287,25 @@ impl<D: Domain> ValueImpl<D> for Value<D> {
     fn as_usize(&self) -> Option<Result<usize, OutOfRange>> { self.deref().as_usize() }
     fn is_record(&self) -> bool { self.deref().is_record() }
     fn label(&self) -> Value<D> { self.deref().label() }
+    fn collect_record(&self) -> Option<Cow<'_, Record<Value<D>>>> { self.deref().collect_record() }
+    fn collect_simple_record(&self, name: &str, arity: Option<usize>) -> Option<Cow<'_, Record<Value<D>>>> {
+        self.deref().collect_simple_record(name, arity)
+    }
     fn is_sequence(&self) -> bool { self.deref().is_sequence() }
     fn len(&self) -> usize { self.deref().len() }
     fn index(&self, i: usize) -> Value<D> { self.deref().index(i) }
     fn iter(&self) -> Box<dyn Iterator<Item = Value<D>> + '_> { self.deref().iter() }
+    fn collect_sequence(&self) -> Option<Cow<'_, Vec<Value<D>>>> { self.deref().collect_sequence() }
     fn is_set(&self) -> bool { self.deref().is_set() }
     fn has(&self, v: &Value<D>) -> bool { self.deref().has(v) }
+    fn collect_set(&self) -> Option<Cow<'_, Set<Value<D>>>> { self.deref().collect_set() }
     fn is_dictionary(&self) -> bool { self.deref().is_dictionary() }
     fn get(&self, k: &Value<D>) -> Option<Value<D>> { self.deref().get(k) }
     fn entries(&self) -> Box<dyn Iterator<Item = (Value<D>, Value<D>)> + '_> { self.deref().entries() }
+    fn keys(&self) -> Box<dyn Iterator<Item = Value<D>> + '_> { self.deref().keys() }
+    fn collect_dictionary(&self) -> Option<Cow<'_, BTreeMap<Value<D>, Value<D>>>> {
+        self.deref().collect_dictionary()
+    }
     fn as_embedded(&self) -> Option<Cow<'_, D>> { self.deref().as_embedded() }
     fn annotations(&self) -> Option<Cow<'_, [IOValue]>> { self.deref().annotations() }
     fn inner_peeled(&self) -> Option<Value<D>> { self.deref().inner_peeled() }

@@ -236,6 +236,30 @@ impl<V> Record<V> {
     pub fn _vec_mut(&mut self) -> &mut Vec<V> {
         &mut self.0
     }
+
+    pub fn _into_vec(self) -> Vec<V> {
+        self.0
+    }
+
+    pub fn fields_iter(&self) -> impl Iterator<Item = &V> + '_ {
+        let mut i = self.0.iter();
+        i.next(); // skip label
+        i
+    }
+}
+
+impl<V> std::ops::Index<usize> for Record<V> {
+    type Output = V;
+
+    fn index(&self, index: usize) -> &Self::Output {
+        self.0.index(index + 1)
+    }
+}
+
+impl<V> std::ops::IndexMut<usize> for Record<V> {
+    fn index_mut(&mut self, index: usize) -> &mut Self::Output {
+        self.0.index_mut(index + 1)
+    }
 }
 
 impl<D: Domain> ValueImpl<D> for Record<Value<D>> {
@@ -261,6 +285,12 @@ impl<D: Domain> ValueImpl<D> for Record<Value<D>> {
     fn value_class(&self) -> ValueClass { ValueClass::Compound(CompoundClass::Record) }
     fn is_record(&self) -> bool { true }
     fn label(&self) -> Value<D> { self.0[0].clone() }
+    fn collect_record(&self) -> Option<Cow<'_, Record<Value<D>>>> {
+        Some(Cow::Borrowed(self))
+    }
+    fn collect_simple_record(&self, name: &str, arity: Option<usize>) -> Option<Cow<'_, Record<Value<D>>>> {
+        self.is_simple_record(name, arity).then(|| Cow::Borrowed(self))
+    }
     fn len(&self) -> usize { self.0.len() - 1 }
     fn index(&self, i: usize) -> Value<D> { self.0[i + 1].clone() }
     fn iter(&self) -> Box<dyn Iterator<Item = Value<D>> + '_> {
