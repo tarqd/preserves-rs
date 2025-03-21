@@ -178,7 +178,7 @@ pub trait ValueImpl<D: Domain> {
     }
 }
 
-/// Calls `f` once for each (recursively) embedded [D] value in `v`.
+/// Calls `f` once for each (recursively) embedded [D] value in `w`.
 /// Does not consider any embedded [IOValue]s in reachable annotations.
 pub fn foreach_embedded<D: Domain, W: ValueImpl<D> + ?Sized>(
     w: &W,
