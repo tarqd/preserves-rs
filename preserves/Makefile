@@ -1,12 +1,14 @@
 TESTARGS=--lib --bins --examples --tests
+# TODO: figure out what to do wrt `view-by-default` feature
+ALLFEATURES=--features serde
 
 # cargo install cargo-watch
 watch:
-	cargo watch -c -x 'test $(TESTARGS) --all-features -- --nocapture'
+	cargo watch -c -x 'test $(TESTARGS) $(ALLFEATURES) -- --nocapture'
 
 test:
 	cargo test $(TESTARGS) -- --nocapture
-	cargo test $(TESTARGS) --all-features -- --nocapture
+	cargo test $(TESTARGS) $(ALLFEATURES) -- --nocapture
 
 # to compare: cargo bench --benches -- --load-baseline SOMETHING --baseline main
 bench: benches/testdata.bin
