@@ -441,6 +441,10 @@ impl Ref {
             self.clone()
         }
     }
+
+    pub fn to_string(&self) -> String {
+        self.module.0.join(".") + "." + &self.name
+    }
 }
 
 impl Schema {

@@ -75,7 +75,7 @@ impl compiler::Plugin for TypePlugin {
     fn generate_definition(&self, m: &mut ModuleContext, n: &str, d: &Definition) {
         if let ModuleContextMode::TargetGeneric = m.mode {
             let ty = definition_type(&m.module_path, Purpose::Codegen, n, d);
-            m.define_type(item(ty.render(m, n)));
+            m.define_type(item(ty.render(m)));
         }
     }
 }
@@ -227,19 +227,19 @@ pub fn field_type(p: &SimplePattern) -> TField {
 type WalkState<'a, 'b> = super::cycles::WalkState<&'a BundleContext<'b>>;
 
 impl TField {
-    fn render(&self, ctxt: &ModuleContext, direct: bool) -> impl Emittable {
+    fn render(&self, ctxt: &ModuleContext, direct: bool, defining: &Ref) -> impl Emittable {
         match self {
             TField::Unit => seq!["()"],
             TField::Any => seq![ctxt.any_type()],
             TField::Embedded => seq![ctxt.dom_type()],
-            TField::Array(t) => seq!["std::vec::Vec<", t.render(ctxt, false), ">"],
-            TField::Set(t) => seq!["preserves::Set<", t.render(ctxt, false), ">"],
+            TField::Array(t) => seq!["std::vec::Vec<", t.render(ctxt, false, defining), ">"],
+            TField::Set(t) => seq!["preserves::Set<", t.render(ctxt, false, defining), ">"],
             TField::Map(k, v) => seq![
                 "preserves::Map",
-                anglebrackets![k.render(ctxt, false), v.render(ctxt, false)]
+                anglebrackets![k.render(ctxt, false, defining), v.render(ctxt, false, defining)]
             ],
             TField::Ref(r) => {
-                if direct && r.is_cyclic(ctxt) {
+                if direct && r.directly_reaches(ctxt, defining) {
                     seq![
                         "std::boxed::Box",
                         anglebrackets![ctxt.render_ref(r, RefRenderStyle::Qualified)]
@@ -304,29 +304,31 @@ impl TField {
         }
     }
 
-    fn ref_cyclic(&self, st: &mut WalkState, target: &Ref) -> bool {
+    fn _directly_reaches(&self, st: &mut WalkState, target: &Ref) -> bool {
         match self {
             TField::Unit | TField::Base(_) | TField::Any | TField::Embedded => false,
             TField::Array(_) => false,
             TField::Set(_) => false,
             TField::Map(_, _) => false,
-            TField::Ref(r) => r == target || ref_cyclic(st, r, target),
+            TField::Ref(r) => _directly_reaches(st, r, target),
         }
     }
 }
 
-fn ref_cyclic(st: &mut WalkState, next_ref: &Ref, target: &Ref) -> bool {
-    st.cycle_check(
-        next_ref,
-        |ctxt, r| ctxt.type_for_name(r),
-        |st, t| t.map(|t| t.ref_cyclic(st, target)).unwrap_or(false),
-        || true)
+fn _directly_reaches(st: &mut WalkState, next_ref: &Ref, target: &Ref) -> bool {
+    &next_ref.qualify(&st.module_path) == target
+        || st.cycle_check(
+            next_ref,
+            |ctxt, r| ctxt.type_for_name(r),
+            |st, t| t.map(|t| t._directly_reaches(st, target)).unwrap_or(false),
+            || false)
 }
 
 impl Ref {
-    pub fn is_cyclic(&self, ctxt: &ModuleContext) -> bool {
+    pub fn directly_reaches(&self, ctxt: &ModuleContext, target: &Ref) -> bool {
         let mut st = WalkState::new(ctxt.bundle, ctxt.module_path.clone());
-        ref_cyclic(&mut st, self, self)
+        let target = target.qualify(&ctxt.module_path);
+        _directly_reaches(&mut st, self, &target)
     }
 }
 
@@ -337,6 +339,7 @@ impl TSimple {
         ptr: Item,
         is_struct: bool,
         n: &str,
+        defining: &Ref,
     ) -> impl Emittable {
         let semi = if is_struct { seq![";"] } else { seq![] };
         let ppub = if is_struct { "pub " } else { "" };
@@ -354,14 +357,14 @@ impl TSimple {
                                     ppub,
                                     names::render_fieldname(n),
                                     ": ",
-                                    d.render(ctxt, true)
+                                    d.render(ctxt, true, defining)
                                 ]))
                                 .collect()
                         )
                     )
                 ],
                 TSimple::Field(TField::Unit) => semi,
-                TSimple::Field(t) => seq![parens![seq![ppub, t.render(ctxt, true)]], semi],
+                TSimple::Field(t) => seq![parens![seq![ppub, t.render(ctxt, true, defining)]], semi],
             }
         ]
     }
@@ -380,10 +383,10 @@ impl TSimple {
         }
     }
 
-    fn ref_cyclic(&self, st: &mut WalkState, target: &Ref) -> bool {
+    fn _directly_reaches(&self, st: &mut WalkState, target: &Ref) -> bool {
         match self {
-            TSimple::Field(f) => f.ref_cyclic(st, target),
-            TSimple::Record(TRecord(fs)) => fs.iter().any(|(_, t)| t.ref_cyclic(st, target)),
+            TSimple::Field(f) => f._directly_reaches(st, target),
+            TSimple::Record(TRecord(fs)) => fs.iter().any(|(_, t)| t._directly_reaches(st, target)),
         }
     }
 }
@@ -423,16 +426,16 @@ impl TDefinition {
         }
     }
 
-    fn render(&self, ctxt: &ModuleContext, n: &str) -> impl Emittable {
+    fn render(&self, ctxt: &ModuleContext) -> impl Emittable {
         vertical(
             false,
             seq![
-                seq!["/* SCHEMA TYPE: ", ctxt.module_path.0.join("."), ".", n.to_string(), " */"],
+                seq!["/* SCHEMA TYPE: ", self.self_ref.to_string(), " */"],
                 "#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]",
                 match &self.body {
                     TDefinitionBody::Union(items) => seq![
                         "pub enum ",
-                        names::render_constructor(n),
+                        names::render_constructor(&self.self_ref.name),
                         self.generic_decl_with_defaults(ctxt),
                         " ",
                         vertical(
@@ -440,14 +443,14 @@ impl TDefinition {
                             braces(
                                 items
                                     .iter()
-                                    .map(|(n, d)| item(d.render(ctxt, item(""), false, n)))
+                                    .map(|(n, d)| item(d.render(ctxt, item(""), false, n, &self.self_ref)))
                                     .collect()
                             )
                         )
                     ],
                     TDefinitionBody::Simple(s) => seq![
                         "pub struct ",
-                        s.render(ctxt, self.generic_decl_with_defaults(ctxt), true, n)
+                        s.render(ctxt, self.generic_decl_with_defaults(ctxt), true, &self.self_ref.name, &self.self_ref)
                     ],
                 }
             ],
@@ -484,10 +487,10 @@ impl TDefinition {
         }
     }
 
-    fn ref_cyclic(&self, st: &mut WalkState, target: &Ref) -> bool {
+    fn _directly_reaches(&self, st: &mut WalkState, target: &Ref) -> bool {
         match &self.body {
-            TDefinitionBody::Union(entries) => entries.iter().any(|(_, t)| t.ref_cyclic(st, target)),
-            TDefinitionBody::Simple(t) => t.ref_cyclic(st, target),
+            TDefinitionBody::Union(entries) => entries.iter().any(|(_, t)| t._directly_reaches(st, target)),
+            TDefinitionBody::Simple(t) => t._directly_reaches(st, target),
         }
     }
 }

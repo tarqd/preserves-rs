@@ -107,7 +107,7 @@ impl BoundaryTracker {
 pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
     let ty = definition_type(&m.module_path, Purpose::Codegen, n, d);
 
-    m.define_function(n, |mut ctxt| {
+    m.define_function(n, ty.self_ref.clone(), |mut ctxt| {
         let mut body = vec![];
 
         match d {
@@ -131,7 +131,7 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                         names::render_constructor(name)
                     ]);
                     ctxt.m
-                        .define_function(&(n.to_owned() + "::" + name), |mut ctxt| {
+                        .define_function(&(n.to_owned() + "::" + name), ty.self_ref.clone(), |mut ctxt| {
                             let mut body = Vec::new();
                             let dest = pattern_reader(&mut ctxt, pat, None, &mut body);
                             let dest = dest.as_ref().map(String::as_str);
@@ -229,7 +229,7 @@ fn construct(
         TSimple::Field(fieldty) => body.push(item(seq![
             "Ok(",
             ctorname,
-            parens![store_wrap(ctxt.m, true, fieldty, dest.unwrap())],
+            parens![store_wrap(ctxt, true, fieldty, dest.unwrap())],
             ")"
         ])),
         TSimple::Record(_) => body.push(item(seq![
@@ -242,7 +242,7 @@ fn construct(
                     .map(|c| item(seq![
                         c.field_name.clone(),
                         ": ",
-                        store_wrap(ctxt.m, true, &c.ty, &c.source_expr)
+                        store_wrap(ctxt, true, &c.ty, &c.source_expr)
                     ]))
                     .collect()
             ),
@@ -251,11 +251,11 @@ fn construct(
     }
 }
 
-fn store_wrap(ctxt: &ModuleContext, direct: bool, ty: &TField, expr: &str) -> String {
+fn store_wrap(ctxt: &FunctionContext, direct: bool, ty: &TField, expr: &str) -> String {
     match ty {
         TField::Unit | TField::Array(_) | TField::Set(_) | TField::Map(_, _) => expr.to_owned(),
         TField::Ref(r) => {
-            if !direct || !r.is_cyclic(ctxt) {
+            if !direct || !r.directly_reaches(ctxt.m, &ctxt.defining) {
                 expr.to_owned()
             } else {
                 format!("std::boxed::Box::new({})", expr)
@@ -556,7 +556,7 @@ fn simple_pattern_reader(
                 inner.push(item(seq![
                     compound_dest.to_owned(),
                     ".push(",
-                    store_wrap(ctxt.m, false, &field_type(pattern), &item_dest),
+                    store_wrap(ctxt, false, &field_type(pattern), &item_dest),
                     ");"
                 ]));
                 ctxt.declare_compound(body, &compound_dest, item("std::vec::Vec::new()"));
@@ -579,7 +579,7 @@ fn simple_pattern_reader(
                 inner.push(item(seq![
                     compound_dest.to_owned(),
                     ".insert(",
-                    store_wrap(ctxt.m, false, &field_type(pattern), &item_dest),
+                    store_wrap(ctxt, false, &field_type(pattern), &item_dest),
                     ");"
                 ]));
                 ctxt.declare_compound(body, &compound_dest, item("preserves::Set::new()"));
@@ -605,9 +605,9 @@ fn simple_pattern_reader(
                 inner.push(item(seq![
                     compound_dest.to_owned(),
                     ".insert(",
-                    store_wrap(ctxt.m, false, &field_type(key), &key_dest),
+                    store_wrap(ctxt, false, &field_type(key), &key_dest),
                     ", ",
-                    store_wrap(ctxt.m, false, &field_type(value), &value_dest),
+                    store_wrap(ctxt, false, &field_type(value), &value_dest),
                     ");"
                 ]));
                 ctxt.declare_compound(body, &compound_dest, item("preserves::Map::new()"));

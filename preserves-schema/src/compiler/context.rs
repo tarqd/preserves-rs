@@ -46,6 +46,7 @@ pub struct FunctionContext<'a, 'm, 'b> {
     pub temp_counter: usize,
     pub captures: Vec<Capture>,
     pub capture_mode: CaptureMode,
+    pub defining: Ref,
 }
 
 pub struct Capture {
@@ -197,9 +198,10 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
     pub fn define_function<F: FnOnce(FunctionContext) -> Item>(
         &mut self,
         error_context: &str,
+        defining: Ref,
         f: F,
     ) {
-        let i = f(FunctionContext::new(self, error_context));
+        let i = f(FunctionContext::new(self, error_context, defining));
         self.functiondefs.push(i)
     }
 
@@ -271,13 +273,14 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
 }
 
 impl<'a, 'm, 'b> FunctionContext<'a, 'm, 'b> {
-    pub fn new(m: &'a mut ModuleContext<'m, 'b>, error_context: &str) -> Self {
+    pub fn new(m: &'a mut ModuleContext<'m, 'b>, error_context: &str, defining: Ref) -> Self {
         FunctionContext {
             error_context: error_context.to_owned(),
             m,
             temp_counter: 0,
             captures: Vec::new(),
             capture_mode: CaptureMode::Definite,
+            defining,
         }
     }
 

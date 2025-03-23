@@ -153,7 +153,7 @@ impl StepMaker for path::Step {
     fn connect(&self, step: Node) -> Result<Node, CompilationError> {
         match self {
             path::Step::Axis(b) => b.connect(step),
-            path::Step::Filter(b) => (&**b).connect(step),
+            path::Step::Filter(b) => b.connect(step),
             path::Step::Function(b) => b.connect(step),
         }
     }
@@ -309,7 +309,7 @@ impl StepMaker for path::Filter {
                 step,
             })),
             path::Filter::Test { pred } => Ok(Node::new(TestStep {
-                pred: (&**pred).compile()?,
+                pred: pred.compile()?,
                 step,
             })),
             path::Filter::Real => Ok(Node::new(RealStep { step })),

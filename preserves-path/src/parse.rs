@@ -102,12 +102,12 @@ fn parse_step<'a>(
 
     if tokens[0].is_sequence() {
         return Ok(Some((
-            path::Step::Filter(Box::new(path::Filter::Test {
-                pred: Box::new(parse_predicate(
+            path::Step::Filter(path::Filter::Test {
+                pred: parse_predicate(
                     env,
                     &tokens[0].iter().map(|v| v.into()).collect::<Vec<_>>()
-                )?),
-            })),
+                )?,
+            }),
             remainder,
         )));
     }
@@ -185,7 +185,7 @@ fn parse_step<'a>(
                 )))
             }
             "*" => Ok(Some((
-                path::Step::Filter(Box::new(path::Filter::Nop)),
+                path::Step::Filter(path::Filter::Nop),
                 remainder,
             ))),
             "eq" | "=" => parse_comparison(remainder, path::Comparison::Eq),
@@ -202,32 +202,32 @@ fn parse_step<'a>(
                     .to_string();
                 let _ = regex::Regex::new(&regex)?;
                 Ok(Some((
-                    path::Step::Filter(Box::new(path::Filter::Regex { regex })),
+                    path::Step::Filter(path::Filter::Regex { regex }),
                     remainder,
                 )))
             }
             "^" => {
                 let (literal, remainder) = pop_step_arg(remainder)?;
                 Ok(Some((
-                    path::Step::Filter(Box::new(path::Filter::Test {
-                        pred: Box::new(path::Predicate::Selector(path::Selector(vec![
+                    path::Step::Filter(path::Filter::Test {
+                        pred: path::Predicate::Selector(path::Selector(vec![
                             path::Step::Axis(path::Axis::Label),
-                            path::Step::Filter(Box::new(path::Filter::Compare {
+                            path::Step::Filter(path::Filter::Compare {
                                 op: path::Comparison::Eq,
                                 literal: literal.into(),
-                            })),
-                        ]))),
-                    })),
+                            }),
+                        ])),
+                    }),
                     remainder,
                 )))
             }
 
             "~real" => Ok(Some((
-                path::Step::Filter(Box::new(path::Filter::Real)),
+                path::Step::Filter(path::Filter::Real),
                 remainder,
             ))),
             "~int" => Ok(Some((
-                path::Step::Filter(Box::new(path::Filter::Int)),
+                path::Step::Filter(path::Filter::Int),
                 remainder,
             ))),
 
@@ -268,7 +268,7 @@ fn parse_step<'a>(
 
 impl From<path::ValueKind> for path::Step {
     fn from(kind: path::ValueKind) -> Self {
-        path::Step::Filter(Box::new(path::Filter::Kind { kind }))
+        path::Step::Filter(path::Filter::Kind { kind })
     }
 }
 
@@ -285,10 +285,10 @@ fn parse_comparison(
 ) -> Result<Option<(path::Step, &[IOValue])>, CompilationError> {
     let (literal, remainder) = pop_step_arg(tokens)?;
     Ok(Some((
-        path::Step::Filter(Box::new(path::Filter::Compare {
+        path::Step::Filter(path::Filter::Compare {
             op,
             literal: literal.into(),
-        })),
+        }),
         remainder,
     )))
 }

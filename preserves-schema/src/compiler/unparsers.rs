@@ -76,7 +76,7 @@ fn normal_src(src: String, is_struct: bool) -> ValueContext {
 pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
     let ty = definition_type(&m.module_path, Purpose::Codegen, n, d);
 
-    m.define_function(n, |mut ctxt| {
+    m.define_function(n, ty.self_ref.clone(), |mut ctxt| {
         let mut body = vec![];
 
         match d {
@@ -291,7 +291,7 @@ fn simple_pattern_unparser(
         }
         SimplePattern::Ref(r) => item(seq![
             src.as_ref().unwrap().to_owned(),
-            if !direct || !r.is_cyclic(ctxt.m) { "" } else { ".as_ref()" },
+            if !direct || !r.directly_reaches(ctxt.m, &ctxt.defining) { "" } else { ".as_ref()" },
             ".unparse(_ctxt)"
         ]),
     }
