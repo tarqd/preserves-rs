@@ -85,7 +85,7 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 pattern_1,
                 pattern_n,
             } => {
-                let mut ps = vec![&**pattern_0, &**pattern_1];
+                let mut ps = vec![pattern_0, pattern_1];
                 ps.extend(pattern_n);
                 body.push(item(seq![
                     "match self ",
@@ -119,7 +119,7 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 pattern_1,
                 pattern_n,
             } => {
-                let mut ps = vec![&**pattern_0, &**pattern_1];
+                let mut ps = vec![pattern_0, pattern_1];
                 ps.extend(pattern_n);
                 let (patpat, vc) = destruct(
                     &mut ctxt,
@@ -300,8 +300,7 @@ fn simple_pattern_unparser(
 fn named_pattern_unparser(ctxt: &mut FunctionContext, direct: bool, p: &NamedPattern, vc: &ValueContext) -> Item {
     match p {
         NamedPattern::Anonymous(p) => pattern_unparser(ctxt, direct, p, vc),
-        NamedPattern::Named(b) => {
-            let Binding { name, pattern } = &**b;
+        NamedPattern::Named(Binding { name, pattern }) => {
             let src = ctxt
                 .lookup_capture(&names::render_fieldname(name))
                 .source_expr

@@ -116,7 +116,7 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                 pattern_1,
                 pattern_n,
             } => {
-                let mut ps = vec![&**pattern_0, &**pattern_1];
+                let mut ps = vec![pattern_0, pattern_1];
                 ps.extend(pattern_n);
                 ctxt.define_atom(&mut body, "_mark", item("r.mark()?"));
                 for NamedAlternative { variant_label: name, pattern: pat } in ps {
@@ -165,7 +165,7 @@ pub fn gen_definition_reader(m: &mut ModuleContext, n: &str, d: &Definition) {
                 pattern_1,
                 pattern_n,
             } => {
-                let mut ps = vec![&**pattern_0, &**pattern_1];
+                let mut ps = vec![pattern_0, pattern_1];
                 let mut need_restore = false;
                 ps.extend(pattern_n);
                 ctxt.define_atom(&mut body, "_mark", item("r.mark()?"));
@@ -635,8 +635,7 @@ fn named_pattern_reader(
         NamedPattern::Anonymous(p) => {
             pattern_reader(ctxt, p, boundary_tracker, body);
         }
-        NamedPattern::Named(b) => {
-            let Binding { name, pattern } = &**b;
+        NamedPattern::Named(Binding { name, pattern }) => {
             let dest = simple_pattern_reader(ctxt, pattern, boundary_tracker, body);
             let capture_ty = field_type(pattern);
             ctxt.capture(names::render_fieldname(name), capture_ty, dest);

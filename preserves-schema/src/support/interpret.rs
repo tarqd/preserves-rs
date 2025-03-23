@@ -104,13 +104,11 @@ impl<D: Domain> NamedAlternative<D> {
 impl<D: Domain> NamedPattern<D> {
     fn dynamic_parse(&self, ctxt: &mut Context<D>, v: &Value<D>) -> Option<Map<Value<D>, Value<D>>> {
         match self {
-            NamedPattern::Named(b) => {
-                let binding = &**b;
+            NamedPattern::Named(binding) =>
                 binding
                     .pattern
                     .dynamic_parse(ctxt, v)
-                    .map(|w| w.to_map(Some(&binding.name)))
-            }
+                    .map(|w| w.to_map(Some(&binding.name))),
             NamedPattern::Anonymous(b) => b.dynamic_parse(ctxt, v).map(|w| w.to_map(None)),
         }
     }
@@ -119,13 +117,11 @@ impl<D: Domain> NamedPattern<D> {
 impl<D: Domain> NamedSimplePattern<D> {
     fn dynamic_parse(&self, ctxt: &mut Context<D>, v: &Value<D>) -> Option<DynField<D>> {
         match self {
-            NamedSimplePattern::Named(b) => {
-                let binding = &**b;
+            NamedSimplePattern::Named(binding) =>
                 binding
                     .pattern
                     .dynamic_parse(ctxt, v)
-                    .map(|w| DynField::Compound(w.to_map(Some(&binding.name))))
-            }
+                    .map(|w| DynField::Compound(w.to_map(Some(&binding.name)))),
             NamedSimplePattern::Anonymous(b) => b.dynamic_parse(ctxt, v),
         }
     }
@@ -215,7 +211,7 @@ impl<D: Domain> CompoundPattern<D> {
                             })
                             .and_then(|fixed_ws| {
                                 let remainder = Value::new(vs[fixed.len()..].to_vec());
-                                (**variable).dynamic_parse(ctxt, &remainder).and_then(
+                                variable.dynamic_parse(ctxt, &remainder).and_then(
                                     |variable_ws| merge(fixed_ws, variable_ws.unwrap_compound()),
                                 )
                             })
@@ -242,7 +238,7 @@ impl<D: Domain> CompoundPattern<D> {
 impl<D: Domain> Pattern<D> {
     fn dynamic_parse(&self, ctxt: &mut Context<D>, v: &Value<D>) -> Option<DynField<D>> {
         match self {
-            Pattern::SimplePattern(b) => (**b).dynamic_parse(ctxt, v),
+            Pattern::SimplePattern(b) => b.dynamic_parse(ctxt, v),
             Pattern::CompoundPattern(b) => (**b).dynamic_parse(ctxt, v).map(DynField::Compound),
         }
     }

@@ -38,7 +38,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 pattern_1,
                 pattern_n,
             } => {
-                let mut ps = vec![&**pattern_0, &**pattern_1];
+                let mut ps = vec![pattern_0, pattern_1];
                 ps.extend(pattern_n);
                 for NamedAlternative {
                     variant_label: name,
@@ -89,7 +89,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 pattern_1,
                 pattern_n,
             } => {
-                let mut ps = vec![&**pattern_0, &**pattern_1];
+                let mut ps = vec![pattern_0, pattern_1];
                 ps.extend(pattern_n);
                 for e in &ps {
                     named_pattern_parser(&mut ctxt, e, ValueSource::value("value"), &mut body);
@@ -384,8 +384,7 @@ fn named_pattern_parser(
         NamedPattern::Anonymous(p) => {
             pattern_parser(ctxt, p, src, body);
         }
-        NamedPattern::Named(b) => {
-            let Binding { name, pattern } = &**b;
+        NamedPattern::Named(Binding { name, pattern }) => {
             let dest = simple_pattern_parser(ctxt, pattern, src, body);
             let capture_ty = field_type(pattern);
             ctxt.capture(names::render_fieldname(name), capture_ty, dest);

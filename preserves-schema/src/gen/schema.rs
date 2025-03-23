@@ -200,7 +200,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub struct Binding<_D: preserves::Domain = preserves::IOValue> {
     pub name: std::string::String,
-    pub pattern: std::boxed::Box<SimplePattern<_D>>
+    pub pattern: SimplePattern<_D>
 }
 
 impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for Binding<_D> {
@@ -227,7 +227,7 @@ impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for Binding<_D> 
         r.boundary(&_tmp0)?;
         let _tmp3 = SimplePattern::deserialize(r, _dec)?;
         r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
-        Ok(Binding {name: _tmp2, pattern: std::boxed::Box::new(_tmp3)})
+        Ok(Binding {name: _tmp2, pattern: _tmp3})
     }
 }
 
@@ -242,7 +242,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
         let _tmp4 = _support::_expect(_tmp3.to_symbol())?.into_owned();
         let _tmp5 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.Binding"))?;
         let _tmp6 = SimplePattern::parse(_ctxt, &_tmp5)?;
-        Ok(Binding {name: _tmp4, pattern: std::boxed::Box::new(_tmp6)})
+        Ok(Binding {name: _tmp4, pattern: _tmp6})
     }
 }
 
@@ -252,7 +252,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
         {
             let mut _tmp2 = preserves::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_6_NAMED).clone()]);
             _tmp2._vec_mut().push(preserves::Value::new(preserves::Symbol::new(_tmp0.clone())));
-            _tmp2._vec_mut().push(_tmp1.as_ref().unparse(_ctxt));
+            _tmp2._vec_mut().push(_tmp1.unparse(_ctxt));
             preserves::Value::new(_tmp2)
         }
     }
@@ -325,7 +325,7 @@ pub enum CompoundPattern<_D: preserves::Domain = preserves::IOValue> {
     },
     TuplePrefix {
         fixed: std::vec::Vec<NamedPattern<_D>>,
-        variable: std::boxed::Box<NamedSimplePattern<_D>>
+        variable: NamedSimplePattern<_D>
     },
     Dict {
         entries: DictionaryEntries<_D>
@@ -421,7 +421,7 @@ fn read_compound_pattern_tuple_prefix<
     r.boundary(&_tmp0)?;
     let _tmp6 = NamedSimplePattern::deserialize(r, _dec)?;
     r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
-    Ok(CompoundPattern::TuplePrefix {fixed: _tmp2, variable: std::boxed::Box::new(_tmp6)})
+    Ok(CompoundPattern::TuplePrefix {fixed: _tmp2, variable: _tmp6})
 }
 
 fn read_compound_pattern_dict<
@@ -507,7 +507,7 @@ fn parse_compound_pattern_tuple_prefix<'a, _L: Copy + Into<&'a crate::gen::Langu
     }
     let _tmp8 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.CompoundPattern::tuplePrefix"))?;
     let _tmp9 = NamedSimplePattern::parse(_ctxt, &_tmp8)?;
-    Ok(CompoundPattern::TuplePrefix {fixed: _tmp4, variable: std::boxed::Box::new(_tmp9)})
+    Ok(CompoundPattern::TuplePrefix {fixed: _tmp4, variable: _tmp9})
 }
 
 fn parse_compound_pattern_dict<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a>(_ctxt: _L, value: &preserves::Value<_D>) -> _support::ReaderResult<CompoundPattern<_D>> {
@@ -564,7 +564,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
                         preserves::Value::new(_tmp3)
                     }
                 );
-                _tmp2._vec_mut().push(_tmp1.as_ref().unparse(_ctxt));
+                _tmp2._vec_mut().push(_tmp1.unparse(_ctxt));
                 preserves::Value::new(_tmp2)
             },
             CompoundPattern::Dict {entries: _tmp0} => {
@@ -580,16 +580,16 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub enum Definition<_D: preserves::Domain = preserves::IOValue> {
     Or {
-        pattern_0: std::boxed::Box<NamedAlternative<_D>>,
-        pattern_1: std::boxed::Box<NamedAlternative<_D>>,
+        pattern_0: NamedAlternative<_D>,
+        pattern_1: NamedAlternative<_D>,
         pattern_n: std::vec::Vec<NamedAlternative<_D>>
     },
     And {
-        pattern_0: std::boxed::Box<NamedPattern<_D>>,
-        pattern_1: std::boxed::Box<NamedPattern<_D>>,
+        pattern_0: NamedPattern<_D>,
+        pattern_1: NamedPattern<_D>,
         pattern_n: std::vec::Vec<NamedPattern<_D>>
     },
-    Pattern(std::boxed::Box<Pattern<_D>>)
+    Pattern(Pattern<_D>)
 }
 
 fn read_definition_or<
@@ -626,11 +626,7 @@ fn read_definition_or<
     }
     let _tmp5 = _tmp6;
     r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
-    Ok(Definition::Or {
-        pattern_0: std::boxed::Box::new(_tmp3),
-        pattern_1: std::boxed::Box::new(_tmp4),
-        pattern_n: _tmp5
-    })
+    Ok(Definition::Or {pattern_0: _tmp3, pattern_1: _tmp4, pattern_n: _tmp5})
 }
 
 fn read_definition_and<
@@ -667,11 +663,7 @@ fn read_definition_and<
     }
     let _tmp5 = _tmp6;
     r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
-    Ok(Definition::And {
-        pattern_0: std::boxed::Box::new(_tmp3),
-        pattern_1: std::boxed::Box::new(_tmp4),
-        pattern_n: _tmp5
-    })
+    Ok(Definition::And {pattern_0: _tmp3, pattern_1: _tmp4, pattern_n: _tmp5})
 }
 
 fn read_definition_pattern<
@@ -681,7 +673,7 @@ fn read_definition_pattern<
     Dec: _support::preserves::DomainDecode<_D>
 >(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<Definition<_D>> {
     let _tmp0 = Pattern::deserialize(r, _dec)?;
-    Ok(Definition::Pattern(std::boxed::Box::new(_tmp0)))
+    Ok(Definition::Pattern(_tmp0))
 }
 
 impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for Definition<_D> {
@@ -715,11 +707,7 @@ fn parse_definition_or<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: pr
         let _tmp11 = NamedAlternative::parse(_ctxt, &_tmp10)?;
         _tmp9.push(_tmp11);
     }
-    Ok(Definition::Or {
-        pattern_0: std::boxed::Box::new(_tmp6),
-        pattern_1: std::boxed::Box::new(_tmp8),
-        pattern_n: _tmp9
-    })
+    Ok(Definition::Or {pattern_0: _tmp6, pattern_1: _tmp8, pattern_n: _tmp9})
 }
 
 fn parse_definition_and<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a>(_ctxt: _L, value: &preserves::Value<_D>) -> _support::ReaderResult<Definition<_D>> {
@@ -739,16 +727,12 @@ fn parse_definition_and<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: p
         let _tmp11 = NamedPattern::parse(_ctxt, &_tmp10)?;
         _tmp9.push(_tmp11);
     }
-    Ok(Definition::And {
-        pattern_0: std::boxed::Box::new(_tmp6),
-        pattern_1: std::boxed::Box::new(_tmp8),
-        pattern_n: _tmp9
-    })
+    Ok(Definition::And {pattern_0: _tmp6, pattern_1: _tmp8, pattern_n: _tmp9})
 }
 
 fn parse_definition_pattern<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a>(_ctxt: _L, value: &preserves::Value<_D>) -> _support::ReaderResult<Definition<_D>> {
     let _tmp0 = Pattern::parse(_ctxt, &value)?;
-    Ok(Definition::Pattern(std::boxed::Box::new(_tmp0)))
+    Ok(Definition::Pattern(_tmp0))
 }
 
 impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a> _support::Parse<_L, _D> for Definition<_D> {
@@ -768,8 +752,8 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
                 _tmp3._vec_mut().push(
                     {
                         let mut _tmp4 = std::vec::Vec::<preserves::Value<_D>>::new();
-                        _tmp4.push(_tmp0.as_ref().unparse(_ctxt));
-                        _tmp4.push(_tmp1.as_ref().unparse(_ctxt));
+                        _tmp4.push(_tmp0.unparse(_ctxt));
+                        _tmp4.push(_tmp1.unparse(_ctxt));
                         for _tmp5 in _tmp2 {
                             _tmp4.push(_tmp5.unparse(_ctxt));
                         }
@@ -783,8 +767,8 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
                 _tmp3._vec_mut().push(
                     {
                         let mut _tmp4 = std::vec::Vec::<preserves::Value<_D>>::new();
-                        _tmp4.push(_tmp0.as_ref().unparse(_ctxt));
-                        _tmp4.push(_tmp1.as_ref().unparse(_ctxt));
+                        _tmp4.push(_tmp0.unparse(_ctxt));
+                        _tmp4.push(_tmp1.unparse(_ctxt));
                         for _tmp5 in _tmp2 {
                             _tmp4.push(_tmp5.unparse(_ctxt));
                         }
@@ -793,7 +777,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
                 );
                 preserves::Value::new(_tmp3)
             },
-            Definition::Pattern(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
+            Definition::Pattern(_tmp0) => _tmp0.unparse(_ctxt),
         }
     }
 }
@@ -1061,7 +1045,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub struct NamedAlternative<_D: preserves::Domain = preserves::IOValue> {
     pub variant_label: std::string::String,
-    pub pattern: std::boxed::Box<Pattern<_D>>
+    pub pattern: Pattern<_D>
 }
 
 impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for NamedAlternative<_D> {
@@ -1079,7 +1063,7 @@ impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for NamedAlterna
         r.boundary(&_tmp0)?;
         let _tmp2 = Pattern::deserialize(r, _dec)?;
         r.discard_until_complete(_tmp0, &_support::B::Item::SequenceValue)?;
-        Ok(NamedAlternative {variant_label: _tmp1, pattern: std::boxed::Box::new(_tmp2)})
+        Ok(NamedAlternative {variant_label: _tmp1, pattern: _tmp2})
     }
 }
 
@@ -1090,7 +1074,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
         let _tmp2 = _support::_expect(_tmp1.to_str())?.into_owned();
         let _tmp3 = &_tmp0.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.NamedAlternative"))?;
         let _tmp4 = Pattern::parse(_ctxt, &_tmp3)?;
-        Ok(NamedAlternative {variant_label: _tmp2, pattern: std::boxed::Box::new(_tmp4)})
+        Ok(NamedAlternative {variant_label: _tmp2, pattern: _tmp4})
     }
 }
 
@@ -1100,7 +1084,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
         {
             let mut _tmp2 = std::vec::Vec::<preserves::Value<_D>>::new();
             _tmp2.push(preserves::Value::new(_tmp0.clone()));
-            _tmp2.push(_tmp1.as_ref().unparse(_ctxt));
+            _tmp2.push(_tmp1.unparse(_ctxt));
             preserves::Value::new(_tmp2)
         }
     }
@@ -1109,7 +1093,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
 /* SCHEMA TYPE: schema.NamedPattern */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub enum NamedPattern<_D: preserves::Domain = preserves::IOValue> {
-    Named(std::boxed::Box<Binding<_D>>),
+    Named(Binding<_D>),
     Anonymous(std::boxed::Box<Pattern<_D>>)
 }
 
@@ -1120,7 +1104,7 @@ fn read_named_pattern_named<
     Dec: _support::preserves::DomainDecode<_D>
 >(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<NamedPattern<_D>> {
     let _tmp0 = Binding::deserialize(r, _dec)?;
-    Ok(NamedPattern::Named(std::boxed::Box::new(_tmp0)))
+    Ok(NamedPattern::Named(_tmp0))
 }
 
 fn read_named_pattern_anonymous<
@@ -1148,7 +1132,7 @@ impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for NamedPattern
 
 fn parse_named_pattern_named<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a>(_ctxt: _L, value: &preserves::Value<_D>) -> _support::ReaderResult<NamedPattern<_D>> {
     let _tmp0 = Binding::parse(_ctxt, &value)?;
-    Ok(NamedPattern::Named(std::boxed::Box::new(_tmp0)))
+    Ok(NamedPattern::Named(_tmp0))
 }
 
 fn parse_named_pattern_anonymous<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a>(_ctxt: _L, value: &preserves::Value<_D>) -> _support::ReaderResult<NamedPattern<_D>> {
@@ -1167,7 +1151,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
 impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a> _support::Unparse<_L, _D> for NamedPattern<_D> {
     fn unparse(&self, _ctxt: _L) -> preserves::Value<_D> {
         match self {
-            NamedPattern::Named(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
+            NamedPattern::Named(_tmp0) => _tmp0.unparse(_ctxt),
             NamedPattern::Anonymous(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
         }
     }
@@ -1176,8 +1160,8 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
 /* SCHEMA TYPE: schema.NamedSimplePattern */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub enum NamedSimplePattern<_D: preserves::Domain = preserves::IOValue> {
-    Named(std::boxed::Box<Binding<_D>>),
-    Anonymous(std::boxed::Box<SimplePattern<_D>>)
+    Named(Binding<_D>),
+    Anonymous(SimplePattern<_D>)
 }
 
 fn read_named_simple_pattern_named<
@@ -1187,7 +1171,7 @@ fn read_named_simple_pattern_named<
     Dec: _support::preserves::DomainDecode<_D>
 >(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<NamedSimplePattern<_D>> {
     let _tmp0 = Binding::deserialize(r, _dec)?;
-    Ok(NamedSimplePattern::Named(std::boxed::Box::new(_tmp0)))
+    Ok(NamedSimplePattern::Named(_tmp0))
 }
 
 fn read_named_simple_pattern_anonymous<
@@ -1197,7 +1181,7 @@ fn read_named_simple_pattern_anonymous<
     Dec: _support::preserves::DomainDecode<_D>
 >(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<NamedSimplePattern<_D>> {
     let _tmp0 = SimplePattern::deserialize(r, _dec)?;
-    Ok(NamedSimplePattern::Anonymous(std::boxed::Box::new(_tmp0)))
+    Ok(NamedSimplePattern::Anonymous(_tmp0))
 }
 
 impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for NamedSimplePattern<_D> {
@@ -1215,12 +1199,12 @@ impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for NamedSimpleP
 
 fn parse_named_simple_pattern_named<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a>(_ctxt: _L, value: &preserves::Value<_D>) -> _support::ReaderResult<NamedSimplePattern<_D>> {
     let _tmp0 = Binding::parse(_ctxt, &value)?;
-    Ok(NamedSimplePattern::Named(std::boxed::Box::new(_tmp0)))
+    Ok(NamedSimplePattern::Named(_tmp0))
 }
 
 fn parse_named_simple_pattern_anonymous<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a>(_ctxt: _L, value: &preserves::Value<_D>) -> _support::ReaderResult<NamedSimplePattern<_D>> {
     let _tmp0 = SimplePattern::parse(_ctxt, &value)?;
-    Ok(NamedSimplePattern::Anonymous(std::boxed::Box::new(_tmp0)))
+    Ok(NamedSimplePattern::Anonymous(_tmp0))
 }
 
 impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a> _support::Parse<_L, _D> for NamedSimplePattern<_D> {
@@ -1234,8 +1218,8 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
 impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a> _support::Unparse<_L, _D> for NamedSimplePattern<_D> {
     fn unparse(&self, _ctxt: _L) -> preserves::Value<_D> {
         match self {
-            NamedSimplePattern::Named(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
-            NamedSimplePattern::Anonymous(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
+            NamedSimplePattern::Named(_tmp0) => _tmp0.unparse(_ctxt),
+            NamedSimplePattern::Anonymous(_tmp0) => _tmp0.unparse(_ctxt),
         }
     }
 }
@@ -1243,7 +1227,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
 /* SCHEMA TYPE: schema.Pattern */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub enum Pattern<_D: preserves::Domain = preserves::IOValue> {
-    SimplePattern(std::boxed::Box<SimplePattern<_D>>),
+    SimplePattern(SimplePattern<_D>),
     CompoundPattern(std::boxed::Box<CompoundPattern<_D>>)
 }
 
@@ -1254,7 +1238,7 @@ fn read_pattern_simple_pattern<
     Dec: _support::preserves::DomainDecode<_D>
 >(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<Pattern<_D>> {
     let _tmp0 = SimplePattern::deserialize(r, _dec)?;
-    Ok(Pattern::SimplePattern(std::boxed::Box::new(_tmp0)))
+    Ok(Pattern::SimplePattern(_tmp0))
 }
 
 fn read_pattern_compound_pattern<
@@ -1282,7 +1266,7 @@ impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for Pattern<_D> 
 
 fn parse_pattern_simple_pattern<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a>(_ctxt: _L, value: &preserves::Value<_D>) -> _support::ReaderResult<Pattern<_D>> {
     let _tmp0 = SimplePattern::parse(_ctxt, &value)?;
-    Ok(Pattern::SimplePattern(std::boxed::Box::new(_tmp0)))
+    Ok(Pattern::SimplePattern(_tmp0))
 }
 
 fn parse_pattern_compound_pattern<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a>(_ctxt: _L, value: &preserves::Value<_D>) -> _support::ReaderResult<Pattern<_D>> {
@@ -1301,7 +1285,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
 impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a> _support::Unparse<_L, _D> for Pattern<_D> {
     fn unparse(&self, _ctxt: _L) -> preserves::Value<_D> {
         match self {
-            Pattern::SimplePattern(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
+            Pattern::SimplePattern(_tmp0) => _tmp0.unparse(_ctxt),
             Pattern::CompoundPattern(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
         }
     }

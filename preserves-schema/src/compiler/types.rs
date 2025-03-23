@@ -162,8 +162,7 @@ pub fn gather_fields(
 
 pub fn gather_field(p: &NamedPattern, mut fs: Vec<(String, TField)>) -> Vec<(String, TField)> {
     match p {
-        NamedPattern::Named(b) => {
-            let Binding { name, pattern } = &**b;
+        NamedPattern::Named(Binding { name, pattern }) => {
             fs.push((name.to_owned(), field_type(pattern)));
             fs
         }
@@ -177,7 +176,7 @@ pub fn gather_field(p: &NamedPattern, mut fs: Vec<(String, TField)>) -> Vec<(Str
                     gather_fields(&patterns.iter().collect(), fs)
                 }
                 CompoundPattern::TuplePrefix { fixed, variable } => gather_field(
-                    &promote(&**variable),
+                    &promote(variable),
                     gather_fields(&fixed.iter().collect(), fs),
                 ),
                 CompoundPattern::Dict { entries } => {
