@@ -238,7 +238,7 @@ fn simple_pattern_parser(
             dest
         }
         SimplePattern::Atom { atom_kind: k } => {
-            let converter = match &**k {
+            let converter = match k {
                 AtomKind::Boolean => "to_boolean())?",
                 AtomKind::Double => "to_double())?.into()",
                 AtomKind::SignedInteger => "to_signed_integer())?.into_owned()",
@@ -345,7 +345,7 @@ fn simple_pattern_parser(
             dest
         }
         SimplePattern::Ref(r) => {
-            let tf = name![ctxt.m.render_ref(&**r, RefRenderStyle::Bare), "parse"];
+            let tf = name![ctxt.m.render_ref(r, RefRenderStyle::Bare), "parse"];
             // If we have a ValueSource::Iterator, ideally we'd have a separate entry point
             // to references to allow them to consume directly from it. However that's a lot
             // of work. For now, collect it into a value and hand that off instead.

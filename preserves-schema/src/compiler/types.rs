@@ -203,7 +203,7 @@ pub fn promote(p: &NamedSimplePattern) -> NamedPattern {
 pub fn field_type(p: &SimplePattern) -> TField {
     match p {
         SimplePattern::Any => TField::Any,
-        SimplePattern::Atom { atom_kind: k } => match **k {
+        SimplePattern::Atom { atom_kind: k } => match k {
             AtomKind::Boolean => TField::Base("bool".to_owned()),
             AtomKind::Double => TField::Base("preserves::Double".to_owned()),
             AtomKind::SignedInteger => {
@@ -220,7 +220,7 @@ pub fn field_type(p: &SimplePattern) -> TField {
         SimplePattern::Dictof { key: k, value: v } => {
             TField::Map(Box::new(field_type(k)), Box::new(field_type(v)))
         }
-        SimplePattern::Ref(r) => TField::Ref((**r).clone()),
+        SimplePattern::Ref(r) => TField::Ref(r.clone()),
     }
 }
 

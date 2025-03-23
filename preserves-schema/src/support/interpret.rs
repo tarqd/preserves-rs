@@ -135,7 +135,7 @@ impl<D: Domain> SimplePattern<D> {
     fn dynamic_parse(&self, ctxt: &mut Context<D>, v: &Value<D>) -> Option<DynField<D>> {
         match self {
             SimplePattern::Any => Some(DynField::Simple(v.clone())),
-            SimplePattern::Atom { atom_kind } => match &**atom_kind {
+            SimplePattern::Atom { atom_kind } => match atom_kind {
                 AtomKind::Boolean => v.as_boolean().map(|_| DynField::Simple(v.clone())),
                 AtomKind::Double => v.as_double().map(|_| DynField::Simple(v.clone())),
                 AtomKind::SignedInteger => v.as_signed_integer().map(|_| DynField::Simple(v.clone())),
@@ -226,7 +226,7 @@ impl<D: Domain> CompoundPattern<D> {
             }
             CompoundPattern::Dict { entries } => v.to_dictionary().ok().and_then(|d| {
                 let d = d.collect::<Map<_,_>>();
-                (**entries).0.iter().fold(Some(Map::new()), |acc, (k, p)| {
+                entries.0.iter().fold(Some(Map::new()), |acc, (k, p)| {
                     acc.and_then(|acc| {
                         d.get(k).and_then(|v| {
                             p.dynamic_parse(ctxt, v)

@@ -516,7 +516,7 @@ fn simple_pattern_reader(
             dest
         }
         SimplePattern::Atom { atom_kind: k } => {
-            let reader = match &**k {
+            let reader = match k {
                 AtomKind::Boolean => "r.next_boolean()?",
                 AtomKind::Double => "r.next_double()?.into()",
                 AtomKind::SignedInteger => "r.next_signedinteger()?.into_owned()",
@@ -618,7 +618,7 @@ fn simple_pattern_reader(
             dest
         }
         SimplePattern::Ref(r) => {
-            let tf = name![ctxt.m.render_ref(&**r, RefRenderStyle::Bare), "deserialize"];
+            let tf = name![ctxt.m.render_ref(r, RefRenderStyle::Bare), "deserialize"];
             ctxt.define_atom(body, &dest, item(seq![tf, "(r, _dec)?"]));
             dest
         }

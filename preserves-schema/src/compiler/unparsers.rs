@@ -216,7 +216,7 @@ fn simple_pattern_unparser(
     let src = &vc.src;
     match p {
         SimplePattern::Any => item(seq![src.as_ref().unwrap().to_owned(), ".clone()"]),
-        SimplePattern::Atom { atom_kind: k } => match &**k {
+        SimplePattern::Atom { atom_kind: k } => match k {
             AtomKind::Symbol => item(seq![
                 "preserves::Value::new(preserves::Symbol::new(",
                 src.as_ref().unwrap().to_owned(),

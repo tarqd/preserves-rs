@@ -11,6 +11,7 @@ use _support::preserves;
 use preserves::Domain;
 use preserves::ValueImpl;
 
+/* SCHEMA TYPE: schema.AtomKind */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub enum AtomKind {
     Boolean,
@@ -195,10 +196,11 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
     }
 }
 
+/* SCHEMA TYPE: schema.Binding */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub struct Binding<_D: preserves::Domain = preserves::IOValue> {
     pub name: std::string::String,
-    pub pattern: SimplePattern<_D>
+    pub pattern: std::boxed::Box<SimplePattern<_D>>
 }
 
 impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for Binding<_D> {
@@ -225,7 +227,7 @@ impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for Binding<_D> 
         r.boundary(&_tmp0)?;
         let _tmp3 = SimplePattern::deserialize(r, _dec)?;
         r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
-        Ok(Binding {name: _tmp2, pattern: _tmp3})
+        Ok(Binding {name: _tmp2, pattern: std::boxed::Box::new(_tmp3)})
     }
 }
 
@@ -240,7 +242,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
         let _tmp4 = _support::_expect(_tmp3.to_symbol())?.into_owned();
         let _tmp5 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.Binding"))?;
         let _tmp6 = SimplePattern::parse(_ctxt, &_tmp5)?;
-        Ok(Binding {name: _tmp4, pattern: _tmp6})
+        Ok(Binding {name: _tmp4, pattern: std::boxed::Box::new(_tmp6)})
     }
 }
 
@@ -250,12 +252,13 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
         {
             let mut _tmp2 = preserves::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_6_NAMED).clone()]);
             _tmp2._vec_mut().push(preserves::Value::new(preserves::Symbol::new(_tmp0.clone())));
-            _tmp2._vec_mut().push(_tmp1.unparse(_ctxt));
+            _tmp2._vec_mut().push(_tmp1.as_ref().unparse(_ctxt));
             preserves::Value::new(_tmp2)
         }
     }
 }
 
+/* SCHEMA TYPE: schema.Bundle */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub struct Bundle<_D: preserves::Domain = preserves::IOValue> {
     pub modules: Modules<_D>
@@ -310,6 +313,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
     }
 }
 
+/* SCHEMA TYPE: schema.CompoundPattern */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub enum CompoundPattern<_D: preserves::Domain = preserves::IOValue> {
     Rec {
@@ -324,7 +328,7 @@ pub enum CompoundPattern<_D: preserves::Domain = preserves::IOValue> {
         variable: std::boxed::Box<NamedSimplePattern<_D>>
     },
     Dict {
-        entries: std::boxed::Box<DictionaryEntries<_D>>
+        entries: DictionaryEntries<_D>
     }
 }
 
@@ -441,7 +445,7 @@ fn read_compound_pattern_dict<
     r.boundary(&_tmp0)?;
     let _tmp2 = DictionaryEntries::deserialize(r, _dec)?;
     r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
-    Ok(CompoundPattern::Dict {entries: std::boxed::Box::new(_tmp2)})
+    Ok(CompoundPattern::Dict {entries: _tmp2})
 }
 
 impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for CompoundPattern<_D> {
@@ -514,7 +518,7 @@ fn parse_compound_pattern_dict<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>
     let _tmp2 = ();
     let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.CompoundPattern::dict"))?;
     let _tmp4 = DictionaryEntries::parse(_ctxt, &_tmp3)?;
-    Ok(CompoundPattern::Dict {entries: std::boxed::Box::new(_tmp4)})
+    Ok(CompoundPattern::Dict {entries: _tmp4})
 }
 
 impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a> _support::Parse<_L, _D> for CompoundPattern<_D> {
@@ -565,13 +569,14 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
             },
             CompoundPattern::Dict {entries: _tmp0} => {
                 let mut _tmp1 = preserves::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_11_DICT).clone()]);
-                _tmp1._vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
+                _tmp1._vec_mut().push(_tmp0.unparse(_ctxt));
                 preserves::Value::new(_tmp1)
             },
         }
     }
 }
 
+/* SCHEMA TYPE: schema.Definition */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub enum Definition<_D: preserves::Domain = preserves::IOValue> {
     Or {
@@ -793,6 +798,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
     }
 }
 
+/* SCHEMA TYPE: schema.Definitions */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub struct Definitions<_D: preserves::Domain = preserves::IOValue>(pub preserves::Map<std::string::String, Definition<_D>>);
 
@@ -840,6 +846,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
     }
 }
 
+/* SCHEMA TYPE: schema.DictionaryEntries */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub struct DictionaryEntries<_D: preserves::Domain = preserves::IOValue>(pub preserves::Map<preserves::Value<_D>, NamedSimplePattern<_D>>);
 
@@ -884,10 +891,11 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
     }
 }
 
+/* SCHEMA TYPE: schema.EmbeddedTypeName */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub enum EmbeddedTypeName {
     False,
-    Ref(std::boxed::Box<Ref>)
+    Ref(Ref)
 }
 
 fn read_embedded_type_name_false<
@@ -913,7 +921,7 @@ fn read_embedded_type_name_ref<
     Dec: _support::preserves::DomainDecode<_D>
 >(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<EmbeddedTypeName> {
     let _tmp0 = Ref::deserialize(r, _dec)?;
-    Ok(EmbeddedTypeName::Ref(std::boxed::Box::new(_tmp0)))
+    Ok(EmbeddedTypeName::Ref(_tmp0))
 }
 
 impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for EmbeddedTypeName {
@@ -937,7 +945,7 @@ fn parse_embedded_type_name_false<'a, _L: Copy + Into<&'a crate::gen::Language<_
 
 fn parse_embedded_type_name_ref<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a>(_ctxt: _L, value: &preserves::Value<_D>) -> _support::ReaderResult<EmbeddedTypeName> {
     let _tmp0 = Ref::parse(_ctxt, &value)?;
-    Ok(EmbeddedTypeName::Ref(std::boxed::Box::new(_tmp0)))
+    Ok(EmbeddedTypeName::Ref(_tmp0))
 }
 
 impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a> _support::Parse<_L, _D> for EmbeddedTypeName {
@@ -952,11 +960,12 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
     fn unparse(&self, _ctxt: _L) -> preserves::Value<_D> {
         match self {
             EmbeddedTypeName::False => (&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_14_FALSE).clone(),
-            EmbeddedTypeName::Ref(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
+            EmbeddedTypeName::Ref(_tmp0) => _tmp0.unparse(_ctxt),
         }
     }
 }
 
+/* SCHEMA TYPE: schema.ModulePath */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub struct ModulePath(pub std::vec::Vec<std::string::String>);
 
@@ -1003,6 +1012,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
     }
 }
 
+/* SCHEMA TYPE: schema.Modules */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub struct Modules<_D: preserves::Domain = preserves::IOValue>(pub preserves::Map<ModulePath, Schema<_D>>);
 
@@ -1047,10 +1057,11 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
     }
 }
 
+/* SCHEMA TYPE: schema.NamedAlternative */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub struct NamedAlternative<_D: preserves::Domain = preserves::IOValue> {
     pub variant_label: std::string::String,
-    pub pattern: Pattern<_D>
+    pub pattern: std::boxed::Box<Pattern<_D>>
 }
 
 impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for NamedAlternative<_D> {
@@ -1068,7 +1079,7 @@ impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for NamedAlterna
         r.boundary(&_tmp0)?;
         let _tmp2 = Pattern::deserialize(r, _dec)?;
         r.discard_until_complete(_tmp0, &_support::B::Item::SequenceValue)?;
-        Ok(NamedAlternative {variant_label: _tmp1, pattern: _tmp2})
+        Ok(NamedAlternative {variant_label: _tmp1, pattern: std::boxed::Box::new(_tmp2)})
     }
 }
 
@@ -1079,7 +1090,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
         let _tmp2 = _support::_expect(_tmp1.to_str())?.into_owned();
         let _tmp3 = &_tmp0.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.NamedAlternative"))?;
         let _tmp4 = Pattern::parse(_ctxt, &_tmp3)?;
-        Ok(NamedAlternative {variant_label: _tmp2, pattern: _tmp4})
+        Ok(NamedAlternative {variant_label: _tmp2, pattern: std::boxed::Box::new(_tmp4)})
     }
 }
 
@@ -1089,12 +1100,13 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
         {
             let mut _tmp2 = std::vec::Vec::<preserves::Value<_D>>::new();
             _tmp2.push(preserves::Value::new(_tmp0.clone()));
-            _tmp2.push(_tmp1.unparse(_ctxt));
+            _tmp2.push(_tmp1.as_ref().unparse(_ctxt));
             preserves::Value::new(_tmp2)
         }
     }
 }
 
+/* SCHEMA TYPE: schema.NamedPattern */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub enum NamedPattern<_D: preserves::Domain = preserves::IOValue> {
     Named(std::boxed::Box<Binding<_D>>),
@@ -1161,6 +1173,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
     }
 }
 
+/* SCHEMA TYPE: schema.NamedSimplePattern */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub enum NamedSimplePattern<_D: preserves::Domain = preserves::IOValue> {
     Named(std::boxed::Box<Binding<_D>>),
@@ -1227,6 +1240,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
     }
 }
 
+/* SCHEMA TYPE: schema.Pattern */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub enum Pattern<_D: preserves::Domain = preserves::IOValue> {
     SimplePattern(std::boxed::Box<SimplePattern<_D>>),
@@ -1293,6 +1307,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
     }
 }
 
+/* SCHEMA TYPE: schema.Ref */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub struct Ref {
     pub module: ModulePath,
@@ -1354,6 +1369,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
     }
 }
 
+/* SCHEMA TYPE: schema.Schema */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub struct Schema<_D: preserves::Domain = preserves::IOValue> {
     pub definitions: Definitions<_D>,
@@ -1486,11 +1502,12 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
     }
 }
 
+/* SCHEMA TYPE: schema.SimplePattern */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub enum SimplePattern<_D: preserves::Domain = preserves::IOValue> {
     Any,
     Atom {
-        atom_kind: std::boxed::Box<AtomKind>
+        atom_kind: AtomKind
     },
     Embedded {
         interface: std::boxed::Box<SimplePattern<_D>>
@@ -1508,7 +1525,7 @@ pub enum SimplePattern<_D: preserves::Domain = preserves::IOValue> {
         key: std::boxed::Box<SimplePattern<_D>>,
         value: std::boxed::Box<SimplePattern<_D>>
     },
-    Ref(std::boxed::Box<Ref>)
+    Ref(Ref)
 }
 
 fn read_simple_pattern_any<
@@ -1548,7 +1565,7 @@ fn read_simple_pattern_atom<
     r.boundary(&_tmp0)?;
     let _tmp2 = AtomKind::deserialize(r, _dec)?;
     r.discard_until_complete(_tmp0, &_support::B::Item::RecordField)?;
-    Ok(SimplePattern::Atom {atom_kind: std::boxed::Box::new(_tmp2)})
+    Ok(SimplePattern::Atom {atom_kind: _tmp2})
 }
 
 fn read_simple_pattern_embedded<
@@ -1681,7 +1698,7 @@ fn read_simple_pattern_ref<
     Dec: _support::preserves::DomainDecode<_D>
 >(r: &mut R, _dec: &mut Dec) -> _support::ReaderResult<SimplePattern<_D>> {
     let _tmp0 = Ref::deserialize(r, _dec)?;
-    Ok(SimplePattern::Ref(std::boxed::Box::new(_tmp0)))
+    Ok(SimplePattern::Ref(_tmp0))
 }
 
 impl<_D: _support::preserves::Domain> _support::Deserialize<_D> for SimplePattern<_D> {
@@ -1717,7 +1734,7 @@ fn parse_simple_pattern_atom<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, 
     let _tmp2 = ();
     let _tmp3 = &_tmp1.next().ok_or_else(|| _support::SyntaxError::new(None, "schema.SimplePattern::atom"))?;
     let _tmp4 = AtomKind::parse(_ctxt, &_tmp3)?;
-    Ok(SimplePattern::Atom {atom_kind: std::boxed::Box::new(_tmp4)})
+    Ok(SimplePattern::Atom {atom_kind: _tmp4})
 }
 
 fn parse_simple_pattern_embedded<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a>(_ctxt: _L, value: &preserves::Value<_D>) -> _support::ReaderResult<SimplePattern<_D>> {
@@ -1779,7 +1796,7 @@ fn parse_simple_pattern_dictof<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>
 
 fn parse_simple_pattern_ref<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a>(_ctxt: _L, value: &preserves::Value<_D>) -> _support::ReaderResult<SimplePattern<_D>> {
     let _tmp0 = Ref::parse(_ctxt, &value)?;
-    Ok(SimplePattern::Ref(std::boxed::Box::new(_tmp0)))
+    Ok(SimplePattern::Ref(_tmp0))
 }
 
 impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 'a> _support::Parse<_L, _D> for SimplePattern<_D> {
@@ -1802,7 +1819,7 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
             SimplePattern::Any => (&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_20_ANY).clone(),
             SimplePattern::Atom {atom_kind: _tmp0} => {
                 let mut _tmp1 = preserves::Record::_from_vec(vec![(&<_L as Into<&'a crate::gen::Language<_D>>>::into(_ctxt).LIT_21_ATOM).clone()]);
-                _tmp1._vec_mut().push(_tmp0.as_ref().unparse(_ctxt));
+                _tmp1._vec_mut().push(_tmp0.unparse(_ctxt));
                 preserves::Value::new(_tmp1)
             },
             SimplePattern::Embedded {interface: _tmp0} => {
@@ -1831,11 +1848,12 @@ impl<'a, _L: Copy + Into<&'a crate::gen::Language<_D>>, _D: preserves::Domain + 
                 _tmp2._vec_mut().push(_tmp1.as_ref().unparse(_ctxt));
                 preserves::Value::new(_tmp2)
             },
-            SimplePattern::Ref(_tmp0) => _tmp0.as_ref().unparse(_ctxt),
+            SimplePattern::Ref(_tmp0) => _tmp0.unparse(_ctxt),
         }
     }
 }
 
+/* SCHEMA TYPE: schema.Version */
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]
 pub struct Version;
 
