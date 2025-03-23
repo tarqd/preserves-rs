@@ -1,6 +1,6 @@
 [package]
 name = "preserves-path"
-version = "6.0.0-rc.2"
+version = "6.0.0-rc.3"
 description = "Implementation of preserves-path, a query language for Preserves documents."
 homepage = "https://preserves.dev/"
 repository.workspace = true
