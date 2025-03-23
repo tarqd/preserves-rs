@@ -6,6 +6,11 @@ use crate::error::Error;
 use crate::error::ExpectedKind;
 use crate::error::SyntaxError;
 
+#[cfg(feature = "view-by-default")]
+use crate::ViewValueReader;
+#[cfg(not(feature = "view-by-default"))]
+use crate::TreeValueReader;
+
 use num_bigint::BigInt;
 use num_traits::cast::{FromPrimitive, ToPrimitive};
 
@@ -28,7 +33,6 @@ use super::super::{
     signed_integer::SignedInteger,
     source::BinarySource,
 };
-use super::view::ViewValueReader;
 
 pub struct PackedReader<'de, S: BinarySource<'de>> {
     pub source: S,
@@ -279,9 +283,14 @@ impl From<Tag> for NextToken {
     }
 }
 
+#[cfg(feature = "view-by-default")]
+type SelectedValueReader = ViewValueReader;
+#[cfg(not(feature = "view-by-default"))]
+type SelectedValueReader = TreeValueReader;
+
 impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
-    type ValueReader<D: Domain> = ViewValueReader;
-    type IOValueReader = ViewValueReader;
+    type ValueReader<D: Domain> = SelectedValueReader;
+    type IOValueReader = SelectedValueReader;
 
     fn peek_class(&mut self) -> ReaderResult<Option<NextToken>> {
         let tag = Tag::try_from(match self.peek()? {

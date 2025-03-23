@@ -97,7 +97,11 @@ pub fn read_packed<D: Domain, Dec: DomainDecode<D>>(
     read_annotations: bool,
     dec: &mut Dec,
 ) -> ReaderResult<Value<D>> {
-    ViewValueReader::read_packed(bs, read_annotations, dec)
+    if cfg!(feature = "view-by-default") {
+        ViewValueReader::read_packed(bs, read_annotations, dec)
+    } else {
+        TreeValueReader::read_packed(bs, read_annotations, dec)
+    }
 }
 
 pub fn read_iovalue_text(s: &str, read_annotations: bool) -> ReaderResult<IOValue> {
@@ -105,7 +109,11 @@ pub fn read_iovalue_text(s: &str, read_annotations: bool) -> ReaderResult<IOValu
 }
 
 pub fn read_iovalue_packed(bs: &[u8], read_annotations: bool) -> ReaderResult<IOValue> {
-    ViewValueReader::read_iovalue_packed(bs, read_annotations)
+    if cfg!(feature = "view-by-default") {
+        ViewValueReader::read_iovalue_packed(bs, read_annotations)
+    } else {
+        TreeValueReader::read_iovalue_packed(bs, read_annotations)
+    }
 }
 
 pub fn read_all_packed<D: Domain, Dec: DomainDecode<D>>(
@@ -113,10 +121,14 @@ pub fn read_all_packed<D: Domain, Dec: DomainDecode<D>>(
     read_annotations: bool,
     dec: &mut Dec,
 ) -> ReaderResult<Vec<Value<D>>> {
-    let bs: std::sync::Arc<[u8]> = bs.into();
-    ViewStream::new(bs, dec, read_annotations)
-        .map(|v| v.map(|v| Value::new(v)))
-        .collect()
+    if cfg!(feature = "view-by-default") {
+        let bs: std::sync::Arc<[u8]> = bs.into();
+        ViewStream::new(bs, dec, read_annotations)
+            .map(|v| v.map(|v| Value::new(v)))
+            .collect()
+    } else {
+        BytesBinarySource::new(bs).into_packed().read_all(read_annotations, dec)
+    }
 }
 
 pub fn read_all_text<D: Domain, Dec: DomainDecode<D>>(
@@ -131,10 +143,14 @@ pub fn read_all_iovalues_packed(
     bs: &[u8],
     read_annotations: bool,
 ) -> ReaderResult<Vec<IOValue>> {
-    let bs: std::sync::Arc<[u8]> = bs.into();
-    ViewStream::new_iovalues(bs, read_annotations)
-        .map(|v| v.map(|v| IOValue::new(v)))
-        .collect()
+    if cfg!(feature = "view-by-default") {
+        let bs: std::sync::Arc<[u8]> = bs.into();
+        ViewStream::new_iovalues(bs, read_annotations)
+            .map(|v| v.map(|v| IOValue::new(v)))
+            .collect()
+    } else {
+        BytesBinarySource::new(bs).into_packed().read_all_iovalues(read_annotations)
+    }
 }
 
 pub fn read_all_iovalues_text(

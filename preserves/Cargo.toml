@@ -47,3 +47,4 @@ required-features = ["serde"]
 
 [features]
 serde = ["dep:serde", "dep:serde_bytes"]
+view-by-default = []
