@@ -60,6 +60,8 @@ ListOfInts = @cons [@value int @more ListOfInts] / @nil [] .
 ListOfInts2 = <nil> / <cons @value int @more ListOfInts2> .
 ListOfInts3 = @cons [@value int @more ListOfInts3] / @nil <<lit> []> .
 
+HasListOfInts = <has-list-of-ints @label string @ints ListOfInts> .
+
 AnyBool = bool .
 AnyDouble = double .
 AnyInt = int .
