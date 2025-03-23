@@ -227,7 +227,7 @@ pub fn field_type(p: &SimplePattern) -> TField {
 type WalkState<'a, 'b> = super::cycles::WalkState<&'a BundleContext<'b>>;
 
 impl TField {
-    fn render(&self, ctxt: &ModuleContext, box_needed: bool) -> impl Emittable {
+    fn render(&self, ctxt: &ModuleContext, direct: bool) -> impl Emittable {
         match self {
             TField::Unit => seq!["()"],
             TField::Any => seq![ctxt.any_type()],
@@ -239,7 +239,7 @@ impl TField {
                 anglebrackets![k.render(ctxt, false), v.render(ctxt, false)]
             ],
             TField::Ref(r) => {
-                if box_needed {
+                if direct && r.is_cyclic(ctxt) {
                     seq![
                         "std::boxed::Box",
                         anglebrackets![ctxt.render_ref(r, RefRenderStyle::Qualified)]
@@ -303,10 +303,35 @@ impl TField {
             }
         }
     }
+
+    fn ref_cyclic(&self, st: &mut WalkState, target: &Ref) -> bool {
+        match self {
+            TField::Unit | TField::Base(_) | TField::Any | TField::Embedded => false,
+            TField::Array(_) => false,
+            TField::Set(_) => false,
+            TField::Map(_, _) => false,
+            TField::Ref(r) => r == target || ref_cyclic(st, r, target),
+        }
+    }
+}
+
+fn ref_cyclic(st: &mut WalkState, next_ref: &Ref, target: &Ref) -> bool {
+    st.cycle_check(
+        next_ref,
+        |ctxt, r| ctxt.type_for_name(r),
+        |st, t| t.map(|t| t.ref_cyclic(st, target)).unwrap_or(false),
+        || true)
+}
+
+impl Ref {
+    pub fn is_cyclic(&self, ctxt: &ModuleContext) -> bool {
+        let mut st = WalkState::new(ctxt.bundle, ctxt.module_path.clone());
+        ref_cyclic(&mut st, self, self)
+    }
 }
 
 impl TSimple {
-    pub fn render(
+    fn render(
         &self,
         ctxt: &ModuleContext,
         ptr: Item,
@@ -329,14 +354,14 @@ impl TSimple {
                                     ppub,
                                     names::render_fieldname(n),
                                     ": ",
-                                    d.render(ctxt, !is_struct)
+                                    d.render(ctxt, true)
                                 ]))
                                 .collect()
                         )
                     )
                 ],
                 TSimple::Field(TField::Unit) => semi,
-                TSimple::Field(t) => seq![parens![seq![ppub, t.render(ctxt, !is_struct)]], semi],
+                TSimple::Field(t) => seq![parens![seq![ppub, t.render(ctxt, true)]], semi],
             }
         ]
     }
@@ -352,6 +377,13 @@ impl TSimple {
         match self {
             TSimple::Field(f) => f.has_embedded(s),
             TSimple::Record(TRecord(fs)) => fs.iter().any(|(_k, v)| v.has_embedded(s)),
+        }
+    }
+
+    fn ref_cyclic(&self, st: &mut WalkState, target: &Ref) -> bool {
+        match self {
+            TSimple::Field(f) => f.ref_cyclic(st, target),
+            TSimple::Record(TRecord(fs)) => fs.iter().any(|(_, t)| t.ref_cyclic(st, target)),
         }
     }
 }
@@ -391,10 +423,11 @@ impl TDefinition {
         }
     }
 
-    pub fn render(&self, ctxt: &ModuleContext, n: &str) -> impl Emittable {
+    fn render(&self, ctxt: &ModuleContext, n: &str) -> impl Emittable {
         vertical(
             false,
             seq![
+                seq!["/* SCHEMA TYPE: ", ctxt.module_path.0.join("."), ".", n.to_string(), " */"],
                 "#[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Hash)]",
                 match &self.body {
                     TDefinitionBody::Union(items) => seq![
@@ -448,6 +481,13 @@ impl TDefinition {
         match &self.body {
             TDefinitionBody::Union(entries) => entries.iter().any(|(_k, v)| v.has_embedded(s)),
             TDefinitionBody::Simple(t) => t.has_embedded(s),
+        }
+    }
+
+    fn ref_cyclic(&self, st: &mut WalkState, target: &Ref) -> bool {
+        match &self.body {
+            TDefinitionBody::Union(entries) => entries.iter().any(|(_, t)| t.ref_cyclic(st, target)),
+            TDefinitionBody::Simple(t) => t.ref_cyclic(st, target),
         }
     }
 }

@@ -60,7 +60,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                             let mut body = Vec::new();
                             let dest = pattern_parser(&mut ctxt, pat, ValueSource::value("value"), &mut body);
                             let dest = dest.as_ref().map(String::as_str);
-                            construct(&ctxt, ctorname, false, &pattern_type(pat), dest, &mut body);
+                            construct(&ctxt, ctorname, &pattern_type(pat), dest, &mut body);
 
                             item(seq![
                                 "fn ",
@@ -97,7 +97,6 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 construct(
                     &ctxt,
                     item(names::render_constructor(n)),
-                    true,
                     &record_type(&ps),
                     None,
                     &mut body,
@@ -109,7 +108,6 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                 construct(
                     &ctxt,
                     item(names::render_constructor(n)),
-                    true,
                     &pattern_type(p),
                     dest,
                     &mut body,
@@ -140,7 +138,6 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
 fn construct(
     ctxt: &FunctionContext,
     ctorname: Item,
-    is_struct: bool,
     ty: &TSimple,
     dest: Option<&str>,
     body: &mut Vec<Item>,
@@ -150,7 +147,7 @@ fn construct(
         TSimple::Field(fieldty) => body.push(item(seq![
             "Ok(",
             ctorname,
-            parens![store_wrap(is_struct, fieldty, dest.unwrap())],
+            parens![store_wrap(ctxt.m, true, fieldty, dest.unwrap())],
             ")"
         ])),
         TSimple::Record(_) => body.push(item(seq![
@@ -163,7 +160,7 @@ fn construct(
                     .map(|c| item(seq![
                         c.field_name.clone(),
                         ": ",
-                        store_wrap(is_struct, &c.ty, &c.source_expr)
+                        store_wrap(ctxt.m, true, &c.ty, &c.source_expr)
                     ]))
                     .collect()
             ),
@@ -172,11 +169,11 @@ fn construct(
     }
 }
 
-fn store_wrap(is_struct: bool, ty: &TField, expr: &str) -> String {
+fn store_wrap(ctxt: &ModuleContext, direct: bool, ty: &TField, expr: &str) -> String {
     match ty {
         TField::Unit | TField::Array(_) | TField::Set(_) | TField::Map(_, _) => expr.to_owned(),
-        TField::Ref(_) => {
-            if is_struct {
+        TField::Ref(r) => {
+            if !direct || !r.is_cyclic(ctxt) {
                 expr.to_owned()
             } else {
                 format!("std::boxed::Box::new({})", expr)
@@ -281,7 +278,7 @@ fn simple_pattern_parser(
             inner.push(item(seq![
                 dest.to_owned(),
                 ".push(",
-                store_wrap(true, &field_type(pattern), &item_dest),
+                store_wrap(ctxt.m, false, &field_type(pattern), &item_dest),
                 ");"
             ]));
             ctxt.declare_compound(body, &dest, item(seq![
@@ -303,7 +300,7 @@ fn simple_pattern_parser(
             inner.push(item(seq![
                 dest.to_owned(),
                 ".insert(",
-                store_wrap(true, &field_type(pattern), &item_dest),
+                store_wrap(ctxt.m, false, &field_type(pattern), &item_dest),
                 ");"
             ]));
             ctxt.declare_compound(body, &dest, item("preserves::Set::new()"));
@@ -323,9 +320,9 @@ fn simple_pattern_parser(
             inner.push(item(seq![
                 dest.to_owned(),
                 ".insert(",
-                store_wrap(true, &field_type(key), &key_dest),
+                store_wrap(ctxt.m, false, &field_type(key), &key_dest),
                 ", ",
-                store_wrap(true, &field_type(value), &value_dest),
+                store_wrap(ctxt.m, false, &field_type(value), &value_dest),
                 ");"
             ]));
             ctxt.declare_compound(body, &dest, item("preserves::Map::new()"));

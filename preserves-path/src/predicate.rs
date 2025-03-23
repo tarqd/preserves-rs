@@ -23,7 +23,7 @@ impl path::Predicate {
     pub fn compile(&self) -> Result<CompiledPredicate, CompilationError> {
         match self {
             path::Predicate::Selector(b) => Ok(CompiledPredicate::Selector(
-                (&**b).connect(BoolCollector::new())?,
+                b.connect(BoolCollector::new())?,
             )),
             path::Predicate::Not { pred } => {
                 Ok(CompiledPredicate::Not(Box::new((&**pred).compile()?)))

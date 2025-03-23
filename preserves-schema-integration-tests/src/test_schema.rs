@@ -244,14 +244,14 @@ fn another_record_of_string_and_ints_matching3() {
 
 #[test]
 fn ref_alternation_matching() {
-    expect_parse("{ a: 1, b: \"hi\" }", Ok(RefAlternation::Ab(Box::new(Ab {
+    expect_parse("{ a: 1, b: \"hi\" }", Ok(RefAlternation::Ab(Ab {
         a: 1.into(),
         b: "hi".into(),
-    }))));
-    expect_parse("{ c: #t, d: 5.6 }", Ok(RefAlternation::Cd(Box::new(Cd {
+    })));
+    expect_parse("{ c: #t, d: 5.6 }", Ok(RefAlternation::Cd(Cd {
         c: true,
         d: (5.6).into(),
-    }))));
+    })));
     expect_parse::<RefAlternation>(
         "{ a: 1, c: #t }",
         Err(SyntaxError::new(None, "test-schema.RefAlternation")));

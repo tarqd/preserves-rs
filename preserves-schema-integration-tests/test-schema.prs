@@ -11,6 +11,9 @@ AlternationPrefixMatching =
 Tuple = [@x double, @y double] .
 TuplePrefix = [@x double, @y double, @zs double ...] .
 
+Ludicrous = @a Ludicrous / @b Ludicrous .
+# AlsoLudicrous = [@a AlsoLudicrous @b AlsoLudicrous] .
+
 AllAtoms = <a-record @bool bool @double double @signedInteger int @string string @bytes bytes @symbol symbol> .
 
 Merge = @ab AB & @cd CD .

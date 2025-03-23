@@ -18,7 +18,7 @@ fn main() {
     use preserves_schema::support::Unparse;
 
     let f = Filter::Compare {
-        op: Box::new(Comparison::Eq),
+        op: Comparison::Eq,
         literal: Value::new(123),
     };
     let v = IOValue::from(f.unparse(language()));

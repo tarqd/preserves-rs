@@ -69,9 +69,7 @@ fn parse_non_binop(env: &Env, tokens: &[IOValue]) -> Result<path::Predicate, Com
         }
     }
 
-    Ok(path::Predicate::Selector(Box::new(parse_selector(
-        env, tokens,
-    )?)))
+    Ok(path::Predicate::Selector(parse_selector(env, tokens)?))
 }
 
 fn parse_schema_definition_name(
@@ -121,9 +119,9 @@ fn parse_step<'a>(
             Some(t) => match t.as_ref() {
                 "count" => {
                     return Ok(Some((
-                        path::Step::Function(Box::new(path::Function {
+                        path::Step::Function(path::Function {
                             selector: parse_selector(env, &r.iter().map(|v| v.into()).collect::<Vec<_>>())?,
-                        })),
+                        }),
                         remainder,
                     )))
                 }
@@ -136,45 +134,45 @@ fn parse_step<'a>(
         None => return Err(CompilationError::InvalidStep),
         Some(t) => match t.as_ref() {
             "/" => Ok(Some((
-                path::Step::Axis(Box::new(path::Axis::Values)),
+                path::Step::Axis(path::Axis::Values),
                 remainder,
             ))),
             "//" => Ok(Some((
-                path::Step::Axis(Box::new(path::Axis::Descendants)),
+                path::Step::Axis(path::Axis::Descendants),
                 remainder,
             ))),
             "." => {
                 let (key, remainder) = pop_step_arg(remainder)?;
                 Ok(Some((
-                    path::Step::Axis(Box::new(path::Axis::At { key: key.into() })),
+                    path::Step::Axis(path::Axis::At { key: key.into() }),
                     remainder,
                 )))
             }
             ".^" => Ok(Some((
-                path::Step::Axis(Box::new(path::Axis::Label)),
+                path::Step::Axis(path::Axis::Label),
                 remainder,
             ))),
             ".keys" => Ok(Some((
-                path::Step::Axis(Box::new(path::Axis::Keys)),
+                path::Step::Axis(path::Axis::Keys),
                 remainder,
             ))),
             ".length" => Ok(Some((
-                path::Step::Axis(Box::new(path::Axis::Length)),
+                path::Step::Axis(path::Axis::Length),
                 remainder,
             ))),
             ".annotations" => Ok(Some((
-                path::Step::Axis(Box::new(path::Axis::Annotations)),
+                path::Step::Axis(path::Axis::Annotations),
                 remainder,
             ))),
             ".embedded" => Ok(Some((
-                path::Step::Axis(Box::new(path::Axis::Embedded)),
+                path::Step::Axis(path::Axis::Embedded),
                 remainder,
             ))),
             "%" => {
                 let (defpath, remainder) = pop_step_arg(remainder)?;
                 let (module, name) = parse_schema_definition_name(env, &defpath)?;
                 Ok(Some((
-                    path::Step::Axis(Box::new(path::Axis::Parse { module, name })),
+                    path::Step::Axis(path::Axis::Parse { module, name }),
                     remainder,
                 )))
             }
@@ -182,7 +180,7 @@ fn parse_step<'a>(
                 let (defpath, remainder) = pop_step_arg(remainder)?;
                 let (module, name) = parse_schema_definition_name(env, &defpath)?;
                 Ok(Some((
-                    path::Step::Axis(Box::new(path::Axis::Unparse { module, name })),
+                    path::Step::Axis(path::Axis::Unparse { module, name }),
                     remainder,
                 )))
             }
@@ -212,13 +210,13 @@ fn parse_step<'a>(
                 let (literal, remainder) = pop_step_arg(remainder)?;
                 Ok(Some((
                     path::Step::Filter(Box::new(path::Filter::Test {
-                        pred: Box::new(path::Predicate::Selector(Box::new(path::Selector(vec![
-                            path::Step::Axis(Box::new(path::Axis::Label)),
+                        pred: Box::new(path::Predicate::Selector(path::Selector(vec![
+                            path::Step::Axis(path::Axis::Label),
                             path::Step::Filter(Box::new(path::Filter::Compare {
-                                op: Box::new(path::Comparison::Eq),
+                                op: path::Comparison::Eq,
                                 literal: literal.into(),
                             })),
-                        ])))),
+                        ]))),
                     })),
                     remainder,
                 )))
@@ -269,8 +267,8 @@ fn parse_step<'a>(
 }
 
 impl From<path::ValueKind> for path::Step {
-    fn from(k: path::ValueKind) -> Self {
-        path::Step::Filter(Box::new(path::Filter::Kind { kind: Box::new(k) }))
+    fn from(kind: path::ValueKind) -> Self {
+        path::Step::Filter(Box::new(path::Filter::Kind { kind }))
     }
 }
 
@@ -288,7 +286,7 @@ fn parse_comparison(
     let (literal, remainder) = pop_step_arg(tokens)?;
     Ok(Some((
         path::Step::Filter(Box::new(path::Filter::Compare {
-            op: Box::new(op),
+            op,
             literal: literal.into(),
         })),
         remainder,

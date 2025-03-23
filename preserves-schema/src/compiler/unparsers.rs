@@ -105,7 +105,7 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                                     item(seq![
                                         patpat,
                                         " => ",
-                                        pattern_unparser(ctxt, pat, &vc),
+                                        pattern_unparser(ctxt, true, pat, &vc),
                                         ","
                                     ])
                                 })
@@ -132,7 +132,7 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                     "preserves::merge(vec!",
                     brackets(
                         ps.iter()
-                            .map(|p| named_pattern_unparser(&mut ctxt, p, &vc))
+                            .map(|p| named_pattern_unparser(&mut ctxt, true, p, &vc))
                             .collect()
                     ),
                     ").expect",
@@ -149,7 +149,7 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
                     &pattern_type(p),
                 );
                 body.push(item(seq!["let ", patpat, " = self;"]));
-                body.push(pattern_unparser(&mut ctxt, p, &vc));
+                body.push(pattern_unparser(&mut ctxt, true, p, &vc));
             }
         }
 
@@ -209,6 +209,7 @@ fn destruct(
 
 fn simple_pattern_unparser(
     ctxt: &mut FunctionContext,
+    direct: bool,
     p: &SimplePattern,
     vc: &ValueContext,
 ) -> Item {
@@ -252,7 +253,7 @@ fn simple_pattern_unparser(
                 codeblock![seq![
                     fields_sink.vec_expr.clone(),
                     ".push(",
-                    simple_pattern_unparser(ctxt, pattern, &normal_src(tmp, true)),
+                    simple_pattern_unparser(ctxt, false, pattern, &normal_src(tmp, true)),
                     ");"
                 ]]
             ]));
@@ -266,7 +267,7 @@ fn simple_pattern_unparser(
                 ".iter().map(|",
                 tmp.to_owned(),
                 "| ",
-                simple_pattern_unparser(ctxt, pattern, &normal_src(tmp, true)),
+                simple_pattern_unparser(ctxt, false, pattern, &normal_src(tmp, true)),
                 ").collect::<preserves::Set<_>>())"
             ])
         }
@@ -282,23 +283,23 @@ fn simple_pattern_unparser(
                 tmp_value.to_owned(),
                 ")| ",
                 parens![
-                    simple_pattern_unparser(ctxt, key, &normal_src(tmp_key, true)),
-                    simple_pattern_unparser(ctxt, value, &normal_src(tmp_value, true))
+                    simple_pattern_unparser(ctxt, false, key, &normal_src(tmp_key, true)),
+                    simple_pattern_unparser(ctxt, false, value, &normal_src(tmp_value, true))
                 ],
                 ").collect::<preserves::Map<_,_>>())"
             ])
         }
-        SimplePattern::Ref(_r) => item(seq![
+        SimplePattern::Ref(r) => item(seq![
             src.as_ref().unwrap().to_owned(),
-            if vc.is_struct { "" } else { ".as_ref()" },
+            if !direct || !r.is_cyclic(ctxt.m) { "" } else { ".as_ref()" },
             ".unparse(_ctxt)"
         ]),
     }
 }
 
-fn named_pattern_unparser(ctxt: &mut FunctionContext, p: &NamedPattern, vc: &ValueContext) -> Item {
+fn named_pattern_unparser(ctxt: &mut FunctionContext, direct: bool, p: &NamedPattern, vc: &ValueContext) -> Item {
     match p {
-        NamedPattern::Anonymous(p) => pattern_unparser(ctxt, p, vc),
+        NamedPattern::Anonymous(p) => pattern_unparser(ctxt, direct, p, vc),
         NamedPattern::Named(b) => {
             let Binding { name, pattern } = &**b;
             let src = ctxt
@@ -307,6 +308,7 @@ fn named_pattern_unparser(ctxt: &mut FunctionContext, p: &NamedPattern, vc: &Val
                 .to_owned();
             simple_pattern_unparser(
                 ctxt,
+                direct,
                 pattern,
                 &ValueContext {
                     src: Some(src),
@@ -318,21 +320,22 @@ fn named_pattern_unparser(ctxt: &mut FunctionContext, p: &NamedPattern, vc: &Val
     }
 }
 
-fn pattern_unparser(ctxt: &mut FunctionContext, p: &Pattern, vc: &ValueContext) -> Item {
+fn pattern_unparser(ctxt: &mut FunctionContext, direct: bool, p: &Pattern, vc: &ValueContext) -> Item {
     match p {
-        Pattern::SimplePattern(s) => simple_pattern_unparser(ctxt, s, vc),
+        Pattern::SimplePattern(s) => simple_pattern_unparser(ctxt, direct, s, vc),
         Pattern::CompoundPattern(c) => match &**c {
             CompoundPattern::Rec { label, fields } => {
                 let rtmp = ctxt.gentempname();
                 let mut body = Vec::new();
                 let init_expr = item(seq![
                     "preserves::Record::_from_vec(vec![",
-                    named_pattern_unparser(ctxt, label, &normal_none(vc.is_struct)),
+                    named_pattern_unparser(ctxt, direct, label, &normal_none(vc.is_struct)),
                     "])"
                 ]);
                 ctxt.declare_compound(&mut body, &rtmp, init_expr);
                 named_pattern_unparser(
                     ctxt,
+                    direct,
                     fields,
                     &ValueContext {
                         src: None,
@@ -347,14 +350,15 @@ fn pattern_unparser(ctxt: &mut FunctionContext, p: &Pattern, vc: &ValueContext) 
             }
             CompoundPattern::Tuple { patterns } => {
                 let mut fields_sink = sequenceify(ctxt, vc);
-                fixed_sequence_parser(ctxt, patterns, &mut fields_sink, vc.is_struct);
+                fixed_sequence_parser(ctxt, direct, patterns, &mut fields_sink, vc.is_struct);
                 finish(fields_sink)
             }
             CompoundPattern::TuplePrefix { fixed, variable } => {
                 let mut fields_sink = sequenceify(ctxt, vc);
-                fixed_sequence_parser(ctxt, fixed, &mut fields_sink, vc.is_struct);
+                fixed_sequence_parser(ctxt, direct, fixed, &mut fields_sink, vc.is_struct);
                 named_pattern_unparser(
                     ctxt,
+                    direct,
                     &promote(variable),
                     &ValueContext {
                         src: vc.src.clone(),
@@ -376,6 +380,7 @@ fn pattern_unparser(ctxt: &mut FunctionContext, p: &Pattern, vc: &ValueContext) 
                             seq![parens![ctxt.m.define_literal(key_lit.into())], ".clone()"],
                             named_pattern_unparser(
                                 ctxt,
+                                direct,
                                 &promote(value_pat),
                                 &normal_none(vc.is_struct)
                             )
@@ -417,6 +422,7 @@ fn finish(mut fields_sink: FieldsSink) -> Item {
 
 fn fixed_sequence_parser(
     ctxt: &mut FunctionContext,
+    direct: bool,
     patterns: &Vec<NamedPattern>,
     fields_sink: &mut FieldsSink,
     is_struct: bool,
@@ -425,7 +431,7 @@ fn fixed_sequence_parser(
         fields_sink.body.push(item(seq![
             fields_sink.vec_expr.clone(),
             ".push",
-            parens![named_pattern_unparser(ctxt, p, &normal_none(is_struct))],
+            parens![named_pattern_unparser(ctxt, direct, p, &normal_none(is_struct))],
             ";"
         ]));
     }

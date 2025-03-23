@@ -152,9 +152,9 @@ impl<S: StepMaker> StepMaker for Vec<S> {
 impl StepMaker for path::Step {
     fn connect(&self, step: Node) -> Result<Node, CompilationError> {
         match self {
-            path::Step::Axis(b) => (&**b).connect(step),
+            path::Step::Axis(b) => b.connect(step),
             path::Step::Filter(b) => (&**b).connect(step),
-            path::Step::Function(b) => (&**b).connect(step),
+            path::Step::Function(b) => b.connect(step),
         }
     }
 }
@@ -300,7 +300,7 @@ impl StepMaker for path::Filter {
         match self {
             path::Filter::Nop => Ok(step),
             path::Filter::Compare { op, literal } => Ok(Node::new(CompareStep {
-                op: (**op).clone(),
+                op: op.clone(),
                 literal: literal.clone().into(),
                 step,
             })),
@@ -315,7 +315,7 @@ impl StepMaker for path::Filter {
             path::Filter::Real => Ok(Node::new(RealStep { step })),
             path::Filter::Int => Ok(Node::new(IntStep { step })),
             path::Filter::Kind { kind } => Ok(Node::new(KindStep {
-                kind: match &**kind {
+                kind: match kind {
                     path::ValueKind::Boolean => ValueClass::Atomic(AtomClass::Boolean),
                     path::ValueKind::Double => ValueClass::Atomic(AtomClass::Double),
                     path::ValueKind::SignedInteger => ValueClass::Atomic(AtomClass::SignedInteger),
