@@ -13,7 +13,7 @@ fn test_annotation_reads() {
     assert_eq!(annotations.len(), 3);
     assert_eq!(annotations[0], "<interpreter \"test\">".parse().unwrap());
     assert_eq!(annotations[1], IOValue::new("comment"));
-    assert_eq!(annotations[2], "<ann 1>".parse().unwrap()); // Equality comparison ignores annotaitons
+    assert_eq!(annotations[2], "<ann 1>".parse().unwrap()); // Equality comparison ignores annotations
     let a2i0 = annotations[2].index(0);
     let inner_anns = a2i0.annotations().unwrap_or_default().to_owned();
     assert_eq!(inner_anns.len(), 1);
