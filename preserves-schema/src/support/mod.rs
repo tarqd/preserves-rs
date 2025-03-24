@@ -73,9 +73,9 @@ where
     >(r: &mut R, dec: &mut Dec) -> ReaderResult<Self>;
 }
 
-/// True iff `e` is a [Error::SyntaxError].
+/// True iff `e` is a [Error::SyntaxError] but not an EOF signal.
 pub fn is_syntax_error(e: &Error) -> bool {
-    matches!(e, Error::SyntaxError { .. })
+    matches!(e, Error::SyntaxError { .. }) && !e.is_eof()
 }
 
 pub fn _expect<T>(r: Result<T, ExpectedKind>) -> ReaderResult<T> {
