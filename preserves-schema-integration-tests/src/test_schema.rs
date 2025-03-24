@@ -13,6 +13,7 @@ use preserves_schema::support::Deserialize;
 use preserves_schema::support::Parse;
 use preserves_schema::support::Unparse;
 use preserves_schema::support::unparse;
+use preserves_schema::support::unparse_iovalue;
 
 mod schemas {
     include!(concat!(env!("OUT_DIR"), "/src/test_schema/schemas/mod.rs"));
@@ -442,6 +443,7 @@ fn any_dictionary_matching() {
     assert_ne!(&p.unparse(), d.value());
     assert_eq!(format!("{:?}", (&p as &dyn Unparse<IOValue>).unparse()), "{}");
     assert_eq!(format!("{:?}", unparse::<IOValue, _>(&p)), "{}");
+    assert_eq!(format!("{:?}", unparse_iovalue(&p)), "{}");
 }
 
 #[test]
@@ -455,6 +457,7 @@ fn any_list_matching() {
     assert_ne!(&p.unparse(), d.value());
     assert_eq!(format!("{:?}", (&p as &dyn Unparse<IOValue>).unparse()), "[]");
     assert_eq!(format!("{:?}", unparse::<IOValue, _>(&p)), "[]");
+    assert_eq!(format!("{:?}", unparse_iovalue(&p)), "[]");
 }
 
 #[test]
@@ -468,6 +471,7 @@ fn any_record_matching() {
     assert_ne!(&p.unparse(), d.value());
     assert_eq!(format!("{:?}", (&p as &dyn Unparse<IOValue>).unparse()), "<a>");
     assert_eq!(format!("{:?}", unparse::<IOValue, _>(&p)), "<a>");
+    assert_eq!(format!("{:?}", unparse_iovalue(&p)), "<a>");
 }
 
 #[test]

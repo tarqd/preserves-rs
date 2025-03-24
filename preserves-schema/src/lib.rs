@@ -16,7 +16,9 @@ pub use support::Unparse;
 pub use support::Deserialize;
 
 pub use support::parse;
+pub use support::parse_iovalue;
 pub use support::unparse;
+pub use support::unparse_iovalue;
 
 pub const PRESERVES_SCHEMA_SPEC_VERSION: &'static str = "0.4.2";
 

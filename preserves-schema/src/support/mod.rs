@@ -15,6 +15,7 @@ pub mod interpret;
 
 use preserves::Domain;
 use preserves::ExpectedKind;
+use preserves::IOValue;
 use preserves::Value;
 
 /// Implementors of [Parse] can produce instances of themselves from a [Value].
@@ -34,6 +35,10 @@ pub fn parse<D: Domain, T: Parse<D>>(value: &Value<D>) -> ReaderResult<T> {
     T::parse(value)
 }
 
+pub fn parse_iovalue<T: Parse<IOValue>>(value: &IOValue) -> ReaderResult<T> {
+    T::parse(value)
+}
+
 /// Implementors of [Unparse] can convert themselves into a [Value].
 /// All Schema-compiler-produced types implement [Unparse].
 pub trait Unparse<D: Domain> {
@@ -49,6 +54,10 @@ impl<D: Domain> Unparse<D> for Value<D> {
 
 pub fn unparse<D: Domain, T: Unparse<D>>(value: &T) -> Value<D> {
     value.unparse()
+}
+
+pub fn unparse_iovalue<T: Unparse<IOValue>>(value: &T) -> IOValue {
+    value.unparse().into()
 }
 
 /// Implementors of [Deserialize] can produce instances of themselves from a [Reader].
