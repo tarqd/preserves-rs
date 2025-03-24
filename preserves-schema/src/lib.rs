@@ -11,7 +11,8 @@ pub mod gen;
 pub mod support;
 pub mod syntax;
 
-pub use support::Codec;
+pub use support::Parse;
+pub use support::Unparse;
 pub use support::Deserialize;
 
 pub const PRESERVES_SCHEMA_SPEC_VERSION: &'static str = "0.4.2";

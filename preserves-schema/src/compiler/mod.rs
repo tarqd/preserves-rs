@@ -47,10 +47,11 @@ use crate::compiler::context::*;
 use crate::compiler::types::Purpose;
 use crate::gen::schema;
 use crate::gen::schema::*;
-use crate::gen::Language;
 use crate::syntax::block::constructors::*;
 use crate::syntax::block::{Formatter, Item};
 use crate::*;
+use crate::support::Parse;
+use crate::support::Unparse;
 
 use glob::glob;
 use preserves::BinarySource;
@@ -272,12 +273,11 @@ pub fn load_schema_or_bundle_bin(
     input: &[u8],
 ) -> ReaderResult<bool> {
     let blob = BytesBinarySource::new(input).into_packed().next(false, &mut NoEmbeddedDomainCodec)?;
-    let language = Language::default();
 
-    if let Ok(s) = language.parse(&blob) {
+    if let Ok(s) = Schema::parse(&blob) {
         bundle.insert(vec![prefix.to_owned()], s);
         Ok(true)
-    } else if let Ok(Bundle { modules }) = language.parse(&blob) {
+    } else if let Ok(Bundle { modules }) = Bundle::parse(&blob) {
         for (ModulePath(k), v) in modules.0 {
             bundle.insert(k, v);
         }
@@ -546,13 +546,6 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
             lines.push("".to_owned());
         }
 
-        lines.push(format!(
-            "use {}::support as _support;",
-            &config.support_crate
-        ));
-        lines.push("use _support::preserves;".to_owned());
-        lines.push("".to_owned());
-
         let mut literals_mod = Vec::new();
         literals_mod.push(item("#![allow(dead_code)]"));
         literals_mod.push(item(format!("use {}::support as _support;", &config.support_crate)));
@@ -581,53 +574,6 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
             codeblock(literals_mod)])));
         lines.push("".to_owned());
 
-        lines.push("#[allow(non_snake_case)]".to_owned());
-        lines.push(Formatter::to_string(item(seq![
-            "pub struct ",
-            b.language_struct_name(),
-            anglebrackets!["D: preserves::Domain"],
-            " ",
-            vertical(
-                false,
-                braces(
-                    b.literals
-                        .iter()
-                        .map(|(value, name)| item(format!("pub {}: preserves::Value<D> /* {:?} */", name, value)))
-                        .collect()
-                )
-            )
-        ])));
-        lines.push("".to_owned());
-        lines.push(Formatter::to_string(item(seq![
-            "impl",
-            anglebrackets!["D: preserves::Domain"],
-            " Default for ",
-            b.language_struct_name(),
-            "<D> ",
-            codeblock![seq![
-                "fn default() -> Self ",
-                codeblock![seq![
-                    b.language_struct_name(),
-                    " ",
-                    vertical(
-                        false,
-                        braces(
-                            b.literals
-                                .iter()
-                                .map(|(value, name)| {
-                                    let bs = preserves::PackedWriter::encode(&mut NoEmbeddedDomainCodec, value).unwrap();
-                                    item(format!(
-                                        "{}: /* {:?} */ _support::decode_lit(&{:?}[..]).unwrap()",
-                                        name, value, bs
-                                    ))
-                                })
-                                .collect()
-                        )
-                    )
-                ]]
-            ]]
-        ])));
-        lines.push("".to_owned());
         {
             let mut b = Bundle {
                 modules: Modules(Map::new()),
@@ -639,7 +585,7 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
                         .insert(ModulePath(modpath.clone()), schema.clone());
                 }
             }
-            let b_value = Language::default().unparse(&b);
+            let b_value = b.unparse();
             let b_bin = preserves::PackedWriter::encode(&mut NoEmbeddedDomainCodec, &b_value).unwrap();
             let mut hex_encoded_bundle = String::new();
             let mut count = 0;

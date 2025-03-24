@@ -65,11 +65,8 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                             item(seq![
                                 "fn ",
                                 fname.clone(),
-                                ctxt.m.parse_unparse_generic_decls(&ty),
-                                "(_ctxt: _L, value: &",
-                                ctxt.m.any_type(),
-                                ") -> ",
-                                "_support::ReaderResult<",
+                                ctxt.m.parse_unparse_generic_decls(),
+                                "(value: &", ctxt.m.any_type(), ") -> _support::ReaderResult<",
                                 names::render_constructor(n),
                                 ty.generic_arg(ctxt.m),
                                 "> ",
@@ -79,7 +76,7 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
                     body.push(item(seq![
                         "if let Ok(r) = ",
                         fname,
-                        "(_ctxt, value) { return Ok(r); }"
+                        "(value) { return Ok(r); }"
                     ]));
                 }
                 body.push(item(seq![ctxt.err_code()]));
@@ -117,18 +114,13 @@ pub fn gen_definition_parser(m: &mut ModuleContext, n: &str, d: &Definition) {
 
         item(seq![
             "impl",
-            ctxt.m.parse_unparse_generic_decls(&ty),
-            " _support::Parse",
-            anglebrackets!["_L", ctxt.m.dom_type()],
-            " for ",
+            ctxt.m.parse_unparse_generic_decls(),
+            " _support::Parse<", ctxt.m.dom_type(), "> for ",
             names::render_constructor(n),
             ty.generic_arg(ctxt.m),
             " ",
             codeblock![seq![
-                "fn parse(_ctxt: _L, value: &",
-                ctxt.m.any_type(),
-                ")",
-                " -> _support::ReaderResult<Self> ",
+                "fn parse(value: &", ctxt.m.any_type(), ") -> _support::ReaderResult<Self> ",
                 codeblock(body)
             ]]
         ])
@@ -350,7 +342,7 @@ fn simple_pattern_parser(
             // to references to allow them to consume directly from it. However that's a lot
             // of work. For now, collect it into a value and hand that off instead.
             let src_val = src.unwrap_value(ctxt, body);
-            ctxt.define_atom(body, &dest, item(seq![tf, parens!["_ctxt", seq!["&", src_val]], "?"]));
+            ctxt.define_atom(body, &dest, item(seq![tf, parens![seq!["&", src_val]], "?"]));
             dest
         }
     }

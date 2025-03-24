@@ -155,15 +155,13 @@ pub fn gen_definition_unparser(m: &mut ModuleContext, n: &str, d: &Definition) {
 
         item(seq![
             "impl",
-            ctxt.m.parse_unparse_generic_decls(&ty),
-            " _support::Unparse",
-            anglebrackets!["_L", ctxt.m.dom_type()],
-            " for ",
+            ctxt.m.parse_unparse_generic_decls(),
+            " _support::Unparse<", ctxt.m.dom_type(), "> for ",
             names::render_constructor(n),
             ty.generic_arg(ctxt.m),
             " ",
             codeblock![seq![
-                "fn unparse(&self, _ctxt: _L) -> preserves::Value<", ctxt.m.dom_type(), "> ",
+                "fn unparse(&self) -> preserves::Value<", ctxt.m.dom_type(), "> ",
                 codeblock(body)
             ]]
         ])
@@ -292,7 +290,7 @@ fn simple_pattern_unparser(
         SimplePattern::Ref(r) => item(seq![
             src.as_ref().unwrap().to_owned(),
             if !direct || !r.directly_reaches(ctxt.m, &ctxt.defining) { "" } else { ".as_ref()" },
-            ".unparse(_ctxt)"
+            ".unparse()"
         ]),
     }
 }

@@ -2,163 +2,177 @@
 
 pub mod schema;
 
-use crate::support as _support;
-use _support::preserves;
-
 pub mod _literals {
     #![allow(dead_code)]
     use crate::support as _support;
     pub static _DATA_LIT_14_FALSE: &'static [u8] = &[128];
     pub static _VIEW_LIT_14_FALSE: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_14_FALSE) };
     pub static LIT_14_FALSE: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_14_FALSE;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_14_FALSE<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_14_FALSE) } }
     pub static _DATA_LIT_27_1: &'static [u8] = &[176, 1, 1];
     pub static _VIEW_LIT_27_1: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_27_1) };
     pub static LIT_27_1: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_27_1;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_27_1<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_27_1) } }
     pub static _DATA_LIT_0_BOOLEAN: &'static [u8] = &[179, 7, 66, 111, 111, 108, 101, 97, 110];
     pub static _VIEW_LIT_0_BOOLEAN: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_0_BOOLEAN) };
     pub static LIT_0_BOOLEAN: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_0_BOOLEAN;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_0_BOOLEAN<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_0_BOOLEAN) } }
     pub static _DATA_LIT_4_BYTE_STRING: &'static [u8] = &[179, 10, 66, 121, 116, 101, 83, 116, 114, 105, 110, 103];
     pub static _VIEW_LIT_4_BYTE_STRING: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_4_BYTE_STRING) };
     pub static LIT_4_BYTE_STRING: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_4_BYTE_STRING;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_4_BYTE_STRING<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_4_BYTE_STRING) } }
     pub static _DATA_LIT_1_DOUBLE: &'static [u8] = &[179, 6, 68, 111, 117, 98, 108, 101];
     pub static _VIEW_LIT_1_DOUBLE: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_1_DOUBLE) };
     pub static LIT_1_DOUBLE: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_1_DOUBLE;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_1_DOUBLE<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_1_DOUBLE) } }
     pub static _DATA_LIT_2_SIGNED_INTEGER: &'static [u8] = &[179, 13, 83, 105, 103, 110, 101, 100, 73, 110, 116, 101, 103, 101, 114];
     pub static _VIEW_LIT_2_SIGNED_INTEGER: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_2_SIGNED_INTEGER) };
     pub static LIT_2_SIGNED_INTEGER: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_2_SIGNED_INTEGER;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_2_SIGNED_INTEGER<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_2_SIGNED_INTEGER) } }
     pub static _DATA_LIT_3_STRING: &'static [u8] = &[179, 6, 83, 116, 114, 105, 110, 103];
     pub static _VIEW_LIT_3_STRING: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_3_STRING) };
     pub static LIT_3_STRING: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_3_STRING;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_3_STRING<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_3_STRING) } }
     pub static _DATA_LIT_5_SYMBOL: &'static [u8] = &[179, 6, 83, 121, 109, 98, 111, 108];
     pub static _VIEW_LIT_5_SYMBOL: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_5_SYMBOL) };
     pub static LIT_5_SYMBOL: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_5_SYMBOL;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_5_SYMBOL<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_5_SYMBOL) } }
     pub static _DATA_LIT_13_AND: &'static [u8] = &[179, 3, 97, 110, 100];
     pub static _VIEW_LIT_13_AND: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_13_AND) };
     pub static LIT_13_AND: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_13_AND;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_13_AND<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_13_AND) } }
     pub static _DATA_LIT_20_ANY: &'static [u8] = &[179, 3, 97, 110, 121];
     pub static _VIEW_LIT_20_ANY: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_20_ANY) };
     pub static LIT_20_ANY: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_20_ANY;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_20_ANY<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_20_ANY) } }
     pub static _DATA_LIT_21_ATOM: &'static [u8] = &[179, 4, 97, 116, 111, 109];
     pub static _VIEW_LIT_21_ATOM: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_21_ATOM) };
     pub static LIT_21_ATOM: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_21_ATOM;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_21_ATOM<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_21_ATOM) } }
     pub static _DATA_LIT_7_BUNDLE: &'static [u8] = &[179, 6, 98, 117, 110, 100, 108, 101];
     pub static _VIEW_LIT_7_BUNDLE: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_7_BUNDLE) };
     pub static LIT_7_BUNDLE: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_7_BUNDLE;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_7_BUNDLE<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_7_BUNDLE) } }
     pub static _DATA_LIT_17_DEFINITIONS: &'static [u8] = &[179, 11, 100, 101, 102, 105, 110, 105, 116, 105, 111, 110, 115];
     pub static _VIEW_LIT_17_DEFINITIONS: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_17_DEFINITIONS) };
     pub static LIT_17_DEFINITIONS: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_17_DEFINITIONS;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_17_DEFINITIONS<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_17_DEFINITIONS) } }
     pub static _DATA_LIT_11_DICT: &'static [u8] = &[179, 4, 100, 105, 99, 116];
     pub static _VIEW_LIT_11_DICT: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_11_DICT) };
     pub static LIT_11_DICT: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_11_DICT;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_11_DICT<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_11_DICT) } }
     pub static _DATA_LIT_26_DICTOF: &'static [u8] = &[179, 6, 100, 105, 99, 116, 111, 102];
     pub static _VIEW_LIT_26_DICTOF: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_26_DICTOF) };
     pub static LIT_26_DICTOF: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_26_DICTOF;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_26_DICTOF<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_26_DICTOF) } }
     pub static _DATA_LIT_22_EMBEDDED: &'static [u8] = &[179, 8, 101, 109, 98, 101, 100, 100, 101, 100];
     pub static _VIEW_LIT_22_EMBEDDED: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_22_EMBEDDED) };
     pub static LIT_22_EMBEDDED: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_22_EMBEDDED;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_22_EMBEDDED<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_22_EMBEDDED) } }
     pub static _DATA_LIT_18_EMBEDDED_TYPE: &'static [u8] = &[179, 12, 101, 109, 98, 101, 100, 100, 101, 100, 84, 121, 112, 101];
     pub static _VIEW_LIT_18_EMBEDDED_TYPE: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_18_EMBEDDED_TYPE) };
     pub static LIT_18_EMBEDDED_TYPE: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_18_EMBEDDED_TYPE;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_18_EMBEDDED_TYPE<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_18_EMBEDDED_TYPE) } }
     pub static _DATA_LIT_23_LIT: &'static [u8] = &[179, 3, 108, 105, 116];
     pub static _VIEW_LIT_23_LIT: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_23_LIT) };
     pub static LIT_23_LIT: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_23_LIT;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_23_LIT<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_23_LIT) } }
     pub static _DATA_LIT_6_NAMED: &'static [u8] = &[179, 5, 110, 97, 109, 101, 100];
     pub static _VIEW_LIT_6_NAMED: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_6_NAMED) };
     pub static LIT_6_NAMED: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_6_NAMED;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_6_NAMED<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_6_NAMED) } }
     pub static _DATA_LIT_12_OR: &'static [u8] = &[179, 2, 111, 114];
     pub static _VIEW_LIT_12_OR: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_12_OR) };
     pub static LIT_12_OR: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_12_OR;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_12_OR<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_12_OR) } }
     pub static _DATA_LIT_8_REC: &'static [u8] = &[179, 3, 114, 101, 99];
     pub static _VIEW_LIT_8_REC: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_8_REC) };
     pub static LIT_8_REC: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_8_REC;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_8_REC<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_8_REC) } }
     pub static _DATA_LIT_15_REF: &'static [u8] = &[179, 3, 114, 101, 102];
     pub static _VIEW_LIT_15_REF: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_15_REF) };
     pub static LIT_15_REF: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_15_REF;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_15_REF<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_15_REF) } }
     pub static _DATA_LIT_16_SCHEMA: &'static [u8] = &[179, 6, 115, 99, 104, 101, 109, 97];
     pub static _VIEW_LIT_16_SCHEMA: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_16_SCHEMA) };
     pub static LIT_16_SCHEMA: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_16_SCHEMA;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_16_SCHEMA<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_16_SCHEMA) } }
     pub static _DATA_LIT_24_SEQOF: &'static [u8] = &[179, 5, 115, 101, 113, 111, 102];
     pub static _VIEW_LIT_24_SEQOF: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_24_SEQOF) };
     pub static LIT_24_SEQOF: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_24_SEQOF;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_24_SEQOF<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_24_SEQOF) } }
     pub static _DATA_LIT_25_SETOF: &'static [u8] = &[179, 5, 115, 101, 116, 111, 102];
     pub static _VIEW_LIT_25_SETOF: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_25_SETOF) };
     pub static LIT_25_SETOF: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_25_SETOF;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_25_SETOF<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_25_SETOF) } }
     pub static _DATA_LIT_9_TUPLE: &'static [u8] = &[179, 5, 116, 117, 112, 108, 101];
     pub static _VIEW_LIT_9_TUPLE: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_9_TUPLE) };
     pub static LIT_9_TUPLE: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_9_TUPLE;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_9_TUPLE<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_9_TUPLE) } }
     pub static _DATA_LIT_10_TUPLE_PREFIX: &'static [u8] = &[179, 11, 116, 117, 112, 108, 101, 80, 114, 101, 102, 105, 120];
     pub static _VIEW_LIT_10_TUPLE_PREFIX: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_10_TUPLE_PREFIX) };
     pub static LIT_10_TUPLE_PREFIX: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_10_TUPLE_PREFIX;
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_10_TUPLE_PREFIX<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_10_TUPLE_PREFIX) } }
     pub static _DATA_LIT_19_VERSION: &'static [u8] = &[179, 7, 118, 101, 114, 115, 105, 111, 110];
     pub static _VIEW_LIT_19_VERSION: _support::preserves::View<_support::preserves::IOValue, &'static [u8]> = unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_19_VERSION) };
     pub static LIT_19_VERSION: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_LIT_19_VERSION;
-}
-
-#[allow(non_snake_case)]
-pub struct Language<D: preserves::Domain> {
-    pub LIT_14_FALSE: preserves::Value<D> /* #f */,
-    pub LIT_27_1: preserves::Value<D> /* 1 */,
-    pub LIT_0_BOOLEAN: preserves::Value<D> /* Boolean */,
-    pub LIT_4_BYTE_STRING: preserves::Value<D> /* ByteString */,
-    pub LIT_1_DOUBLE: preserves::Value<D> /* Double */,
-    pub LIT_2_SIGNED_INTEGER: preserves::Value<D> /* SignedInteger */,
-    pub LIT_3_STRING: preserves::Value<D> /* String */,
-    pub LIT_5_SYMBOL: preserves::Value<D> /* Symbol */,
-    pub LIT_13_AND: preserves::Value<D> /* and */,
-    pub LIT_20_ANY: preserves::Value<D> /* any */,
-    pub LIT_21_ATOM: preserves::Value<D> /* atom */,
-    pub LIT_7_BUNDLE: preserves::Value<D> /* bundle */,
-    pub LIT_17_DEFINITIONS: preserves::Value<D> /* definitions */,
-    pub LIT_11_DICT: preserves::Value<D> /* dict */,
-    pub LIT_26_DICTOF: preserves::Value<D> /* dictof */,
-    pub LIT_22_EMBEDDED: preserves::Value<D> /* embedded */,
-    pub LIT_18_EMBEDDED_TYPE: preserves::Value<D> /* embeddedType */,
-    pub LIT_23_LIT: preserves::Value<D> /* lit */,
-    pub LIT_6_NAMED: preserves::Value<D> /* named */,
-    pub LIT_12_OR: preserves::Value<D> /* or */,
-    pub LIT_8_REC: preserves::Value<D> /* rec */,
-    pub LIT_15_REF: preserves::Value<D> /* ref */,
-    pub LIT_16_SCHEMA: preserves::Value<D> /* schema */,
-    pub LIT_24_SEQOF: preserves::Value<D> /* seqof */,
-    pub LIT_25_SETOF: preserves::Value<D> /* setof */,
-    pub LIT_9_TUPLE: preserves::Value<D> /* tuple */,
-    pub LIT_10_TUPLE_PREFIX: preserves::Value<D> /* tuplePrefix */,
-    pub LIT_19_VERSION: preserves::Value<D> /* version */
-}
-
-impl<D: preserves::Domain> Default for Language<D> {
-    fn default() -> Self {
-        Language {
-            LIT_14_FALSE: /* #f */ _support::decode_lit(&[128][..]).unwrap(),
-            LIT_27_1: /* 1 */ _support::decode_lit(&[176, 1, 1][..]).unwrap(),
-            LIT_0_BOOLEAN: /* Boolean */ _support::decode_lit(&[179, 7, 66, 111, 111, 108, 101, 97, 110][..]).unwrap(),
-            LIT_4_BYTE_STRING: /* ByteString */ _support::decode_lit(&[179, 10, 66, 121, 116, 101, 83, 116, 114, 105, 110, 103][..]).unwrap(),
-            LIT_1_DOUBLE: /* Double */ _support::decode_lit(&[179, 6, 68, 111, 117, 98, 108, 101][..]).unwrap(),
-            LIT_2_SIGNED_INTEGER: /* SignedInteger */ _support::decode_lit(&[179, 13, 83, 105, 103, 110, 101, 100, 73, 110, 116, 101, 103, 101, 114][..]).unwrap(),
-            LIT_3_STRING: /* String */ _support::decode_lit(&[179, 6, 83, 116, 114, 105, 110, 103][..]).unwrap(),
-            LIT_5_SYMBOL: /* Symbol */ _support::decode_lit(&[179, 6, 83, 121, 109, 98, 111, 108][..]).unwrap(),
-            LIT_13_AND: /* and */ _support::decode_lit(&[179, 3, 97, 110, 100][..]).unwrap(),
-            LIT_20_ANY: /* any */ _support::decode_lit(&[179, 3, 97, 110, 121][..]).unwrap(),
-            LIT_21_ATOM: /* atom */ _support::decode_lit(&[179, 4, 97, 116, 111, 109][..]).unwrap(),
-            LIT_7_BUNDLE: /* bundle */ _support::decode_lit(&[179, 6, 98, 117, 110, 100, 108, 101][..]).unwrap(),
-            LIT_17_DEFINITIONS: /* definitions */ _support::decode_lit(&[179, 11, 100, 101, 102, 105, 110, 105, 116, 105, 111, 110, 115][..]).unwrap(),
-            LIT_11_DICT: /* dict */ _support::decode_lit(&[179, 4, 100, 105, 99, 116][..]).unwrap(),
-            LIT_26_DICTOF: /* dictof */ _support::decode_lit(&[179, 6, 100, 105, 99, 116, 111, 102][..]).unwrap(),
-            LIT_22_EMBEDDED: /* embedded */ _support::decode_lit(&[179, 8, 101, 109, 98, 101, 100, 100, 101, 100][..]).unwrap(),
-            LIT_18_EMBEDDED_TYPE: /* embeddedType */ _support::decode_lit(&[179, 12, 101, 109, 98, 101, 100, 100, 101, 100, 84, 121, 112, 101][..]).unwrap(),
-            LIT_23_LIT: /* lit */ _support::decode_lit(&[179, 3, 108, 105, 116][..]).unwrap(),
-            LIT_6_NAMED: /* named */ _support::decode_lit(&[179, 5, 110, 97, 109, 101, 100][..]).unwrap(),
-            LIT_12_OR: /* or */ _support::decode_lit(&[179, 2, 111, 114][..]).unwrap(),
-            LIT_8_REC: /* rec */ _support::decode_lit(&[179, 3, 114, 101, 99][..]).unwrap(),
-            LIT_15_REF: /* ref */ _support::decode_lit(&[179, 3, 114, 101, 102][..]).unwrap(),
-            LIT_16_SCHEMA: /* schema */ _support::decode_lit(&[179, 6, 115, 99, 104, 101, 109, 97][..]).unwrap(),
-            LIT_24_SEQOF: /* seqof */ _support::decode_lit(&[179, 5, 115, 101, 113, 111, 102][..]).unwrap(),
-            LIT_25_SETOF: /* setof */ _support::decode_lit(&[179, 5, 115, 101, 116, 111, 102][..]).unwrap(),
-            LIT_9_TUPLE: /* tuple */ _support::decode_lit(&[179, 5, 116, 117, 112, 108, 101][..]).unwrap(),
-            LIT_10_TUPLE_PREFIX: /* tuplePrefix */ _support::decode_lit(&[179, 11, 116, 117, 112, 108, 101, 80, 114, 101, 102, 105, 120][..]).unwrap(),
-            LIT_19_VERSION: /* version */ _support::decode_lit(&[179, 7, 118, 101, 114, 115, 105, 111, 110][..]).unwrap()
-        }
-    }
+    #[allow(non_snake_case)]
+    #[inline(always)]
+    pub fn get_LIT_19_VERSION<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> { unsafe { _support::preserves::View::static_unchecked(_DATA_LIT_19_VERSION) } }
 }
 
 pub fn _bundle() -> &'static [u8] {

@@ -140,22 +140,6 @@ impl<'b> BundleContext<'b> {
         f(&mut m);
         items.entry(mode).or_default().extend(m.extract());
     }
-
-    pub fn language_struct_name(&self) -> &'static str {
-        "Language"
-    }
-
-    pub fn language_type_base(&self) -> String {
-        format!(
-            "{}::{}",
-            self.config.fully_qualified_module_prefix.clone(),
-            self.language_struct_name()
-        )
-    }
-
-    pub fn language_type(&self) -> String {
-        format!("{}<{}>", self.language_type_base(), self.dom_type())
-    }
 }
 
 impl<'m, 'b> ModuleContext<'m, 'b> {
@@ -249,20 +233,8 @@ impl<'m, 'b> ModuleContext<'m, 'b> {
         // ^ TODO: should the "false" be configurable?
     }
 
-    pub fn parse_unparse_generic_decls(&self, ty: &types::TDefinition) -> Item {
-        let mut lts = ty.language_types(self.bundle);
-        lts.insert(self.bundle.language_type());
-        item(anglebrackets![
-            "'a",
-            seq![
-                "_L: Copy",
-                seq(lts
-                    .into_iter()
-                    .map(|t| item(seq![" + Into<&'a ", t, ">"]))
-                    .collect())
-            ],
-            seq![self.dom_type(), ": preserves::Domain + 'a"]
-        ])
+    pub fn parse_unparse_generic_decls(&self) -> Item {
+        item(anglebrackets![seq![self.dom_type(), ": preserves::Domain"]])
     }
 
     pub fn extract(&mut self) -> Vec<Item> {

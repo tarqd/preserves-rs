@@ -3,8 +3,6 @@ use crate::syntax::block::constructors::*;
 use crate::syntax::block::{Emittable, Item};
 use crate::*;
 
-use preserves::Set;
-
 use super::context::BundleContext;
 use super::context::ModuleContext;
 use super::context::ModuleContextMode;
@@ -251,38 +249,6 @@ impl TField {
         }
     }
 
-    fn language_types(&self, s: &mut WalkState, ts: &mut Set<String>) {
-        match self {
-            TField::Unit | TField::Any | TField::Embedded | TField::Base(_) => (),
-            TField::Array(f) => f.language_types(s, ts),
-            TField::Set(f) => f.language_types(s, ts),
-            TField::Map(k, v) => {
-                k.language_types(s, ts);
-                v.language_types(s, ts);
-            }
-            TField::Ref(r) => s.cycle_check(
-                r,
-                |ctxt, r| ctxt.type_for_name(r),
-                |s, t| match t {
-                    Some(ty) if ty.purpose == Purpose::Codegen => ty._language_types(s, ts),
-                    Some(_) | None => {
-                        let xmts = &s
-                            .context
-                            .config
-                            .external_modules
-                            .get(&r.module.0)
-                            .unwrap()
-                            .rust_language_types;
-                        if let Some(f) = xmts.definitions.get(&r.name).or(xmts.fallback.as_ref()) {
-                            ts.extend(f(s.context.dom_type()));
-                        }
-                    }
-                },
-                || (),
-            ),
-        }
-    }
-
     fn has_embedded(&self, s: &mut WalkState) -> bool {
         match self {
             TField::Unit | TField::Base(_) => false,
@@ -368,13 +334,6 @@ impl TSimple {
         ]
     }
 
-    fn language_types(&self, s: &mut WalkState, ts: &mut Set<String>) {
-        match self {
-            TSimple::Field(f) => f.language_types(s, ts),
-            TSimple::Record(TRecord(fs)) => fs.iter().for_each(|(_k, v)| v.language_types(s, ts)),
-        }
-    }
-
     fn has_embedded(&self, s: &mut WalkState) -> bool {
         match self {
             TSimple::Field(f) => f.has_embedded(s),
@@ -458,21 +417,6 @@ impl TDefinition {
 
     fn walk_state<'a, 'b>(&self, ctxt: &'a BundleContext<'b>) -> WalkState<'a, 'b> {
         WalkState::new(ctxt, self.self_ref.module.clone())
-    }
-
-    pub fn language_types(&self, ctxt: &BundleContext) -> Set<String> {
-        let mut ts = Set::new();
-        self._language_types(&mut self.walk_state(ctxt), &mut ts);
-        ts
-    }
-
-    fn _language_types(&self, s: &mut WalkState, ts: &mut Set<String>) {
-        match &self.body {
-            TDefinitionBody::Union(entries) => {
-                entries.iter().for_each(|(_k, v)| v.language_types(s, ts))
-            }
-            TDefinitionBody::Simple(t) => t.language_types(s, ts),
-        }
     }
 
     pub fn has_embedded(&self, ctxt: &BundleContext) -> bool {
