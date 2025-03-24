@@ -143,7 +143,7 @@ impl<'de, S: BinarySource<'de>> PackedReader<'de, S> {
     }
 
     #[inline(always)]
-    fn peekend(&mut self) -> ReaderResult<bool> {
+    pub fn peekend(&mut self) -> ReaderResult<bool> {
         if self.peek()? == Some(Tag::End.into()) {
             self.skip()?;
             Ok(true)
