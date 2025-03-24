@@ -569,6 +569,12 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
                 "pub static {}: &'static _support::preserves::ValueObject<_support::preserves::IOValue> = &_VIEW_{};",
                 name,
                 name)));
+            literals_mod.push(item("#[allow(non_snake_case)]"));
+            literals_mod.push(item("#[inline(always)]"));
+            literals_mod.push(item(format!(
+                "pub fn get_{}<_D: _support::preserves::Domain>() -> _support::preserves::View<_D, &'static [u8]> {{ unsafe {{ _support::preserves::View::static_unchecked(_DATA_{}) }} }}",
+                name,
+                name)));
         }
         lines.push(Formatter::to_string(item(seq![
             "pub mod _literals ",

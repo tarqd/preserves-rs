@@ -230,10 +230,12 @@ impl<D: Domain> Deref for Value<D> {
 }
 
 impl<D: Domain> Value<D> {
+    #[inline(always)]
     pub fn new<V: ValueImpl<D> + Sync + Send + 'static>(v: V) -> Self {
         Value(Arc::new(v))
     }
 
+    #[inline(always)]
     pub fn from_arc(a: Arc<ValueObject<D>>) -> Self {
         Value(a)
     }

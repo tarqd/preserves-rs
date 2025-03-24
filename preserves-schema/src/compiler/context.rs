@@ -108,7 +108,7 @@ impl<'b> BundleContext<'b> {
     }
 
     pub fn define_literal(&mut self, v: &IOValue) -> String {
-        format!("&<_L as Into<&'a {}>>::into(_ctxt).{}", self.language_type(), self.literal_id(v))
+        format!("&_support::preserves::Value::new({}::_literals::get_{}())", self.config.fully_qualified_module_prefix, self.literal_id(v))
     }
 
     pub fn iovalue_literal(&mut self, v: &IOValue) -> String {
