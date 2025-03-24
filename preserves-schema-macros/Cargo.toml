@@ -1,6 +1,6 @@
 [package]
 name = "preserves-schema-macros"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.2"
 description = "Implementation of Preserves Schema code generation macros for Rust."
 homepage = "https://preserves.dev/"
 repository.workspace = true
