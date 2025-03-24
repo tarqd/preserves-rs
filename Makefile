@@ -35,6 +35,7 @@ ws-bump:
 	cargo workspaces version \
 		--no-global-tag \
 		--individual-tag-prefix 'rust-%n@' \
+		--pre-id rc \
 		--allow-branch 'main'
 
 ws-publish:
