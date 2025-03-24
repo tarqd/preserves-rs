@@ -30,6 +30,10 @@ impl<D: Domain> Parse<D> for Value<D> {
     }
 }
 
+pub fn parse<D: Domain, T: Parse<D>>(value: &Value<D>) -> ReaderResult<T> {
+    T::parse(value)
+}
+
 /// Implementors of [Unparse] can convert themselves into a [Value].
 /// All Schema-compiler-produced types implement [Unparse].
 pub trait Unparse<D: Domain> {
@@ -41,6 +45,10 @@ impl<D: Domain> Unparse<D> for Value<D> {
     fn unparse(&self) -> Value<D> {
         self.clone()
     }
+}
+
+pub fn unparse<D: Domain, T: Unparse<D>>(value: &T) -> Value<D> {
+    value.unparse()
 }
 
 /// Implementors of [Deserialize] can produce instances of themselves from a [Reader].

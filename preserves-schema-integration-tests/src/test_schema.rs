@@ -1,48 +1,28 @@
-use std::default::Default;
+#![allow(unused)]
 
-use preserves::IOValue;
-
-#[cfg(test)]
 use preserves::BinarySource;
-#[cfg(test)]
 use preserves::Error;
-#[cfg(test)]
+use preserves::IOValue;
 use preserves::IOValueDomainDecode;
-#[cfg(test)]
 use preserves::IOValueReader;
-#[cfg(test)]
 use preserves::ReaderResult;
-#[cfg(test)]
 use preserves::Symbol;
-#[cfg(test)]
 use preserves::SyntaxError;
-#[cfg(test)]
 use preserves::Value;
-#[cfg(test)]
 use preserves_schema::support::Deserialize;
-#[cfg(test)]
 use preserves_schema::support::Parse;
-#[cfg(test)]
 use preserves_schema::support::Unparse;
+use preserves_schema::support::unparse;
 
 mod schemas {
     include!(concat!(env!("OUT_DIR"), "/src/test_schema/schemas/mod.rs"));
 }
 
-preserves_schema::define_language!(language(): Language<IOValue> {
-    test: crate::test_schema::schemas::Language,
-});
-
-#[cfg(test)]
 use schemas::test_schema::*;
 
-#[cfg(test)]
 fn expect_parse<
     'a,
-    T: Parse<&'a Language<IOValue>, IOValue> +
-        Deserialize<IOValue> +
-        std::fmt::Debug +
-        std::cmp::PartialEq,
+    T: Parse<IOValue> + Deserialize<IOValue> + std::fmt::Debug + std::cmp::PartialEq,
 >(
     input: &str,
     expected: ReaderResult<T>,
@@ -81,7 +61,7 @@ fn expect_parse<
     };
 
     cmp_result(format!("Parse of text value {:?}", input),
-               T::parse(language(), (&text_value).into()));
+               T::parse((&text_value).into()));
 
     let binary = preserves::PackedWriter::encode_iovalue(&text_value).expect("Did not encode to binary");
     let binary_value = preserves::ViewValueReader::read_iovalue_packed(&binary, true)
@@ -458,9 +438,10 @@ fn any_dictionary_matching() {
                          .into_iter().collect::<preserves::Map<_,_>>());
     assert_eq!(&d, &v);
     expect_parse(input, Ok(AnyDictionary));
-    let p = AnyDictionary::parse(language(), (&d).into()).unwrap();
-    assert_ne!(&p.unparse(language()), d.value());
-    assert_eq!(format!("{:?}", p.unparse(language())), "{}");
+    let p = AnyDictionary::parse((&d).into()).unwrap();
+    assert_ne!(&p.unparse(), d.value());
+    assert_eq!(format!("{:?}", (&p as &dyn Unparse<IOValue>).unparse()), "{}");
+    assert_eq!(format!("{:?}", unparse::<IOValue, _>(&p)), "{}");
 }
 
 #[test]
@@ -470,9 +451,10 @@ fn any_list_matching() {
     let v = IOValue::new(vec![IOValue::new(Symbol::new("a")), IOValue::new(1)]);
     assert_eq!(&d, &v);
     expect_parse(input, Ok(AnyList));
-    let p = AnyList::parse(language(), (&d).into()).unwrap();
-    assert_ne!(&p.unparse(language()), d.value());
-    assert_eq!(format!("{:?}", p.unparse(language())), "[]");
+    let p = AnyList::parse((&d).into()).unwrap();
+    assert_ne!(&p.unparse(), d.value());
+    assert_eq!(format!("{:?}", (&p as &dyn Unparse<IOValue>).unparse()), "[]");
+    assert_eq!(format!("{:?}", unparse::<IOValue, _>(&p)), "[]");
 }
 
 #[test]
@@ -482,9 +464,10 @@ fn any_record_matching() {
     let v = IOValue::new(preserves::Record::new(Value::new(Symbol::new("a")), vec![Value::new(1)]));
     assert_eq!(&d, &v);
     expect_parse(input, Ok(AnyRecord { label: Value::new(Symbol::new("a")) }));
-    let p = AnyRecord::parse(language(), (&d).into()).unwrap();
-    assert_ne!(&p.unparse(language()), d.value());
-    assert_eq!(format!("{:?}", p.unparse(language())), "<a>");
+    let p = AnyRecord::parse((&d).into()).unwrap();
+    assert_ne!(&p.unparse(), d.value());
+    assert_eq!(format!("{:?}", (&p as &dyn Unparse<IOValue>).unparse()), "<a>");
+    assert_eq!(format!("{:?}", unparse::<IOValue, _>(&p)), "<a>");
 }
 
 #[test]
@@ -507,9 +490,9 @@ fn anyish_record_matching() {
         label: Value::new(Symbol::new("a")),
         fields: vec![Value::new(1), Value::new(2)],
     }));
-    let p = AnyishRecord::parse(language(), (&d).into()).unwrap();
-    assert_eq!(&p.unparse(language()), d.value());
-    assert_eq!(format!("{:?}", p.unparse(language())), "<a 1 2>");
+    let p = AnyishRecord::parse((&d).into()).unwrap();
+    assert_eq!(&p.unparse(), d.value());
+    assert_eq!(format!("{:?}", p.unparse()), "<a 1 2>");
 }
 
 #[test]

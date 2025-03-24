@@ -170,8 +170,6 @@ pub fn compile_preserves_schemas(src: proc_macro::TokenStream) -> proc_macro::To
                         pieces.extend(
                             k.iter().map(|p| names::render_modname(&p)).collect::<Vec<_>>());
                         ExternalModule::new(k, &pieces.join("::"))
-                            .set_fallback_language_types(
-                                move |v| vec![format!("{}::Language<{}>", ns, v)].into_iter().collect())
                     });
                 }
             }

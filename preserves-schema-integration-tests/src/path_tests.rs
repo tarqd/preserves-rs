@@ -1,4 +1,3 @@
-use preserves::IOValue;
 use preserves_schema_macros::compile_preserves_schemas;
 
 compile_preserves_schemas!(
@@ -6,13 +5,10 @@ compile_preserves_schemas!(
     load("<CARGO_MANIFEST_DIR>/../preserves-path/path.bin"),
 );
 
-preserves_schema::define_language!(language(): Language<IOValue> {
-    path: crate::path_tests::schemas::Language,
-});
-
 #[test]
 fn main() {
     use crate::path_tests::schemas::path::*;
+    use preserves::IOValue;
     use preserves::Value;
     use preserves_schema::support::Parse;
     use preserves_schema::support::Unparse;
@@ -21,8 +17,8 @@ fn main() {
         op: Comparison::Eq,
         literal: Value::new(123),
     };
-    let v = IOValue::from(f.unparse(language()));
-    let f2 = Filter::parse(language(), &v).unwrap();
+    let v = IOValue::from(f.unparse());
+    let f2 = Filter::parse(&v).unwrap();
     let v2 = "<compare eq 123>".parse::<IOValue>().unwrap();
 
     println!("Hello, world! {:?}", v);
