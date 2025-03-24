@@ -183,7 +183,7 @@ pub trait Reader<'de> {
             Ok(Some(ValueClass::Atomic(_))) => Ok(FullToken::Atom(self.next_atom()?)),
             Ok(Some(ValueClass::Compound(c))) => Ok(FullToken::Compound(c)),
             Ok(Some(ValueClass::Embedded)) => Ok(FullToken::Embedded),
-            Ok(None) => Ok(FullToken::End),
+            Ok(None) => Err(self.wrap_syntax_error(SyntaxError::eof())),
             Err(Error::SyntaxError { detail: SyntaxError::Unexpected(UnexpectedKind::CloseDelimiter), .. }) =>
                 Ok(FullToken::End),
             Err(e) => Err(e),

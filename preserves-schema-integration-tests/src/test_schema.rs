@@ -81,6 +81,16 @@ fn expect_parse<
 }
 
 #[test]
+fn test_short_read_reporting() {
+    let input = b"\xb4";
+    let mut r = preserves::BytesBinarySource::new(input).into_packed();
+    let e = ListOfInts2::deserialize(&mut r, &mut IOValueDomainDecode);
+    assert!(matches!(e, Err(Error::SyntaxError {
+        position: _,
+        detail: SyntaxError::Unexpected(preserves::UnexpectedKind::Eof) })));
+}
+
+#[test]
 fn alternation_prefix_matching() {
     expect_parse("<a 1 2 3 4 5>", Ok(AlternationPrefixMatching::More { n: 1.into(), b: 2.into(), c: 3.into(), ds: vec![4.into(), 5.into()] }));
     expect_parse("<a 1 2 3>", Ok(AlternationPrefixMatching::More { n: 1.into(), b: 2.into(), c: 3.into(), ds: vec![] }));
