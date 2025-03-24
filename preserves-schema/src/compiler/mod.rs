@@ -60,7 +60,6 @@ use preserves::Map;
 use preserves::NoEmbeddedDomainCodec;
 use preserves::Reader;
 use preserves::ReaderResult;
-use preserves::Set;
 
 use std::fs::DirBuilder;
 use std::fs::File;
@@ -89,32 +88,10 @@ pub trait Plugin: std::fmt::Debug {
     );
 }
 
-pub struct LanguageTypes {
-    pub fallback: Option<Box<dyn Fn(&str) -> Set<String>>>,
-    pub definitions: Map<String, Box<dyn Fn(&str) -> Set<String>>>,
-}
-
-impl std::fmt::Debug for LanguageTypes {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> Result<(), std::fmt::Error> {
-        f.debug_struct("LanguageTypes")
-            .field("fallback", &self.fallback.as_ref().map(|f| f("_")))
-            .field(
-                "definitions",
-                &self
-                    .definitions
-                    .iter()
-                    .map(|(k, f)| (k.clone(), f("_")))
-                    .collect::<Map<String, Set<String>>>(),
-            )
-            .finish()
-    }
-}
-
 #[derive(Debug)]
 pub struct ExternalModule {
     pub path: ModulePath,
     pub rust_namespace: String,
-    pub rust_language_types: LanguageTypes,
 }
 
 impl ExternalModule {
@@ -122,38 +99,7 @@ impl ExternalModule {
         ExternalModule {
             path,
             rust_namespace: rust_namespace.to_owned(),
-            rust_language_types: LanguageTypes {
-                fallback: None,
-                definitions: Map::new(),
-            },
         }
-    }
-
-    pub fn set_fallback_language_types<F: 'static + Fn(&str) -> Set<String>>(
-        mut self,
-        f: F,
-    ) -> Self {
-        self.rust_language_types.fallback = Some(Box::new(f));
-        self
-    }
-
-    pub fn set_definition_language_types<F: 'static + Fn(&str) -> Set<String>>(
-        mut self,
-        d: &str,
-        f: F,
-    ) -> Self {
-        if self
-            .rust_language_types
-            .definitions
-            .insert(d.to_owned(), Box::new(f))
-            .is_some()
-        {
-            panic!(
-                "Duplicate language types definition installed: {:?} {:?}",
-                &self.path, d
-            );
-        }
-        self
     }
 }
 

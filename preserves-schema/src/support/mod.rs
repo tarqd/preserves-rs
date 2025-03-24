@@ -17,10 +17,6 @@ use preserves::Domain;
 use preserves::ExpectedKind;
 use preserves::Value;
 
-/// Every [language][crate::define_language] implements [ValueCodec] as a marker trait.
-pub trait ValueCodec {} // marker trait
-impl ValueCodec for () {}
-
 /// Implementors of [Parse] can produce instances of themselves from a [Value].
 /// All Schema-compiler-produced types implement [Parse].
 pub trait Parse<D: Domain>: Sized {
@@ -68,4 +64,3 @@ pub fn is_syntax_error(e: &Error) -> bool {
 pub fn _expect<T>(r: Result<T, ExpectedKind>) -> ReaderResult<T> {
     r.map_err(|e| SyntaxError::Expected(e).at(None))
 }
-
