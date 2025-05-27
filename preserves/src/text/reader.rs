@@ -394,6 +394,11 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for TextReader<'de, S>
         self.source.wrap_syntax_error(e)
     }
 
+    fn skip_atom(&mut self) -> ReaderResult<()> {
+        let _ = self.next_atom()?;
+        Ok(())
+    }
+
     fn next_atom(&mut self) -> ReaderResult<Atom<'de>> {
         self.skip_annotations()?;
         self.prime_classification_cache()?;

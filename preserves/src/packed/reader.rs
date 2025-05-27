@@ -304,6 +304,18 @@ impl<'de, S: BinarySource<'de>> Reader<'de> for PackedReader<'de, S> {
         self.source.wrap_syntax_error(e)
     }
 
+    fn skip_atom(&mut self) -> ReaderResult<()> {
+        match Tag::try_from(self.read()?).map_err(|i| self.invalid_tag(i))? {
+            Tag::False | Tag::True =>
+                Ok(()),
+            Tag::Ieee754 | Tag::SignedInteger | Tag::String | Tag::ByteString | Tag::Symbol => {
+                let n = self.varint()?;
+                self.discard(n)
+            }
+            _ => Err(self.syntax_error("Expected atomic value"))?,
+        }
+    }
+
     fn next_atom(&mut self) -> ReaderResult<Atom<'de>> {
         match Tag::try_from(self.read()?).map_err(|i| self.invalid_tag(i))? {
             Tag::False => Ok(Atom::Boolean(false)),

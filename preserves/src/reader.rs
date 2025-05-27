@@ -103,6 +103,7 @@ pub trait Reader<'de> {
 
     fn peek_class(&mut self) -> ReaderResult<Option<NextToken>>;
 
+    fn skip_atom(&mut self) -> ReaderResult<()>;
     fn next_atom(&mut self) -> ReaderResult<Atom<'de>>;
 
     fn boundary(&mut self, b: &B::Type) -> ReaderResult<()>;
@@ -188,11 +189,6 @@ pub trait Reader<'de> {
                 Ok(FullToken::End),
             Err(e) => Err(e),
         }
-    }
-
-    fn skip_atom(&mut self) -> ReaderResult<()> {
-        let _ = self.next_atom()?;
-        Ok(())
     }
 
     fn skip_annotations(&mut self) -> ReaderResult<Option<ValueClass>> {
