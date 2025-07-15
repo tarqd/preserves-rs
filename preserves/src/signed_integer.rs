@@ -78,18 +78,6 @@ impl SignedInteger {
     pub fn repr(&self) -> &SignedIntegerRepr {
         &self.0
     }
-
-    pub fn is_i(&self) -> bool {
-        matches!(self.0, SignedIntegerRepr::I128(_))
-    }
-
-    pub fn is_u(&self) -> bool {
-        matches!(self.0, SignedIntegerRepr::U128(_))
-    }
-
-    pub fn is_big(&self) -> bool {
-        matches!(self.0, SignedIntegerRepr::Big(_))
-    }
 }
 
 //--
