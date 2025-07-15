@@ -221,7 +221,11 @@ impl From<isize> for SignedInteger {
 
 impl From<usize> for SignedInteger {
     fn from(v: usize) -> Self {
-        SignedInteger(SignedIntegerRepr::U128(v as u128))
+        if let Ok(w) = v.try_into() {
+            SignedInteger(SignedIntegerRepr::I128(w))
+        } else {
+            SignedInteger(SignedIntegerRepr::U128(v as u128))
+        }
     }
 }
 
