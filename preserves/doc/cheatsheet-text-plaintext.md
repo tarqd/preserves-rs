@@ -42,7 +42,7 @@ exp           :=  (`e`|`E`) (`-`|`+`) (`0`..`9`)+
 hex           :=  `A`..`F` | `a`..`f` | `0`..`9`
 
 ws            :=  (space | tab | cr | lf)*
-delimiter     :=  ws | `<` | `>` | `[` | `]` | `{` | `}`
+delimiter     :=  ws | `<` | `>` | `[` | `]` | `{` | `}` | `(` | `)`
                      | `#` | `:` | `"` | `'` | `@` | `;` | `,`
 linecomment   :=  «any unicode scalar except cr or lf»*
 ```

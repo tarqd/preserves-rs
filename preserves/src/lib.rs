@@ -81,7 +81,7 @@ pub const fn preserves_package_version() -> &'static str {
 /// Retrieve the Preserves format specification version implemented by this crate.
 /// See <https://preserves.dev/changes.html>.
 pub const fn preserves_spec_version() -> &'static str {
-    "0.996.2"
+    "0.996.3"
 }
 
 pub fn read_text<D: Domain, Dec: DomainDecode<D>>(
