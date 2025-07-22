@@ -58,7 +58,7 @@ impl<D: Domain> ValueImpl<D> for bool {
     fn owned_value(&self) -> Value<D> { Value::new(*self) }
     fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_bool(*self) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::Boolean) }
-    fn as_atom(&self) -> Option<Atom> { Some(Atom::Boolean(*self)) }
+    fn as_atom(&self) -> Option<Atom<'_>> { Some(Atom::Boolean(*self)) }
     fn as_boolean(&self) -> Option<bool> { Some(*self) }
 }
 
@@ -68,7 +68,7 @@ macro_rules! value_impl_integer_type {
             fn owned_value(&self) -> Value<D> { Value::new(*self) }
             fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.$write_method(*self) }
             fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::SignedInteger) }
-            fn as_atom(&self) -> Option<Atom> {
+            fn as_atom(&self) -> Option<Atom<'_>> {
                 Some(Atom::SignedInteger(Cow::Owned(SignedInteger::from(*self))))
             }
             fn as_signed_integer(&self) -> Option<Cow<'_, SignedInteger>> {
@@ -94,7 +94,7 @@ impl<D: Domain> ValueImpl<D> for SignedInteger {
     fn owned_value(&self) -> Value<D> { Value::new(self.clone()) }
     fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_signed_integer(self) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::SignedInteger) }
-    fn as_atom(&self) -> Option<Atom> {
+    fn as_atom(&self) -> Option<Atom<'_>> {
         Some(Atom::SignedInteger(Cow::Borrowed(self)))
     }
     fn as_signed_integer(&self) -> Option<Cow<'_, SignedInteger>> {
@@ -128,7 +128,7 @@ impl<D: Domain> ValueImpl<D> for Double {
     fn owned_value(&self) -> Value<D> { Value::new(self.0) }
     fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_f64(self.0) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::Double) }
-    fn as_atom(&self) -> Option<Atom> { Some(Atom::Double(self.0)) }
+    fn as_atom(&self) -> Option<Atom<'_>> { Some(Atom::Double(self.0)) }
     fn as_double(&self) -> Option<f64> { Some(self.0) }
 }
 
@@ -136,7 +136,7 @@ impl<D: Domain> ValueImpl<D> for f64 {
     fn owned_value(&self) -> Value<D> { Value::new(*self) }
     fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_f64(*self) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::Double) }
-    fn as_atom(&self) -> Option<Atom> { Some(Atom::Double(*self)) }
+    fn as_atom(&self) -> Option<Atom<'_>> { Some(Atom::Double(*self)) }
     fn as_double(&self) -> Option<f64> { Some(*self) }
 }
 
@@ -144,7 +144,7 @@ impl<D: Domain> ValueImpl<D> for &'static str {
     fn owned_value(&self) -> Value<D> { Value::new(self.to_string()) }
     fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_string(self) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::String) }
-    fn as_atom(&self) -> Option<Atom> { Some(Atom::String(Cow::Borrowed(self))) }
+    fn as_atom(&self) -> Option<Atom<'_>> { Some(Atom::String(Cow::Borrowed(self))) }
     fn as_string(&self) -> Option<Cow<'_, str>> { Some(Cow::Borrowed(self)) }
 }
 
@@ -152,7 +152,7 @@ impl<D: Domain> ValueImpl<D> for String {
     fn owned_value(&self) -> Value<D> { Value::new(self.clone()) }
     fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_string(self) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::String) }
-    fn as_atom(&self) -> Option<Atom> { Some(Atom::String(Cow::Borrowed(self))) }
+    fn as_atom(&self) -> Option<Atom<'_>> { Some(Atom::String(Cow::Borrowed(self))) }
     fn as_string(&self) -> Option<Cow<'_, str>> { Some(Cow::Borrowed(self)) }
 }
 
@@ -174,7 +174,7 @@ impl<T: AsRef<[u8]> + Clone + Debug + Sync + Send + 'static, D: Domain> ValueImp
     fn owned_value(&self) -> Value<D> { Value::new(Bytes(self.0.as_ref().to_vec())) }
     fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_bytes(self.0.as_ref()) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::ByteString) }
-    fn as_atom(&self) -> Option<Atom> { Some(Atom::ByteString(Cow::Borrowed(self.0.as_ref()))) }
+    fn as_atom(&self) -> Option<Atom<'_>> { Some(Atom::ByteString(Cow::Borrowed(self.0.as_ref()))) }
     fn as_bytestring(&self) -> Option<Cow<'_, [u8]>> { Some(Cow::Borrowed(self.0.as_ref())) }
 }
 
@@ -214,7 +214,7 @@ impl<T: AsRef<str> + Clone + Debug + Sync + Send + 'static, D: Domain> ValueImpl
     fn owned_value(&self) -> Value<D> { Value::new(Symbol(self.0.as_ref().to_string())) }
     fn write(&self, w: &mut dyn Writer, _enc: &mut dyn DomainEncode<D>) -> io::Result<()> { w.write_symbol(self.0.as_ref()) }
     fn value_class(&self) -> ValueClass { ValueClass::Atomic(AtomClass::Symbol) }
-    fn as_atom(&self) -> Option<Atom> { Some(Atom::Symbol(Cow::Borrowed(self.0.as_ref()))) }
+    fn as_atom(&self) -> Option<Atom<'_>> { Some(Atom::Symbol(Cow::Borrowed(self.0.as_ref()))) }
     fn as_symbol(&self) -> Option<Cow<'_, str>> { Some(Cow::Borrowed(self.0.as_ref())) }
 }
 
@@ -297,7 +297,7 @@ impl<D: Domain> ValueImpl<D> for Record<Value<D>> {
         Box::new(self.0[1..].iter().cloned())
     }
 
-    fn as_atom(&self) -> Option<Atom> { None }
+    fn as_atom(&self) -> Option<Atom<'_>> { None }
 }
 
 impl<D: Domain, V: ValueImpl<D> + Sync + Send + 'static> ValueImpl<D> for Vec<V> {
@@ -326,7 +326,7 @@ impl<D: Domain, V: ValueImpl<D> + Sync + Send + 'static> ValueImpl<D> for Vec<V>
         Box::new(self[..].iter().map(|v| v.owned_value()))
     }
 
-    fn as_atom(&self) -> Option<Atom> { None }
+    fn as_atom(&self) -> Option<Atom<'_>> { None }
 }
 
 impl<D: Domain, E: Borrow<Value<D>> + Ord + Sync + Send + 'static> ValueImpl<D> for Set<E> {
@@ -355,7 +355,7 @@ impl<D: Domain, E: Borrow<Value<D>> + Ord + Sync + Send + 'static> ValueImpl<D> 
         Box::new(self.iter().map(|v| v.borrow().owned_value()))
     }
 
-    fn as_atom(&self) -> Option<Atom> { None }
+    fn as_atom(&self) -> Option<Atom<'_>> { None }
 }
 
 impl<D: Domain, K: Borrow<Value<D>> + Ord + Sync + Send + 'static, V: ValueImpl<D> + Sync + Send + 'static> ValueImpl<D> for Map<K, V> {
@@ -394,7 +394,7 @@ impl<D: Domain, K: Borrow<Value<D>> + Ord + Sync + Send + 'static, V: ValueImpl<
         Box::new(self.keys().map(|k| k.borrow().owned_value()))
     }
 
-    fn as_atom(&self) -> Option<Atom> { None }
+    fn as_atom(&self) -> Option<Atom<'_>> { None }
 }
 
 impl<D: Domain> Embedded<D> {
@@ -423,7 +423,7 @@ impl<D: Domain> ValueImpl<D> for Embedded<D> {
     fn value_class(&self) -> ValueClass { ValueClass::Embedded }
     fn as_embedded(&self) -> Option<Cow<'_, D>> { Some(Cow::Borrowed(&self.0)) }
 
-    fn as_atom(&self) -> Option<Atom> { None }
+    fn as_atom(&self) -> Option<Atom<'_>> { None }
 }
 
 impl<D: Domain> Annotations<D> {
@@ -460,7 +460,7 @@ impl<D: Domain> ValueImpl<D> for Annotations<D> {
     }
 
     fn value_class(&self) -> ValueClass { self.value().value_class() }
-    fn as_atom(&self) -> Option<Atom> { self.value().as_atom() }
+    fn as_atom(&self) -> Option<Atom<'_>> { self.value().as_atom() }
     fn as_boolean(&self) -> Option<bool> { self.value().as_boolean() }
     fn as_double(&self) -> Option<f64> { self.value().as_double() }
     fn as_signed_integer(&self) -> Option<Cow<'_, SignedInteger>> { self.value().as_signed_integer() }

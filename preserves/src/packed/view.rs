@@ -421,7 +421,7 @@ impl<D: Domain, P: Packed + 'static> ValueImpl<D> for View<D, P> {
         }
     }
 
-    fn as_atom(&self) -> Option<Atom> {
+    fn as_atom(&self) -> Option<Atom<'_>> {
         match self.tag() {
             Tag::False => Some(Atom::Boolean(false)),
             Tag::True => Some(Atom::Boolean(true)),

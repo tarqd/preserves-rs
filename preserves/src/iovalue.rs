@@ -142,7 +142,7 @@ impl ValueImpl<IOValue> for IOValue {
         self.value().value_class()
     }
 
-    fn as_atom(&self) -> Option<Atom> {
+    fn as_atom(&self) -> Option<Atom<'_>> {
         self.value().as_atom()
     }
 

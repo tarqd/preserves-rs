@@ -45,7 +45,7 @@ impl Env {
         self.0.get(module).and_then(|s| s.definitions.0.get(name))
     }
 
-    pub fn to_context(&self) -> Context {
+    pub fn to_context(&self) -> Context<'_> {
         Context::new(self)
     }
 }

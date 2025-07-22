@@ -44,7 +44,7 @@ pub trait ValueImpl<D: Domain> {
     fn owned_value(&self) -> Value<D>;
     fn value_class(&self) -> ValueClass;
 
-    fn as_atom(&self) -> Option<Atom>;
+    fn as_atom(&self) -> Option<Atom<'_>>;
 
     fn as_boolean(&self) -> Option<bool> { None }
     fn as_double(&self) -> Option<f64> { None }
@@ -268,7 +268,7 @@ impl<D: Domain> ValueImpl<D> for Value<D> {
     fn write(&self, w: &mut dyn Writer, enc: &mut dyn DomainEncode<D>) -> io::Result<()> { self.deref().write(w, enc) }
     fn owned_value(&self) -> Value<D> { self.clone() }
     fn value_class(&self) -> ValueClass { self.deref().value_class() }
-    fn as_atom(&self) -> Option<Atom> { self.deref().as_atom() }
+    fn as_atom(&self) -> Option<Atom<'_>> { self.deref().as_atom() }
     fn as_boolean(&self) -> Option<bool> { self.deref().as_boolean() }
     fn as_double(&self) -> Option<f64> { self.deref().as_double() }
     fn as_signed_integer(&self) -> Option<Cow<'_, SignedInteger>> { self.deref().as_signed_integer() }
