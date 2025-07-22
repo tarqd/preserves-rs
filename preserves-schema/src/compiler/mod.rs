@@ -430,7 +430,11 @@ pub fn compile<'a>(config: &CompilerConfig, emitter: &mut CodeCollector<'a>) -> 
 
         lines.push(Formatter::to_string(vertical(
             false,
-            seq!["#![allow(unused_parens)]", "#![allow(unused_imports)]"],
+            seq![
+                "#![allow(unused_parens)]",
+                "#![allow(unused_imports)]",
+                "#![allow(dead_code)]"
+            ],
         )));
         if config.rustfmt_skip {
             lines.push("#![cfg_attr(rustfmt, rustfmt_skip)]".to_owned());
