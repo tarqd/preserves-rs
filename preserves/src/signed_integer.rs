@@ -51,8 +51,8 @@ impl Ord for SignedInteger {
         match self.repr() {
             SignedIntegerRepr::I128(i1) => match other.repr() {
                 SignedIntegerRepr::I128(i2) => i1.cmp(i2),
-                SignedIntegerRepr::U128(_) => if *i1 < 0 { Ordering::Less } else { Ordering::Greater },
-                SignedIntegerRepr::Big(n) => if n.is_negative() { Ordering::Less } else { Ordering::Greater },
+                SignedIntegerRepr::U128(_) => Ordering::Less,
+                SignedIntegerRepr::Big(n) => if n.is_negative() { Ordering::Greater } else { Ordering::Less },
             },
             SignedIntegerRepr::U128(u1) => match other.repr() {
                 SignedIntegerRepr::I128(_) => Ordering::Greater,
@@ -228,5 +228,38 @@ impl TryFrom<&SignedInteger> for usize {
     type Error = OutOfRange;
     fn try_from(v: &SignedInteger) -> Result<Self, Self::Error> {
         u128::try_from(v)?.try_into().map_err(|_| OutOfRange(v.into()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cmp::Ordering;
+
+    #[test]
+    fn i128_vs_u128_is_a_total_order() {
+        let small = SignedInteger::from(0i128); // normalized to I128(0)
+        let big = SignedInteger::from(1u128 << 127); // 2^127 = i128::MAX + 1 -> U128 repr
+
+        assert_eq!(small.cmp(&big), Ordering::Less);
+        assert_eq!(big.cmp(&small), Ordering::Greater);
+    }
+
+    #[test]
+    fn ordering_is_antisymmetric_across_reprs() {
+        let values = [
+            SignedInteger::from(i128::MIN),
+            SignedInteger::from(-1i128),
+            SignedInteger::from(0i128),
+            SignedInteger::from(1i128),
+            SignedInteger::from(i128::MAX),
+            SignedInteger::from(1u128 << 127),
+            SignedInteger::from(u128::MAX),
+        ];
+        for a in &values {
+            for b in &values {
+                assert_eq!(a.cmp(b), b.cmp(a).reverse(), "antisymmetry: {:?} vs {:?}", a, b);
+            }
+        }
     }
 }
